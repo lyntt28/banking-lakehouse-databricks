@@ -157,7 +157,7 @@ def base_deposit_accounts(rnd: random.Random, n: int, customers: list[dict],
 
 
 NEW_ACCOUNT_ID_BASE = 250_000_000   # TK mở mới sau ngày đầu (khác dải 200M gốc, 299M lỗi FK)
-NEW_ACCOUNT_MIX = [("CASA", 35), ("PAYROLL", 15), ("SAVING", 15), ("TD", 15), ("KSTUDY", 10),
+NEW_ACCOUNT_MIX = [("CASA", 35), ("PAYROLL", 15), ("SAVING", 15), ("TD", 15), ("STUDYSAVE", 10),
                    ("ISA", 10)]
 
 
@@ -198,7 +198,7 @@ def _derive_deposit_terms(a: dict, i: int) -> None:
     if a["product_type"] == "SAVING" and i % 4 == 0:
         a["product_type"] = "ISA"
     elif a["product_type"] == "CASA" and i % 25 == 0:
-        a["product_type"] = "KSTUDY"
+        a["product_type"] = "STUDYSAVE"
     if a["product_type"] in ("TD", "ISA"):
         t = TENORS[i % len(TENORS)]
         a["tenor_months"] = t

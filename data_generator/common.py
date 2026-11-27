@@ -55,7 +55,7 @@ DEPOSIT_PRODUCTS = [
 # giữ nguyên): 1/4 SAVING là ISA (tích luỹ cá nhân), 1/25 CASA là Study Saving (du học)
 DEPOSIT_DERIVED = [
     ("ISA", "Individual Saving Account", "3-ISA"),
-    ("KSTUDY", "Study Saving Account", "1-CASA"),
+    ("STUDYSAVE", "Study Saving Account", "1-CASA"),
 ]
 DEPOSIT_ALL = DEPOSIT_PRODUCTS + DEPOSIT_DERIVED
 TENORS = [1, 3, 6, 12, 24, 36]                       # kỳ hạn TD / ISA (tháng)
