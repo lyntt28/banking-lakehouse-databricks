@@ -17,16 +17,15 @@ from common.lakeview.core import (
 # lọc chi nhánh theo mng_br, không lọc loại sản phẩm (All).
 OVD_COLORS = {   # tông xanh lá "glossy" (theo ảnh mẫu người dùng duyệt), đường tỷ lệ vàng-xanh
     "amount": "#27ae60", "ratio": "#a4b82c", "fx": "#1e8449",
-    "ratio_bar": "#ee7a5b",   # cam san hô: tỷ lệ quá hạn (rủi ro) ở bar ngang
     "ticker": {"ratio": "#27ae60", "overdue": "#1e8449", "ending": "#2d3748"},
-    "products": ["#4caf7d", "#3fb6b0", "#5b9bd5", "#9b8ccf", "#f2b75b", "#a4b82c"],
+    "products": ["#1e8449", "#27ae60", "#52be80", "#82d0a0", "#b5e3c5", "#a4b82c"],
     "branch": "#27ae60",
 }
 
 
 DEBT_GROUPS = ["1-10", "11-90", "91-180", "181-360", "361+"]   # theo file nguồn (DEL_GRP)
-DEBT_COLORS = dict(zip(DEBT_GROUPS, ["#8fd3a8", "#f3d36b", "#f4a259", "#e8704f", "#b23a3a"],
-                       strict=True))   # nhóm nợ: thang mức nặng xanh -> vàng -> cam -> đỏ
+DEBT_COLORS = dict(zip(DEBT_GROUPS, ["#cfe8d6", "#9fd3b0", "#6dbb8a", "#3f9e6a", "#25704a"],
+                       strict=True))   # nhóm nợ: xanh lá nhạt -> đậm (nhẹ -> nặng)
 EXCLUDED_BRANCH = "8125"          # API gốc: bỏ CN 8125 khỏi treemap chi nhánh
 BRANCH_MIN_OVERDUE_USD = 10_000   # API gốc: chỉ CN có dư nợ quá hạn > 10.000 USD
 
@@ -241,11 +240,11 @@ def overdue_dashboard(catalog: str) -> dict:
     d.custom_viz(ds["ovd_product"], "Overdue Amount by Product Groups", vega.donut(
         "product_group", "overdue_k_usd", palette=c["products"], glossy=True), 0, 20, 3, 7)
     d.custom_viz(ds["ovd_product_top5"], "Overdue Ratio by Product Groups", vega.bars(
-        "product_group", "overdue_ratio", color=c["ratio_bar"], horizontal=True, labels=True,
+        "product_group", "overdue_ratio", color=c["amount"], horizontal=True, labels=True,
         fmt=".2f", sort_desc=True, y_title="Overdue Ratio (%)", glossy=True), 3, 20, 3, 7)
     # Treemap gốc -> bar ngang Top 5 (Lakeview: giữ nguyên quy tắc nghiệp vụ, xem overdue_sql)
     d.custom_viz(ds["ovd_branch_top5"], "Top 5 Branches by Overdue Ratio", vega.bars(
-        "branch", "overdue_ratio", color=c["ratio_bar"], horizontal=True, labels=True, fmt=".2f",
+        "branch", "overdue_ratio", color=c["ratio"], horizontal=True, labels=True, fmt=".2f",
         sort_desc=True, y_title="Overdue Ratio (%)", glossy=True), 0, 27, 3, 7)
     d.custom_viz(ds["ovd_branch_top5"], "Top 5 Branches - Overdue Amount", vega.bars(
         "branch", "overdue_k_usd", color=c["amount"], horizontal=True, labels=True,
