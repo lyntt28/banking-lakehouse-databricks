@@ -34,6 +34,7 @@ from common.batch import (
     rollback_after_failure,
     watermark,
 )
+from common.dates import check_date
 from common.delta_io import merge_upsert, overwrite, overwrite_date, scd2_upsert
 from common.dq import breached_rules, dq_summary
 from common.lock import ensure_held, writer_lock
@@ -175,12 +176,11 @@ def process_day(spark: SparkSession, cfg: SilverConfig, day: str, rec: StepRecor
                             F.current_timestamp().alias("run_ts"), "*")
              .write.format("delta").mode("append").saveAsTable(cfg.t("ops", "dq_results")))
 
-            # quarantine: xoá bản ghi lỗi cũ của cùng file (khi chạy lại), rồi ghi lô mới
-            files = [r[0] for r in df.select("_source_file").distinct().collect()]
-            if files:
-                in_list = ", ".join("'" + f.replace("'", "''") + "'" for f in files)
-                spark.sql(f"DELETE FROM {cfg.t('ops', 'dq_quarantine')} "
-                          f"WHERE table_name = '{name}' AND _source_file IN ({in_list})")
+            # quarantine: xoá bản ghi lỗi cũ của CẢ NGÀY (khi chạy lại / nguồn gửi file sửa
+            # tên khác), rồi ghi lô mới. Ngày lấy từ thư mục as_of_date=... của file nguồn.
+            spark.sql(f"DELETE FROM {cfg.t('ops', 'dq_quarantine')} "
+                      f"WHERE table_name = '{name}' "
+                      f"AND _source_file LIKE '%as_of_date={check_date(day)}/%'")
             quarantine_records(res.quarantine, name, run_id) \
                 .write.format("delta").mode("append").saveAsTable(cfg.t("ops", "dq_quarantine"))
 
