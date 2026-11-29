@@ -61,13 +61,13 @@
         "type": "text",
         "align": "center",
         "baseline": "top",
-        "fontSize": 16,
+        "fontSize": 14,
         "fontWeight": "bold",
         "color": "#666",
         "x": {
           "expr": "width / 2"
         },
-        "y": 4
+        "y": 2
       },
       "encoding": {
         "text": {
@@ -80,13 +80,13 @@
         "type": "text",
         "align": "center",
         "baseline": "top",
-        "fontSize": 35,
+        "fontSize": 28,
         "fontWeight": "bold",
         "color": "#1e8449",
         "x": {
           "expr": "width / 2"
         },
-        "y": 29
+        "y": 24
       },
       "encoding": {
         "text": {
