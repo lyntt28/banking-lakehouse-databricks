@@ -26,7 +26,7 @@ from pyspark.sql import functions as F
 
 from common.banking import debt_group_col
 from common.batch import REQUIRED_FILE_GROUPS
-from common.dq import Rule, apply_dq
+from common.dq import Rule, apply_dq, critical
 
 TECH_COLS = ["_source_file", "_as_of_date", "_load_ts", "_rescued_data"]
 
@@ -79,6 +79,16 @@ class SilverTable:
     def bronze(self) -> str:
         return self.source or self.name
 
+    @property
+    def dq_rules(self) -> list[Rule]:
+        """Rule của bảng + rule chung cho mọi bảng (schema nguồn đổi)."""
+        return [*self.rules, SCHEMA_DRIFT]
+
+
+# Auto Loader (rescue mode) đưa cột lạ / sai tên vào _rescued_data thay vì dừng stream. Không
+# kiểm tra thì nguồn đổi schema (thêm / đổi tên cột) lọt qua Silver mà không ai biết -> dừng.
+SCHEMA_DRIFT = critical("no_unknown_source_columns", "_rescued_data IS NULL")
+
 
 D_MDY = "MM/dd/yyyy"
 
@@ -104,8 +114,8 @@ BRANCHES = SilverTable(
         "open_date": _date("open_date", D_MDY, "yyyy-MM-dd"),
     },
     rules=[
-        Rule("branchnbr_not_null", "branchnbr IS NOT NULL"),
-        Rule("branch_key_unique", "_dup_key_count = 1"),
+        critical("branchnbr_not_null", "branchnbr IS NOT NULL"),
+        critical("branch_key_unique", "_dup_key_count = 1"),
     ],
 )
 
@@ -119,8 +129,8 @@ PRODUCTS = SilverTable(
         "scope": _str("scope"), "term_months": _num("term_months", "int"),
     },
     rules=[
-        Rule("prodcode_not_null", "prodcode IS NOT NULL"),
-        Rule("product_key_unique", "_dup_key_count = 1"),
+        critical("prodcode_not_null", "prodcode IS NOT NULL"),
+        critical("product_key_unique", "_dup_key_count = 1"),
         Rule("product_family_known", "product_family IN ('LOAN', 'DEPOSIT')", "WARN"),
     ],
 )
@@ -142,8 +152,10 @@ CUSTOMERS = SilverTable(
     raw_cols=["dob"],
     optional=["nationality"],
     rules=[
+        # Bộ sinh dữ liệu (data_generator) CỐ TÌNH cài ~1% bản ghi lỗi khoá để demo quarantine ->
+        # rule này dùng ngưỡng mặc định. Nguồn thật: đổi thành critical(...) (0%).
         Rule("customer_id_not_null", "customer_id IS NOT NULL"),
-        Rule("customer_key_unique", "_dup_key_count = 1"),
+        critical("customer_key_unique", "_dup_key_count = 1"),
         Rule("dob_valid_format", parsed_if_present("dob")),
         Rule("id_no_length", "length(id_no) IN (9, 12)", "WARN"),          # CMND 9 / CCCD 12
         Rule("individual_age_18", "cust_type <> 'CN' OR dob <= add_months(_as_of_date, -216)",
@@ -169,8 +181,8 @@ ACCOUNTS = SilverTable(
     optional=["tenor_months"],
     fk=("customer_id", "core_customers"),
     rules=[
-        Rule("account_id_not_null", "account_id IS NOT NULL"),
-        Rule("account_key_unique", "_dup_key_count = 1"),
+        critical("account_id_not_null", "account_id IS NOT NULL"),
+        critical("account_key_unique", "_dup_key_count = 1"),
         Rule("customer_exists", "_fk_ok"),
         Rule("status_known", "status IN ('ACTIVE', 'CLOSED', 'DORMANT')", "WARN"),
         Rule("balance_not_negative", "balance >= 0", "WARN"),
@@ -199,8 +211,8 @@ LOANS = SilverTable(
     },
     raw_cols=["datestart", "ducuoi"],
     rules=[
-        Rule("acctnbr_not_null", "acctnbr IS NOT NULL"),
-        Rule("loan_key_unique", "_dup_key_count = 1"),
+        critical("acctnbr_not_null", "acctnbr IS NOT NULL"),
+        critical("loan_key_unique", "_dup_key_count = 1"),
         Rule("as_of_date_matches_file", "as_of_date = _as_of_date"),
         Rule("datestart_valid_format", parsed_if_present("datestart")),
         Rule("balance_not_null", not_blank("ducuoi")),
@@ -227,7 +239,9 @@ TRANSACTIONS = SilverTable(
     raw_cols=["txn_ts"],
     fk=("account_id", "core_accounts"),
     rules=[
-        Rule("txn_id_not_null", "txn_id IS NOT NULL"),
+        critical("txn_id_not_null", "txn_id IS NOT NULL"),
+        # Bộ sinh dữ liệu (data_generator) CỐ TÌNH cài ~1% bản ghi lỗi khoá để demo quarantine ->
+        # rule này dùng ngưỡng mặc định. Nguồn thật: đổi thành critical(...) (0%).
         Rule("txn_key_unique", "_dup_key_count = 1"),
         Rule("amount_positive", "amount > 0"),
         Rule("account_exists", "_fk_ok"),
@@ -245,8 +259,8 @@ FX_RATES = SilverTable(
     cast={"rate_date": _date("rate_date", "yyyy-MM-dd"), "currencycd": _str("currencycd"),
           "rate_to_vnd": _num("rate_to_vnd", "decimal(18,4)")},
     rules=[
-        Rule("fx_key_not_null", "rate_date IS NOT NULL AND currencycd IS NOT NULL"),
-        Rule("fx_key_unique", "_dup_key_count = 1"),
+        critical("fx_key_not_null", "rate_date IS NOT NULL AND currencycd IS NOT NULL"),
+        critical("fx_key_unique", "_dup_key_count = 1"),
         Rule("fx_rate_positive", "rate_to_vnd > 0"),
     ],
 )
@@ -258,9 +272,9 @@ TARGETS = SilverTable(
           "period": _str("period"), "branchnbr": _str("branchnbr"),
           "target_value": _num("target_value", "decimal(22,2)")},
     rules=[
-        Rule("target_key_not_null", "metric_code IS NOT NULL AND period IS NOT NULL "
+        critical("target_key_not_null", "metric_code IS NOT NULL AND period IS NOT NULL "
                                     "AND branchnbr IS NOT NULL"),
-        Rule("target_key_unique", "_dup_key_count = 1"),
+        critical("target_key_unique", "_dup_key_count = 1"),
         Rule("period_type_known", "period_type IN ('MONTH', 'YEAR')"),
         Rule("target_not_negative", "target_value >= 0", "WARN"),
     ],
@@ -281,8 +295,8 @@ CARDS = SilverTable(
     },
     optional=["acquisition_channel"],
     rules=[
-        Rule("card_no_not_null", "card_no IS NOT NULL"),
-        Rule("card_key_unique", "_dup_key_count = 1"),
+        critical("card_no_not_null", "card_no IS NOT NULL"),
+        critical("card_key_unique", "_dup_key_count = 1"),
         Rule("card_status_known", "status IN ('ACTIVE', 'CLOSED')", "WARN"),
         Rule("credit_limit_positive", "credit_limit > 0", "WARN"),
     ],
@@ -300,7 +314,9 @@ CARD_TRANSACTIONS = SilverTable(
     },
     fk=("card_no", "card_master"),
     rules=[
-        Rule("card_txn_id_not_null", "txn_id IS NOT NULL"),
+        critical("card_txn_id_not_null", "txn_id IS NOT NULL"),
+        # Bộ sinh dữ liệu (data_generator) CỐ TÌNH cài ~1% bản ghi lỗi khoá để demo quarantine ->
+        # rule này dùng ngưỡng mặc định. Nguồn thật: đổi thành critical(...) (0%).
         Rule("card_txn_key_unique", "_dup_key_count = 1"),
         Rule("card_txn_amount_positive", "amount > 0"),
         Rule("card_exists", "_fk_ok"),
@@ -322,8 +338,8 @@ CARD_STATEMENTS = SilverTable(
     },
     fk=("card_no", "card_master"),
     rules=[
-        Rule("statement_key_not_null", "stnd_dt IS NOT NULL AND card_no IS NOT NULL"),
-        Rule("statement_key_unique", "_dup_key_count = 1"),
+        critical("statement_key_not_null", "stnd_dt IS NOT NULL AND card_no IS NOT NULL"),
+        critical("statement_key_unique", "_dup_key_count = 1"),
         Rule("statement_card_exists", "_fk_ok"),
         Rule("statement_balance_not_negative", "outstanding_balance >= 0"),
         Rule("statement_limit_positive", "credit_limit > 0", "WARN"),
@@ -342,8 +358,8 @@ CARD_KPI = SilverTable(
         "is_rate": lambda: F.trim(F.col("Metric_Value")).endswith("%"),
     },
     rules=[
-        Rule("kpi_key_not_null", "trx_date IS NOT NULL AND metric_code IS NOT NULL"),
-        Rule("kpi_key_unique", "_dup_key_count = 1"),
+        critical("kpi_key_not_null", "trx_date IS NOT NULL AND metric_code IS NOT NULL"),
+        critical("kpi_key_unique", "_dup_key_count = 1"),
         Rule("kpi_value_numeric", "metric_value IS NOT NULL"),
     ],
 )
@@ -361,8 +377,8 @@ DEPOSIT_SUMMARY = SilverTable(
         "month_avg_bal_mil_vnd": _num("MON_AVG_BAL_T", "decimal(22,2)"),
     },
     rules=[
-        Rule("dep_sum_key_not_null", "stnd_dt IS NOT NULL AND account_group IS NOT NULL"),
-        Rule("dep_sum_key_unique", "_dup_key_count = 1"),
+        critical("dep_sum_key_not_null", "stnd_dt IS NOT NULL AND account_group IS NOT NULL"),
+        critical("dep_sum_key_unique", "_dup_key_count = 1"),
         Rule("dep_sum_balance_numeric", "balance_mil_vnd IS NOT NULL"),
     ],
 )
@@ -372,7 +388,7 @@ DEPOSIT_SUMMARY = SilverTable(
 # SUM theo grain. Vì vậy KHÔNG có rule trùng khóa (không tự bỏ / quarantine các dòng này) và
 # ghi Silver theo replace_day (file sau cùng của ngày thay cả ngày; MERGE theo khóa sẽ lỗi khi
 # 1 khóa có nhiều dòng). Gửi lại file / file sửa: latest_delivery; dòng trùng hoàn toàn: bỏ.
-# Khi contract xác nhận grain duy nhất: thêm lại Rule("ovd_key_unique", "_dup_key_count = 1").
+# Khi contract xác nhận grain duy nhất: thêm lại critical("ovd_key_unique", "_dup_key_count = 1").
 OVD_DEL_GROUPS = ("0", "1-10", "11-90", "91-180", "181-360", "361+")
 CARD_OVERDUE = SilverTable(
     name="card_overdue_source", source="card_overdue",
@@ -392,7 +408,7 @@ CARD_OVERDUE = SilverTable(
     },
     rules=[
         Rule("ovd_report_dt_valid", "report_dt IS NOT NULL"),
-        Rule("ovd_key_not_null", "mng_br IS NOT NULL AND del_grp IS NOT NULL"),
+        critical("ovd_key_not_null", "mng_br IS NOT NULL AND del_grp IS NOT NULL"),
         Rule("ovd_balance_numeric", "port_bal IS NOT NULL AND ovd_bal IS NOT NULL"),
         Rule("ovd_acc_numeric", "port_acc IS NOT NULL AND ovd_acc IS NOT NULL"),
         Rule("ovd_balance_not_negative", "port_bal >= 0 AND ovd_bal >= 0"),
@@ -415,8 +431,8 @@ INSURANCE_POLICIES = SilverTable(
     },
     fk=("customer_id", "core_customers"),
     rules=[
-        Rule("policy_id_not_null", "policy_id IS NOT NULL"),
-        Rule("policy_key_unique", "_dup_key_count = 1"),
+        critical("policy_id_not_null", "policy_id IS NOT NULL"),
+        critical("policy_key_unique", "_dup_key_count = 1"),
         Rule("policy_customer_exists", "_fk_ok"),
         Rule("policy_status_known", "status IN ('INFORCE', 'LAPSED')", "WARN"),
     ],
@@ -472,6 +488,9 @@ def cast_columns(df: DataFrame, spec: SilverTable) -> DataFrame:
     sel = [make().alias(name) for name, make in spec.cast.items()]
     sel += [_blank_to_null(c).alias(f"_raw_{c}") for c in spec.raw_cols]
     sel += [F.col(c) for c in ["_source_file", "_as_of_date", "_load_ts"] if c in df.columns]
+    # giữ để kiểm tra SCHEMA_DRIFT (bỏ khỏi bản valid ở helper_cols); bronze cũ không có -> NULL
+    sel.append(F.col("_rescued_data") if "_rescued_data" in df.columns
+               else F.lit(None).cast("string").alias("_rescued_data"))
     out = df.select(*sel)
     if spec.name == "loan_snapshots":
         out = out.withColumn("debt_group_calc", debt_group_col(F.col("songay_nqh")))
@@ -499,7 +518,7 @@ def add_fk_flag(df: DataFrame, col: str, ref_keys: DataFrame) -> DataFrame:
     )
 
 
-HELPER_PREFIXES = ("_raw_", "_dup_key_count", "_fk_ok")
+HELPER_PREFIXES = ("_raw_", "_dup_key_count", "_fk_ok", "_rescued_data")
 
 
 def helper_cols(df: DataFrame) -> list[str]:
@@ -535,7 +554,7 @@ def prepare_silver(
         if ref_keys is None:
             raise ValueError(f"{spec.name}: cần ref_keys cho khóa ngoại {spec.fk}")
         df = add_fk_flag(df, spec.fk[0], ref_keys)
-    valid, quarantine = apply_dq(df, spec.rules)
+    valid, quarantine = apply_dq(df, spec.dq_rules)
     valid = valid.drop(*helper_cols(valid))
     if spec.name == "loan_snapshots":
         # Silver tính lại nhóm nợ từ DPD (nguồn có thể lệch - rule WARN ghi nhận)

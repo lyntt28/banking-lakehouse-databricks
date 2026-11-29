@@ -190,6 +190,15 @@ def candidate(spark, catalog: str, table: str, day_s: str, batch_id: str) -> Dat
     return j.filter(keep).drop("_d", "_b", BATCH_COL)
 
 
+def is_activated(spark, catalog: str, batch_id: str) -> bool:
+    """Batch đã có trong con trỏ chưa (đọc lại sau lỗi: commit có thể đã thành công)."""
+    ptr = _pointer(catalog)
+    if not spark.catalog.tableExists(ptr):
+        return False
+    return spark.sql(f"SELECT 1 FROM {ptr} WHERE run_id = '{batch_id}' LIMIT 1").first() \
+        is not None
+
+
 KEEP_BATCHES = 2   # batch đang dùng + batch đang dùng ngay trước (cho truy vấn đang chạy)
 
 

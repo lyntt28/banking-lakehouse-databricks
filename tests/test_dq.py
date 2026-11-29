@@ -1,4 +1,6 @@
-from common.dq import Rule, apply_dq, dq_summary, should_stop
+import pytest
+
+from common.dq import Rule, apply_dq, breached_rules, critical, dq_summary
 
 RULES = [
     Rule("loan_id_not_null", "loan_id IS NOT NULL"),
@@ -45,5 +47,24 @@ def test_summary_and_stop_threshold(spark):
     assert by_rule["balance_non_negative"].failed_rows == 1
     assert by_rule["balance_non_negative"].fail_pct == 25.0
     assert by_rule["rate_reasonable"].status == "WARN"
-    assert should_stop(summary, max_fail_pct=5.0) is True
-    assert should_stop(summary, max_fail_pct=30.0) is False
+    assert breached_rules(summary, RULES, max_fail_pct=5.0) == [
+        "loan_id_not_null 25.0% > 5.0%", "balance_non_negative 25.0% > 5.0%"]
+    assert breached_rules(summary, RULES, max_fail_pct=30.0) == []
+
+
+def test_critical_rule_stops_even_below_default_threshold(spark):
+    """1 dòng vi phạm rule critical (0%) phải dừng, dù tỷ lệ lỗi chung < ngưỡng mặc định."""
+    rules = [critical("loan_id_not_null", "loan_id IS NOT NULL"),
+             Rule("balance_non_negative", "outstanding_balance >= 0")]
+    summary = dq_summary(_df(spark), rules, "silver.loan_snapshots")
+    breached = breached_rules(summary, rules, max_fail_pct=30.0)
+    assert breached == ["loan_id_not_null 25.0% > 0.0%"]
+
+
+def test_rule_config_is_validated():
+    with pytest.raises(ValueError, match="severity"):
+        Rule("x", "a > 0", "ERROR")
+    with pytest.raises(ValueError, match="chỉ rule FAIL"):
+        Rule("x", "a > 0", "WARN", max_fail_pct=1.0)
+    with pytest.raises(ValueError, match=r"\[0, 100\]"):
+        Rule("x", "a > 0", max_fail_pct=150)
