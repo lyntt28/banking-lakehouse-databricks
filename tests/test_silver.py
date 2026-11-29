@@ -4,7 +4,7 @@
 import pytest
 from pyspark.sql import functions as F
 
-from common.dq import dq_summary
+from common.dq import breached_rules, dq_summary
 from common.silver import (
     CUSTOMERS,
     ORDER,
@@ -65,11 +65,29 @@ def test_loans_valid_business_rules(results):
     assert dict(v.dtypes)["as_of_date"] == "date"
 
 
-def test_fail_rate_under_stop_threshold(results):
+def test_generated_data_passes_every_rule_threshold(results):
+    """Dữ liệu sinh ra (có lỗi cài sẵn) không chạm ngưỡng dừng của rule nào, kể cả rule
+    critical 0% -> pipeline dev không dừng vô cớ."""
     for t in ORDER:
-        s = dq_summary(results[t].checked, TABLES[t].rules, t)
-        worst = s.filter("severity = 'FAIL'").agg(F.max("fail_pct")).first()[0] or 0
-        assert worst < 5, f"{t}: {worst}%"
+        s = dq_summary(results[t].checked, TABLES[t].dq_rules, t)
+        assert breached_rules(s, TABLES[t].dq_rules, max_fail_pct=5.0) == [], t
+
+
+def test_unknown_source_column_is_quarantined_and_stops(bronze):
+    """Nguồn thêm / đổi tên cột -> Auto Loader đưa vào _rescued_data. Silver phải bắt được
+    (quarantine + vượt ngưỡng 0%), không lặng lẽ bỏ cột."""
+    t = next(n for n in ORDER if TABLES[n].fk is None)
+    first = bronze[t].limit(1).withColumn("_rescued_data", F.lit('{"new_col": "x"}'))
+    rest = bronze[t].subtract(bronze[t].limit(1))
+    if "_rescued_data" not in rest.columns:
+        rest = rest.withColumn("_rescued_data", F.lit(None).cast("string"))
+    res = prepare_silver(rest.unionByName(first), TABLES[t])
+    bad = res.quarantine.filter(F.array_contains("_failed_rules", "no_unknown_source_columns"))
+    assert bad.count() == 1
+    assert "_rescued_data" not in res.valid.columns
+    s = dq_summary(res.checked, TABLES[t].dq_rules, t)
+    assert any(b.startswith("no_unknown_source_columns")
+               for b in breached_rules(s, TABLES[t].dq_rules))
 
 
 def test_bad_formats_become_null_not_errors(spark):

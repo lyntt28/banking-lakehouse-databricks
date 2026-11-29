@@ -89,6 +89,25 @@ def test_silver_gold_reconciliation_exact_decimal(views):
     assert not gc.overdue_reconciliation(views["silver"], broken)["port_bal"]["match"]
 
 
+def test_reconciliation_catches_branch_offsets_with_correct_total(views):
+    """Tổng đúng nhưng từng chi nhánh sai (chuyển 1 đồng từ CN này sang CN khác): phải lệch."""
+    from pyspark.sql import functions as F
+
+    mart = views["mart"]
+    a, b = [r.mng_br for r in mart.select("mng_br").distinct().orderBy("mng_br").limit(2)
+            .collect()]
+    # chỉ đổi 1 dòng mỗi CN để tổng giữ nguyên
+    one = mart.groupBy("mng_br").agg(F.min("del_grp").alias("_g"))
+    shifted = (mart.join(one, "mng_br").withColumn(
+        "port_bal", F.when((F.col("del_grp") == F.col("_g")) & F.col("mng_br").isin(a, b),
+                           F.when(F.col("mng_br") == a, F.col("port_bal") + 1)
+                           .otherwise(F.col("port_bal") - 1))
+        .otherwise(F.col("port_bal")).cast(mart.schema["port_bal"].dataType)).drop("_g"))
+    rec = gc.overdue_reconciliation(views["silver"], shifted)["port_bal"]
+    assert rec["silver"] == rec["gold"]                    # tổng toàn hàng vẫn khớp
+    assert not rec["match"] and rec["bad_branches"] == sorted([a, b])
+
+
 # ---------------------------------------------------------------- KPI + so sánh
 def test_kpi_current_ratio_from_aggregated_sums(spark, views):
     r = run(spark, "ovd_kpi", "2026-11-05")[0]
