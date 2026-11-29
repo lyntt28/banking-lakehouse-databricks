@@ -189,8 +189,8 @@ def test_section_order_matches_original():
     card = titles("card_business.lvdash.json")
     assert card[:5] == ["kpi:new_acquisition", "kpi:customer_base", "kpi:using_customer",
                         "kpi:sales_volume", "kpi:balance"]
-    # Delinquency đưa lên ngay dưới Overview (theo yêu cầu)
-    order = ["DPD 1+ (%)", "DPD 10+ (%)", "DPD 30+ (%)", "NPL (%)", "New Acquisition",
+    # khối Delinquency đã bỏ theo yêu cầu
+    order = ["New Acquisition",
              "In & Out", "Customer Base & Using Mem", "Balance (K USD)",
              "Sales Volume (K USD)", "Spend per Member (USD)", "By Sectors", "By Locations",
              "By Channels"]
@@ -209,7 +209,7 @@ def test_section_order_matches_original():
         "Ending Balance - Last 30 Days", "Monthly Ending Balance - Year Comparison",
         "Regional Deposit Distribution", "Deposit by Term and IR (in Month)",
         "CASA Customer Distribution", "Edu-Save New open Account_ Accumulate by Month",
-        "Balance by Product (K USD)"]
+        "Deposit Balance by Product (K USD)"]
 
 
 def test_bundle_files_up_to_date():

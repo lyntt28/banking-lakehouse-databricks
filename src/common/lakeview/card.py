@@ -251,7 +251,7 @@ def card_dashboard(catalog: str) -> dict:
     c = CARD_COLORS
     # Bố cục theo card_dashboard_final.html: header + bộ lọc, Overview (5 thẻ KPI + dòng so
     # sánh ngay dưới), New Issuance vs. Termination, Sales Performance (2x2), Spending
-    # Distribution (3 donut, MTD), Delinquency (4 chỉ số + thay đổi pp). Lưới = 6 cột.
+    # Distribution (3 donut, MTD). Lưới = 6 cột.
     d.text("# CARD BUSINESS DASHBOARD\n**Performance & Growth**", 0, 0, 4, 2)
     d.text("### 🟧 Overview", 0, 2)
     # Thẻ KPI (Custom Viz): giá trị + MoM / vs YE xanh-đỏ + 2 dòng % chỉ tiêu (như bản gốc)
@@ -260,17 +260,8 @@ def card_dashboard(catalog: str) -> dict:
         d.custom_viz(ds["card_kpi_cards"], "", vega.kpi_card(kpi, c["kpi"][i], n_cmp=2,
                                                                     center_head=True),
                      i, 3, 1, 4)
-    d.text("**Report scope**\n\nNew / Using / Sales = MTD; Base / Balance = tại ngày báo cáo. "
-           "Using = số thẻ có giao dịch (card-level).", 5, 3, 1, 4)
 
-    y = 7   # Delinquency ngay dưới Overview
-    d.text("### 🟧 Delinquency", 0, y)
-    for i, (col, title) in enumerate([("dpd_1p", "DPD 1+ (%)"), ("dpd_10p", "DPD 10+ (%)"),
-                                      ("dpd_30p", "DPD 30+ (%)"), ("npl", "NPL (%)")]):
-        d.counter(ds["card_kpi"], col, title, 1 + i, y + 1, color=c["risk"], fmt="pct",
-                  compare=(f"{col}_prev", "vs Last Day"))
-
-    y = 11
+    y = 7   # (đã bỏ khối Report scope + Delinquency theo yêu cầu)
     d.text("### 🟧 New Issuance vs. Termination", 0, y)
     d.custom_viz(ds["card_new_acq"], "New Acquisition", vega.stacked_with_total(
         "month", "channel", "cards", {"Smart Credit": c["smart_credit"],
@@ -281,7 +272,7 @@ def card_dashboard(catalog: str) -> dict:
                                      "Termination": c["termination"]}, labels=True, glossy=True),
         3, y + 1, 3, 7)
 
-    y = 19
+    y = 15
     d.text("### 🟧 Sales Performance", 0, y)
     d.custom_viz(ds["card_base_using"], "Customer Base & Using Mem", vega.bars(
         "month", "members", "series", {"Customer Base": c["base"], "Using Mem": c["using"]},
@@ -296,7 +287,7 @@ def card_dashboard(catalog: str) -> dict:
     d.custom_viz(ds["card_ticket"], "Spend per Member (USD)", vega.line(
         "month", "spend_per_member", c["ticket"]), 3, y + 8, 3, 7)
 
-    y = 35
+    y = 31
     d.text("### 🟧 Spending Distribution (MTD)", 0, y)
     for i, (donut, title) in enumerate([("sector", "By Sectors"), ("location", "By Locations"),
                                         ("channel", "By Channels")]):

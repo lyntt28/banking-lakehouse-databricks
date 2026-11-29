@@ -304,10 +304,14 @@ def deposit_dashboard(catalog: str) -> dict:
     d.custom_viz(ds["dep_edusave"], "Edu-Save New open Account_ Accumulate by Month",
                  vega.bars("month", "cumulative_accounts", color=c["edusave"], labels=True,
                            y_title="Accounts", glossy=True), 2, 37 + Y, 4, 7)
-    d.table(ds["dep_by_product"], "Balance by Product (K USD)", [
-        ("product", "Balance by Product", "text"), ("ending_balance", "Ending Balance", "num"),
-        ("portion", "Portion (%)", "num"), ("diff_last_day", "+/- Last Day", "num"),
-        ("diff_last_month", "+/- Last Month", "num"),
-        ("diff_last_year", "+/- Last Year", "num")], 0, 44 + Y, 6, 9)
+    # Bảng Custom Viz (chỉnh được font / màu): dòng nhóm to, xanh; tên nhóm hiển thị rõ nghĩa
+    d.custom_viz(ds["dep_by_product"], "Deposit Balance by Product (K USD)", vega.product_table(
+        "product", "level",
+        [("ending_balance", "Ending Balance", ",.0f"), ("portion", "Portion (%)", ".1f"),
+         ("diff_last_day", "+/- Last Day", ",.0f"), ("diff_last_month", "+/- Last Month", ",.0f"),
+         ("diff_last_year", "+/- Last Year", ",.0f")],
+        rename={"1-CASA": "1 - CASA", "2-TD": "2 - Time Deposit",
+                "3-ISA": "3 - Individual Savings", "GRAND TOTAL": "Grand Total"},
+        accent=c["daily"]), 0, 44 + Y, 6, 9)
     header_and_filters(("region", "branch", "product", "currency", "nationality"))
     return d.to_json()

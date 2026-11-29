@@ -39,3 +39,4 @@
 | retail_deposit | retail_deposit | `retail_deposit/dep_term__deposit_by_term_and_ir_in_month.json` | Deposit by Term and IR (in Month) | `dep_term` | avg_interest, balance, tenor |
 | retail_deposit | retail_deposit | `retail_deposit/dep_casa_customer__casa_customer_distribution.json` | CASA Customer Distribution | `dep_casa_customer` | customers, segment |
 | retail_deposit | retail_deposit | `retail_deposit/dep_edusave__edu_save_new_open_account_accumulate_by_month.json` | Edu-Save New open Account_ Accumulate by Month | `dep_edusave` | cumulative_accounts, month |
+| retail_deposit | retail_deposit | `retail_deposit/dep_by_product__deposit_balance_by_product_k_usd.json` | Deposit Balance by Product (K USD) | `dep_by_product` | diff_last_day, diff_last_month, diff_last_year, ending_balance, level, portion, product |
