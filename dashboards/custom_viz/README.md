@@ -3,10 +3,6 @@
 | Dashboard | Page | Spec file | Title | Dataset | Fields |
 |---|---|---|---|---|---|
 | card_business | card_business | `card_business/card_kpi_cards__kpi_new_acquisition.json` | kpi new_acquisition | `card_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
-| card_business | card_business | `card_business/card_kpi_cards__kpi_customer_base.json` | kpi customer_base | `card_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
-| card_business | card_business | `card_business/card_kpi_cards__kpi_using_customer.json` | kpi using_customer | `card_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
-| card_business | card_business | `card_business/card_kpi_cards__kpi_sales_volume.json` | kpi sales_volume | `card_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
-| card_business | card_business | `card_business/card_kpi_cards__kpi_balance.json` | kpi balance | `card_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
 | card_business | card_business | `card_business/card_new_acq__new_acquisition.json` | New Acquisition | `card_new_acq` | cards, channel, month |
 | card_business | card_business | `card_business/card_in_out__in_out.json` | In & Out | `card_in_out` | cards, month, series |
 | card_business | card_business | `card_business/card_base_using__customer_base_using_mem.json` | Customer Base & Using Mem | `card_base_using` | members, month, series |

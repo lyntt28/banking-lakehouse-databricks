@@ -1132,7 +1132,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'new_acquisition'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2d3748\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width - 6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"rect\",\n    \"color\": \"white\",\n    \"stroke\": \"#e2e5ea\",\n    \"cornerRadius\": 8,\n    \"x\": {\n     \"expr\": \"(width * 0 / 5) + 5.0\"\n    },\n    \"x2\": {\n     \"expr\": \"(width * 0 / 5) + (width / 5) - 5.0\"\n    },\n    \"y\": 0,\n    \"y2\": {\n     \"expr\": \"height\"\n    }\n   },\n   \"data\": {\n    \"values\": [\n     {}\n    ]\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'new_acquisition'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"(width * 0 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"4 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'new_acquisition'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2d3748\",\n    \"x\": {\n     \"expr\": \"(width * 0 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"29 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'new_acquisition'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 0 / 5) + 5.0 + 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'new_acquisition'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 0 / 5) + 5.0 + ((width / 5) - 10) - 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'new_acquisition'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 0 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"94 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'new_acquisition'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 0 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"109 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"rect\",\n    \"color\": \"white\",\n    \"stroke\": \"#e2e5ea\",\n    \"cornerRadius\": 8,\n    \"x\": {\n     \"expr\": \"(width * 1 / 5) + 5.0\"\n    },\n    \"x2\": {\n     \"expr\": \"(width * 1 / 5) + (width / 5) - 5.0\"\n    },\n    \"y\": 0,\n    \"y2\": {\n     \"expr\": \"height\"\n    }\n   },\n   \"data\": {\n    \"values\": [\n     {}\n    ]\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'customer_base'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"(width * 1 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"4 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'customer_base'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#27ae60\",\n    \"x\": {\n     \"expr\": \"(width * 1 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"29 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'customer_base'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 1 / 5) + 5.0 + 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'customer_base'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 1 / 5) + 5.0 + ((width / 5) - 10) - 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'customer_base'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 1 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"94 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'customer_base'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 1 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"109 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"rect\",\n    \"color\": \"white\",\n    \"stroke\": \"#e2e5ea\",\n    \"cornerRadius\": 8,\n    \"x\": {\n     \"expr\": \"(width * 2 / 5) + 5.0\"\n    },\n    \"x2\": {\n     \"expr\": \"(width * 2 / 5) + (width / 5) - 5.0\"\n    },\n    \"y\": 0,\n    \"y2\": {\n     \"expr\": \"height\"\n    }\n   },\n   \"data\": {\n    \"values\": [\n     {}\n    ]\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'using_customer'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"(width * 2 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"4 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'using_customer'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#f5a031\",\n    \"x\": {\n     \"expr\": \"(width * 2 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"29 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'using_customer'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 2 / 5) + 5.0 + 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'using_customer'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 2 / 5) + 5.0 + ((width / 5) - 10) - 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'using_customer'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 2 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"94 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'using_customer'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 2 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"109 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"rect\",\n    \"color\": \"white\",\n    \"stroke\": \"#e2e5ea\",\n    \"cornerRadius\": 8,\n    \"x\": {\n     \"expr\": \"(width * 3 / 5) + 5.0\"\n    },\n    \"x2\": {\n     \"expr\": \"(width * 3 / 5) + (width / 5) - 5.0\"\n    },\n    \"y\": 0,\n    \"y2\": {\n     \"expr\": \"height\"\n    }\n   },\n   \"data\": {\n    \"values\": [\n     {}\n    ]\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'sales_volume'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"(width * 3 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"4 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'sales_volume'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#1f6fae\",\n    \"x\": {\n     \"expr\": \"(width * 3 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"29 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'sales_volume'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 3 / 5) + 5.0 + 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'sales_volume'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 3 / 5) + 5.0 + ((width / 5) - 10) - 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'sales_volume'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 3 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"94 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'sales_volume'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 3 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"109 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"rect\",\n    \"color\": \"white\",\n    \"stroke\": \"#e2e5ea\",\n    \"cornerRadius\": 8,\n    \"x\": {\n     \"expr\": \"(width * 4 / 5) + 5.0\"\n    },\n    \"x2\": {\n     \"expr\": \"(width * 4 / 5) + (width / 5) - 5.0\"\n    },\n    \"y\": 0,\n    \"y2\": {\n     \"expr\": \"height\"\n    }\n   },\n   \"data\": {\n    \"values\": [\n     {}\n    ]\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'balance'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"(width * 4 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"4 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'balance'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2d9fe0\",\n    \"x\": {\n     \"expr\": \"(width * 4 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"29 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'balance'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 4 / 5) + 5.0 + 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'balance'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"(width * 4 / 5) + 5.0 + ((width / 5) - 10) - 6\"\n    },\n    \"y\": {\n     \"expr\": \"70 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'balance'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 4 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"94 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.kpi == 'balance'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": {\n     \"expr\": \"(width * 4 / 5) + 5.0 + ((width / 5) - 10) / 2\"\n    },\n    \"y\": {\n     \"expr\": \"109 + 14\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1182,525 +1182,13 @@
           "position": {
             "x": 0,
             "y": 3,
-            "width": 1,
+            "width": 6,
             "height": 4
           }
         },
         {
           "widget": {
-            "name": "viz_04",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "card_kpi_cards",
-                  "fields": [
-                    {
-                      "name": "cmp1",
-                      "expression": "`cmp1`"
-                    },
-                    {
-                      "name": "cmp1_label",
-                      "expression": "`cmp1_label`"
-                    },
-                    {
-                      "name": "cmp2",
-                      "expression": "`cmp2`"
-                    },
-                    {
-                      "name": "cmp2_label",
-                      "expression": "`cmp2_label`"
-                    },
-                    {
-                      "name": "cmp_fmt",
-                      "expression": "`cmp_fmt`"
-                    },
-                    {
-                      "name": "cmp_unit",
-                      "expression": "`cmp_unit`"
-                    },
-                    {
-                      "name": "kpi",
-                      "expression": "`kpi`"
-                    },
-                    {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
-                      "name": "title",
-                      "expression": "`title`"
-                    },
-                    {
-                      "name": "value",
-                      "expression": "`value`"
-                    },
-                    {
-                      "name": "value_fmt",
-                      "expression": "`value_fmt`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "custom-vega-viz",
-              "frame": {
-                "showTitle": false,
-                "title": {
-                  "value": "",
-                  "fields": []
-                }
-              },
-              "jsonSpec": {
-                "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'customer_base'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#27ae60\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width - 6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
-              },
-              "encodings": {
-                "fields": [
-                  {
-                    "fieldName": "cmp1"
-                  },
-                  {
-                    "fieldName": "cmp1_label"
-                  },
-                  {
-                    "fieldName": "cmp2"
-                  },
-                  {
-                    "fieldName": "cmp2_label"
-                  },
-                  {
-                    "fieldName": "cmp_fmt"
-                  },
-                  {
-                    "fieldName": "cmp_unit"
-                  },
-                  {
-                    "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
-                  },
-                  {
-                    "fieldName": "title"
-                  },
-                  {
-                    "fieldName": "value"
-                  },
-                  {
-                    "fieldName": "value_fmt"
-                  }
-                ]
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 1,
-            "y": 3,
-            "width": 1,
-            "height": 4
-          }
-        },
-        {
-          "widget": {
-            "name": "viz_05",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "card_kpi_cards",
-                  "fields": [
-                    {
-                      "name": "cmp1",
-                      "expression": "`cmp1`"
-                    },
-                    {
-                      "name": "cmp1_label",
-                      "expression": "`cmp1_label`"
-                    },
-                    {
-                      "name": "cmp2",
-                      "expression": "`cmp2`"
-                    },
-                    {
-                      "name": "cmp2_label",
-                      "expression": "`cmp2_label`"
-                    },
-                    {
-                      "name": "cmp_fmt",
-                      "expression": "`cmp_fmt`"
-                    },
-                    {
-                      "name": "cmp_unit",
-                      "expression": "`cmp_unit`"
-                    },
-                    {
-                      "name": "kpi",
-                      "expression": "`kpi`"
-                    },
-                    {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
-                      "name": "title",
-                      "expression": "`title`"
-                    },
-                    {
-                      "name": "value",
-                      "expression": "`value`"
-                    },
-                    {
-                      "name": "value_fmt",
-                      "expression": "`value_fmt`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "custom-vega-viz",
-              "frame": {
-                "showTitle": false,
-                "title": {
-                  "value": "",
-                  "fields": []
-                }
-              },
-              "jsonSpec": {
-                "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'using_customer'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#f5a031\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width - 6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
-              },
-              "encodings": {
-                "fields": [
-                  {
-                    "fieldName": "cmp1"
-                  },
-                  {
-                    "fieldName": "cmp1_label"
-                  },
-                  {
-                    "fieldName": "cmp2"
-                  },
-                  {
-                    "fieldName": "cmp2_label"
-                  },
-                  {
-                    "fieldName": "cmp_fmt"
-                  },
-                  {
-                    "fieldName": "cmp_unit"
-                  },
-                  {
-                    "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
-                  },
-                  {
-                    "fieldName": "title"
-                  },
-                  {
-                    "fieldName": "value"
-                  },
-                  {
-                    "fieldName": "value_fmt"
-                  }
-                ]
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 2,
-            "y": 3,
-            "width": 1,
-            "height": 4
-          }
-        },
-        {
-          "widget": {
-            "name": "viz_06",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "card_kpi_cards",
-                  "fields": [
-                    {
-                      "name": "cmp1",
-                      "expression": "`cmp1`"
-                    },
-                    {
-                      "name": "cmp1_label",
-                      "expression": "`cmp1_label`"
-                    },
-                    {
-                      "name": "cmp2",
-                      "expression": "`cmp2`"
-                    },
-                    {
-                      "name": "cmp2_label",
-                      "expression": "`cmp2_label`"
-                    },
-                    {
-                      "name": "cmp_fmt",
-                      "expression": "`cmp_fmt`"
-                    },
-                    {
-                      "name": "cmp_unit",
-                      "expression": "`cmp_unit`"
-                    },
-                    {
-                      "name": "kpi",
-                      "expression": "`kpi`"
-                    },
-                    {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
-                      "name": "title",
-                      "expression": "`title`"
-                    },
-                    {
-                      "name": "value",
-                      "expression": "`value`"
-                    },
-                    {
-                      "name": "value_fmt",
-                      "expression": "`value_fmt`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "custom-vega-viz",
-              "frame": {
-                "showTitle": false,
-                "title": {
-                  "value": "",
-                  "fields": []
-                }
-              },
-              "jsonSpec": {
-                "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'sales_volume'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#1f6fae\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width - 6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
-              },
-              "encodings": {
-                "fields": [
-                  {
-                    "fieldName": "cmp1"
-                  },
-                  {
-                    "fieldName": "cmp1_label"
-                  },
-                  {
-                    "fieldName": "cmp2"
-                  },
-                  {
-                    "fieldName": "cmp2_label"
-                  },
-                  {
-                    "fieldName": "cmp_fmt"
-                  },
-                  {
-                    "fieldName": "cmp_unit"
-                  },
-                  {
-                    "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
-                  },
-                  {
-                    "fieldName": "title"
-                  },
-                  {
-                    "fieldName": "value"
-                  },
-                  {
-                    "fieldName": "value_fmt"
-                  }
-                ]
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 3,
-            "y": 3,
-            "width": 1,
-            "height": 4
-          }
-        },
-        {
-          "widget": {
-            "name": "viz_07",
-            "queries": [
-              {
-                "name": "main_query",
-                "query": {
-                  "datasetName": "card_kpi_cards",
-                  "fields": [
-                    {
-                      "name": "cmp1",
-                      "expression": "`cmp1`"
-                    },
-                    {
-                      "name": "cmp1_label",
-                      "expression": "`cmp1_label`"
-                    },
-                    {
-                      "name": "cmp2",
-                      "expression": "`cmp2`"
-                    },
-                    {
-                      "name": "cmp2_label",
-                      "expression": "`cmp2_label`"
-                    },
-                    {
-                      "name": "cmp_fmt",
-                      "expression": "`cmp_fmt`"
-                    },
-                    {
-                      "name": "cmp_unit",
-                      "expression": "`cmp_unit`"
-                    },
-                    {
-                      "name": "kpi",
-                      "expression": "`kpi`"
-                    },
-                    {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
-                      "name": "title",
-                      "expression": "`title`"
-                    },
-                    {
-                      "name": "value",
-                      "expression": "`value`"
-                    },
-                    {
-                      "name": "value_fmt",
-                      "expression": "`value_fmt`"
-                    }
-                  ],
-                  "disaggregated": true
-                }
-              }
-            ],
-            "spec": {
-              "version": 1,
-              "widgetType": "custom-vega-viz",
-              "frame": {
-                "showTitle": false,
-                "title": {
-                  "value": "",
-                  "fields": []
-                }
-              },
-              "jsonSpec": {
-                "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2d9fe0\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11.5,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width - 6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
-              },
-              "encodings": {
-                "fields": [
-                  {
-                    "fieldName": "cmp1"
-                  },
-                  {
-                    "fieldName": "cmp1_label"
-                  },
-                  {
-                    "fieldName": "cmp2"
-                  },
-                  {
-                    "fieldName": "cmp2_label"
-                  },
-                  {
-                    "fieldName": "cmp_fmt"
-                  },
-                  {
-                    "fieldName": "cmp_unit"
-                  },
-                  {
-                    "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
-                  },
-                  {
-                    "fieldName": "title"
-                  },
-                  {
-                    "fieldName": "value"
-                  },
-                  {
-                    "fieldName": "value_fmt"
-                  }
-                ]
-              },
-              "data": {
-                "queryName": "main_query"
-              }
-            }
-          },
-          "position": {
-            "x": 4,
-            "y": 3,
-            "width": 1,
-            "height": 4
-          }
-        },
-        {
-          "widget": {
-            "name": "text_08",
+            "name": "text_04",
             "multilineTextboxSpec": {
               "lines": [
                 "### 🟧 New Issuance vs. Termination"
@@ -1716,7 +1204,7 @@
         },
         {
           "widget": {
-            "name": "viz_09",
+            "name": "viz_05",
             "queries": [
               {
                 "name": "main_query",
@@ -1781,7 +1269,7 @@
         },
         {
           "widget": {
-            "name": "viz_10",
+            "name": "viz_06",
             "queries": [
               {
                 "name": "main_query",
@@ -1846,7 +1334,7 @@
         },
         {
           "widget": {
-            "name": "text_11",
+            "name": "text_07",
             "multilineTextboxSpec": {
               "lines": [
                 "### 🟧 Sales Performance"
@@ -1862,7 +1350,7 @@
         },
         {
           "widget": {
-            "name": "viz_12",
+            "name": "viz_08",
             "queries": [
               {
                 "name": "main_query",
@@ -1927,7 +1415,7 @@
         },
         {
           "widget": {
-            "name": "viz_13",
+            "name": "viz_09",
             "queries": [
               {
                 "name": "main_query",
@@ -1992,7 +1480,7 @@
         },
         {
           "widget": {
-            "name": "viz_14",
+            "name": "viz_10",
             "queries": [
               {
                 "name": "main_query",
@@ -2050,7 +1538,7 @@
         },
         {
           "widget": {
-            "name": "viz_15",
+            "name": "viz_11",
             "queries": [
               {
                 "name": "main_query",
@@ -2108,7 +1596,7 @@
         },
         {
           "widget": {
-            "name": "text_16",
+            "name": "text_12",
             "multilineTextboxSpec": {
               "lines": [
                 "### 🟧 Spending Distribution (MTD)"
@@ -2124,7 +1612,7 @@
         },
         {
           "widget": {
-            "name": "viz_17",
+            "name": "viz_13",
             "queries": [
               {
                 "name": "main_query",
@@ -2182,7 +1670,7 @@
         },
         {
           "widget": {
-            "name": "viz_18",
+            "name": "viz_14",
             "queries": [
               {
                 "name": "main_query",
@@ -2240,7 +1728,7 @@
         },
         {
           "widget": {
-            "name": "viz_19",
+            "name": "viz_15",
             "queries": [
               {
                 "name": "main_query",
@@ -2298,7 +1786,7 @@
         },
         {
           "widget": {
-            "name": "text_20",
+            "name": "text_16",
             "multilineTextboxSpec": {
               "lines": [
                 "#### 📅 Report date"
@@ -2314,7 +1802,7 @@
         },
         {
           "widget": {
-            "name": "filter_21",
+            "name": "filter_17",
             "queries": [
               {
                 "name": "param_card_kpi_report_date",
@@ -2560,7 +2048,7 @@
         },
         {
           "widget": {
-            "name": "text_22",
+            "name": "text_18",
             "multilineTextboxSpec": {
               "lines": [
                 "#### 👤 Customer type"
@@ -2576,7 +2064,7 @@
         },
         {
           "widget": {
-            "name": "filter_23",
+            "name": "filter_19",
             "queries": [
               {
                 "name": "options",

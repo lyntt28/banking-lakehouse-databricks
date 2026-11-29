@@ -187,14 +187,20 @@ def test_section_order_matches_original():
                 .startswith("filter")]
 
     card = titles("card_business.lvdash.json")
-    assert card[:5] == ["kpi:new_acquisition", "kpi:customer_base", "kpi:using_customer",
-                        "kpi:sales_volume", "kpi:balance"]
+    # 5 thẻ KPI nằm chung 1 widget (vega.kpi_row), đúng thứ tự
+    row = next(i["widget"]["spec"]["jsonSpec"]["spec"] for i in DASHES[
+        "card_business.lvdash.json"]["pages"][0]["layout"]
+        if "kpi ==" in i["widget"].get("spec", {}).get("jsonSpec", {}).get("spec", ""))
+    kpis = list(dict.fromkeys(re.findall(r"datum\.kpi == '(\w+)'", row)))
+    assert kpis == ["new_acquisition", "customer_base", "using_customer", "sales_volume",
+                    "balance"]
+    card = [t for t in card if not t.startswith("kpi:")]
     # khối Delinquency đã bỏ theo yêu cầu
     order = ["New Acquisition",
              "In & Out", "Customer Base & Using Mem", "Balance (K USD)",
              "Sales Volume (K USD)", "Spend per Member (USD)", "By Sectors", "By Locations",
              "By Channels"]
-    assert [t for t in card[5:] if t in order] == order
+    assert [t for t in card if t in order] == order
     ovd = titles("loan_overdue.lvdash.json")
     assert ovd == ["FX (VND/USD)", "kpi:overdue_ratio", "kpi:overdue_usd", "kpi:ending_usd",
                    "Overdue Trend (Last 5 Days)", "Overdue Trend (Monthly)",

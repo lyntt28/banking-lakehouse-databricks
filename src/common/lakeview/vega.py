@@ -96,7 +96,8 @@ KPI_FIELDS = ["kpi", "title", "value", "value_fmt", "cmp1", "cmp1_label", "cmp2"
 
 def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
              n_cmp: int = 3, stacked: bool = False, notes: bool = True,
-             center_head: bool = False, compact: bool = False, label_prefix: str = "") -> dict:
+             center_head: bool = False, compact: bool = False, label_prefix: str = "",
+             center_notes: bool = False) -> dict:
     """Thẻ KPI như HTML gốc: tiêu đề in hoa xám, số lớn có màu, dòng so sánh ▲▼ xanh / đỏ,
     2 dòng ghi chú nhỏ. n_cmp = 2: so sánh 1 bên trái, so sánh 2 căn phải (MoM | YoY như bản
     gốc); n_cmp = 3: 3 cột đều nhau. stacked: mỗi so sánh 1 dòng, nhãn trái / số phải (kiểu
@@ -150,8 +151,9 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
     hx, ha, hd = ({"expr": "width / 2"}, "center", 5) if center_head else (6, "left", 0)
 
     def note(field: str, y: int) -> dict:
-        return {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 10,
-                         "color": "#888", "x": 6, "y": y},
+        return {"mark": {"type": "text", "align": "center" if center_notes else "left",
+                         "baseline": "top", "fontSize": 10, "color": "#888",
+                         "x": {"expr": "width / 2"} if center_notes else 6, "y": y},
                 "encoding": {"text": {"field": field}}}
 
     return _base(
@@ -167,6 +169,33 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
                                                      ": 'N/A'"}}}},
             *cmps, *([note("note1", notes_y[0]), note("note2", notes_y[1])] if notes else []),
         ])
+
+
+def kpi_row(cards: list[dict], gap: int = 10) -> dict:
+    """Ghép nhiều thẻ kpi_card vào 1 widget chia đều bề ngang (lưới Lakeview chỉ 6 cột ->
+    5 thẻ không chia đều được). Mỗi thẻ: nền trắng bo góc, viền mảnh như widget."""
+    import re
+    n = len(cards)
+    layers = []
+    for i, card in enumerate(cards):
+        x0, cw = f"(width * {i} / {n})", f"(width / {n})"
+        layers.append({"mark": {"type": "rect", "color": "white", "stroke": "#e2e5ea",
+                                "cornerRadius": 8, "x": {"expr": f"{x0} + {gap / 2}"},
+                                "x2": {"expr": f"{x0} + {cw} - {gap / 2}"},
+                                "y": 0, "y2": {"expr": "height"}},
+                       "data": {"values": [{}]}})
+        for lay in card["layer"]:
+            m = dict(lay["mark"])
+            x = m.get("x", 0)
+            if isinstance(x, dict):
+                e = re.sub(r"\bwidth\b", f"({cw} - {gap})", x["expr"])
+                m["x"] = {"expr": f"{x0} + {gap / 2} + {e}"}
+            else:
+                m["x"] = {"expr": f"{x0} + {gap / 2} + {x}"}
+            m["y"] = {"expr": f"{m.get('y', 0)} + 14"}
+            layers.append({"transform": card["transform"], "mark": m,
+                           "encoding": lay["encoding"]})
+    return _base(layer=layers, config={"view": {"fill": None, "stroke": None}})
 
 
 def stat_tile(field: str, title: str, color: str, fmt: str = ",.0f",
