@@ -20,6 +20,10 @@ def _merge(base: dict, over: dict) -> dict:
     return out
 
 
+FILTER_ICONS = {"report_date": "📅", "branch": "🏦", "region": "🗺️", "product": "📦",
+                "currency": "💱", "nationality": "🌐", "customer_type": "👤"}
+
+
 class Dash:
     def __init__(self, name: str, title: str):
         self.name, self.title = name, title
@@ -33,6 +37,7 @@ class Dash:
         self.ui_theme: dict = {}     # uiSettings.theme bổ sung (nền canvas / widget...)
         # cỡ tiêu đề Custom Viz mặc định cho cả dashboard
         self.title_size: int | None = None
+        self.big_filter_labels = False   # nhãn bộ lọc to + icon (xem param_filter)
 
     def glossy_style(self) -> None:
         """Phong cách chung đã duyệt trên Overdue: font Inter, chữ trục đậm, vùng vẽ xám nhạt
@@ -48,6 +53,7 @@ class Dash:
             "legend": {"labelColor": "#1a202c", "labelFontSize": 11},
             "view": {"fill": "#f4f5f7", "stroke": "#e6e8ec", "cornerRadius": 10}}
         self.title_size = 22
+        self.big_filter_labels = True
         self.ui_theme = {"canvasBackgroundColor": {"light": "#eef0f3", "dark": "#1f2328"},
                          "widgetBackgroundColor": {"light": "#ffffff", "dark": "#2a2f36"},
                          "widgetBorderColor": {"light": "#e2e5ea", "dark": "#3a4049"}}
@@ -235,10 +241,15 @@ class Dash:
                     "parameters": [{"name": keyword, "keyword": keyword}],
                     "disaggregated": False}})
                 fields.append({"parameterName": keyword, "queryName": qn})
+        big = self.big_filter_labels and h >= 2
+        if big:   # nhãn to + icon (text widget) ở hàng trên, ô lọc không tiêu đề ở dưới
+            icon = FILTER_ICONS.get(keyword, "🔎")
+            self.text(f"#### {icon} {title}", x, y, w, 1)
+            y, h = y + 1, h - 1
         self.place({"name": self._wid("filter"), "queries": queries,
                     "spec": {"version": 2, "widgetType": kind,
                              "encodings": {"fields": fields},
-                             "frame": {"showTitle": True, "title": title}}}, x, y, w, h)
+                             "frame": {"showTitle": not big, "title": title}}}, x, y, w, h)
 
     def to_json(self) -> dict:
         pages = self.pages or [{"name": self.name, "displayName": self.title,

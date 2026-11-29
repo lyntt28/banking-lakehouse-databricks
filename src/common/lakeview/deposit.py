@@ -273,8 +273,9 @@ def deposit_dashboard(catalog: str) -> dict:
     # Thẻ KPI (Custom Viz): giá trị + chênh lệch Last Day / Month / Year (thay ô + bảng)
     for i, (kpi, key) in enumerate([("ending_balance", "bal"), ("monthly_avg_balance", "mavg"),
                                     ("retail_customers", "cust")]):
-        d.custom_viz(ds["dep_kpi_cards"], "", vega.kpi_card(kpi, c["ticker"][key],
-                                                            center_head=True),
+        d.custom_viz(ds["dep_kpi_cards"], "", vega.kpi_card(
+            kpi, c["ticker"][key], stacked=True, notes=False, center_head=True, compact=True,
+            label_prefix="vs "),
                      2 * i, 3 + Y, 2, 4)
     d.text("### Target Achievement", 0, 7 + Y)
     # Gauge bán nguyệt (Custom Viz) như bản gốc

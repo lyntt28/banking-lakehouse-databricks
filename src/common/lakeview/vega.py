@@ -96,7 +96,7 @@ KPI_FIELDS = ["kpi", "title", "value", "value_fmt", "cmp1", "cmp1_label", "cmp2"
 
 def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
              n_cmp: int = 3, stacked: bool = False, notes: bool = True,
-             center_head: bool = False, compact: bool = False) -> dict:
+             center_head: bool = False, compact: bool = False, label_prefix: str = "") -> dict:
     """Thẻ KPI như HTML gốc: tiêu đề in hoa xám, số lớn có màu, dòng so sánh ▲▼ xanh / đỏ,
     2 dòng ghi chú nhỏ. n_cmp = 2: so sánh 1 bên trái, so sánh 2 căn phải (MoM | YoY như bản
     gốc); n_cmp = 3: 3 cột đều nhau. stacked: mỗi so sánh 1 dòng, nhãn trái / số phải (kiểu
@@ -139,7 +139,8 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
         label = {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": size,
                           "color": "#4a5568",
                           "x": {"expr": "width / 2 - 95"} if compact else 6, "y": y},
-                 "encoding": {"text": {"value": {"expr": f"{show} ? datum.cmp{n}_label : ''"}}}}
+                 "encoding": {"text": {"value": {
+                     "expr": f"{show} ? '{label_prefix}' + datum.cmp{n}_label : ''"}}}}
         return [label, row]
 
     notes_y = (126, 140) if stacked else (94, 109)
