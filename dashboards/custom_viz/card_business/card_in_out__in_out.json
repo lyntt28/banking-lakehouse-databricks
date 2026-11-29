@@ -71,7 +71,7 @@
           "field": "month",
           "type": "ordinal",
           "title": null,
-          "sort": null,
+          "sort": "ascending",
           "axis": {
             "labelAngle": 0,
             "labelLimit": 140
@@ -103,7 +103,7 @@
           "field": "month",
           "type": "ordinal",
           "title": null,
-          "sort": null,
+          "sort": "ascending",
           "axis": {
             "labelAngle": 0,
             "labelLimit": 140
@@ -153,7 +153,7 @@
           "field": "month",
           "type": "ordinal",
           "title": null,
-          "sort": null,
+          "sort": "ascending",
           "axis": {
             "labelAngle": 0,
             "labelLimit": 140

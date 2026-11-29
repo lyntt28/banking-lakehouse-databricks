@@ -294,7 +294,7 @@ def gauge(color: str, field: str = "pct") -> dict:
 
 # ---------------------------------------------------------------- combo 2 trục
 def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str,
-                    bar_color: str, line_color: str, x_sort: str | None = None,
+                    bar_color: str, line_color: str, x_sort: str | None = "ascending",
                     bar_fmt: str = ",.0f", line_fmt: str = ".2f", glossy: bool = False) -> dict:
     """Cột (trục trái) + đường có điểm (trục phải), nhãn số trên cột và trên điểm.
     Native combo có 'Enable dual axis' -> chỉ dùng spec này khi cần nhãn / kiểu như gốc."""
@@ -443,7 +443,7 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
     """Cột thường / nhóm (xOffset) / xếp chồng theo `series`, tuỳ chọn ngang + nhãn số.
     Thay widget bar native để cùng style (Calibri, lưới nhạt, legend dưới)."""
     cat = {"field": x, "type": "ordinal", "title": x_title,
-           "sort": "-y" if sort_desc and not horizontal else ("-x" if sort_desc else None),
+           "sort": "-y" if sort_desc and not horizontal else ("-x" if sort_desc else "ascending"),
            "axis": {"labelAngle": 0, "labelLimit": 140}}
     val = {"field": value, "type": "quantitative", "aggregate": "sum", "title": y_title,
            "stack": "zero" if layout == "stack" else None}
