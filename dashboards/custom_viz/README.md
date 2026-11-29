@@ -27,9 +27,9 @@
 | loan_overdue | overdue | `loan_overdue/ovd_product_top5__overdue_ratio_by_product_groups.json` | Overdue Ratio by Product Groups | `ovd_product_top5` | overdue_ratio, product_group |
 | loan_overdue | overdue | `loan_overdue/ovd_branch_top5__top_5_branches_by_overdue_ratio.json` | Top 5 Branches by Overdue Ratio | `ovd_branch_top5` | branch, overdue_ratio |
 | loan_overdue | overdue | `loan_overdue/ovd_branch_top5__top_5_branches_overdue_amount.json` | Top 5 Branches - Overdue Amount | `ovd_branch_top5` | branch, overdue_k_usd |
-| retail_deposit | retail_deposit | `retail_deposit/dep_kpi_cards__kpi_ending_balance.json` | kpi ending_balance | `dep_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
-| retail_deposit | retail_deposit | `retail_deposit/dep_kpi_cards__kpi_monthly_avg_balance.json` | kpi monthly_avg_balance | `dep_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
-| retail_deposit | retail_deposit | `retail_deposit/dep_kpi_cards__kpi_retail_customers.json` | kpi retail_customers | `dep_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
+| retail_deposit | retail_deposit | `retail_deposit/dep_kpi_cards__kpi_ending_balance.json` | kpi ending_balance | `dep_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |
+| retail_deposit | retail_deposit | `retail_deposit/dep_kpi_cards__kpi_monthly_avg_balance.json` | kpi monthly_avg_balance | `dep_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |
+| retail_deposit | retail_deposit | `retail_deposit/dep_kpi_cards__kpi_retail_customers.json` | kpi retail_customers | `dep_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |
 | retail_deposit | retail_deposit | `retail_deposit/dep_gauges__all_products_target.json` | All Products Target (%) | `dep_gauges` | all_pct |
 | retail_deposit | retail_deposit | `retail_deposit/dep_gauges__casa_target.json` | CASA Target (%) | `dep_gauges` | casa_pct |
 | retail_deposit | retail_deposit | `retail_deposit/dep_gauges__tda_isa_target.json` | TDA/ISA Target (%) | `dep_gauges` | tda_pct |

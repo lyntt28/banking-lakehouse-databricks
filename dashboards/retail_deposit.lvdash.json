@@ -963,14 +963,6 @@
                       "expression": "`kpi`"
                     },
                     {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
                       "name": "title",
                       "expression": "`title`"
                     },
@@ -999,7 +991,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'ending_balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#27ae60\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.36\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.68\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp3_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'ending_balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#27ae60\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? 'vs ' + datum.cmp1_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? 'vs ' + datum.cmp2_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? 'vs ' + datum.cmp3_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1029,12 +1021,6 @@
                   },
                   {
                     "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
                   },
                   {
                     "fieldName": "title"
@@ -1105,14 +1091,6 @@
                       "expression": "`kpi`"
                     },
                     {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
                       "name": "title",
                       "expression": "`title`"
                     },
@@ -1141,7 +1119,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'monthly_avg_balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2d9fe0\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.36\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.68\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp3_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'monthly_avg_balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2d9fe0\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? 'vs ' + datum.cmp1_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? 'vs ' + datum.cmp2_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? 'vs ' + datum.cmp3_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1171,12 +1149,6 @@
                   },
                   {
                     "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
                   },
                   {
                     "fieldName": "title"
@@ -1247,14 +1219,6 @@
                       "expression": "`kpi`"
                     },
                     {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
                       "name": "title",
                       "expression": "`title`"
                     },
@@ -1283,7 +1247,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'retail_customers'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#f5a031\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.36\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.68\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp3_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'retail_customers'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#f5a031\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? 'vs ' + datum.cmp1_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? 'vs ' + datum.cmp2_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? 'vs ' + datum.cmp3_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1313,12 +1277,6 @@
                   },
                   {
                     "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
                   },
                   {
                     "fieldName": "title"
@@ -2022,7 +1980,23 @@
         },
         {
           "widget": {
-            "name": "filter_20",
+            "name": "text_20",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 📅 Report date"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_21",
             "queries": [
               {
                 "name": "param_dep_tickers_report_date",
@@ -2220,21 +2194,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Report date"
               }
             }
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_21",
+            "name": "text_22",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 🗺️ Region"
+              ]
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_23",
             "queries": [
               {
                 "name": "options",
@@ -2450,21 +2440,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Region"
               }
             }
           },
           "position": {
             "x": 1,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_22",
+            "name": "text_24",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 🏦 Branch"
+              ]
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_25",
             "queries": [
               {
                 "name": "options",
@@ -2680,21 +2686,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Branch"
               }
             }
           },
           "position": {
             "x": 2,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_23",
+            "name": "text_26",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 📦 Product"
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_27",
             "queries": [
               {
                 "name": "options",
@@ -2757,21 +2779,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Product"
               }
             }
           },
           "position": {
             "x": 3,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_24",
+            "name": "text_28",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 💱 Currency"
+              ]
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_29",
             "queries": [
               {
                 "name": "options",
@@ -2817,21 +2855,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Currency"
               }
             }
           },
           "position": {
             "x": 4,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_25",
+            "name": "text_30",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 🌐 Nationality"
+              ]
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_31",
             "queries": [
               {
                 "name": "options",
@@ -2877,16 +2931,16 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Nationality"
               }
             }
           },
           "position": {
             "x": 5,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         }
       ],

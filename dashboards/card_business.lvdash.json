@@ -2566,7 +2566,23 @@
         },
         {
           "widget": {
-            "name": "filter_26",
+            "name": "text_26",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 📅 Report date"
+              ]
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_27",
             "queries": [
               {
                 "name": "param_card_kpi_report_date",
@@ -2798,21 +2814,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Report date"
               }
             }
           },
           "position": {
             "x": 4,
-            "y": 0,
+            "y": 1,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_27",
+            "name": "text_28",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 👤 Customer type"
+              ]
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 0,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_29",
             "queries": [
               {
                 "name": "options",
@@ -3062,16 +3094,16 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Customer type"
               }
             }
           },
           "position": {
             "x": 5,
-            "y": 0,
+            "y": 1,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         }
       ],

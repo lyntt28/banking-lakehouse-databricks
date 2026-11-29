@@ -118,7 +118,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? datum.cmp1_label : ''"
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? '' + datum.cmp1_label : ''"
           }
         }
       }
@@ -171,7 +171,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? datum.cmp2_label : ''"
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? '' + datum.cmp2_label : ''"
           }
         }
       }
@@ -224,7 +224,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp3_label) && datum.cmp3_label != '' ? datum.cmp3_label : ''"
+            "expr": "isValid(datum.cmp3_label) && datum.cmp3_label != '' ? '' + datum.cmp3_label : ''"
           }
         }
       }
