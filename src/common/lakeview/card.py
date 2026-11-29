@@ -3,17 +3,19 @@
 from __future__ import annotations
 
 from common.lakeview import vega
-from common.lakeview.core import NEUTRAL, S1, S2, S3, S4, S5, S6, TEXT, Dash, _q, kpi_cards_sql, lit
+from common.lakeview.core import Dash, _q, kpi_cards_sql, lit
 
 # ============================================================ 1. CARD BUSINESS
-CARD_COLORS = {   # bảng màu chung (core.SERIES): màu theo thực thể, giống nhau ở 3 dashboard
-    "kpi": [TEXT, S1, S5, S3, S6],   # màu số KPI như bản gốc
-    "smart_credit": S1, "branches": S2, "new_issuance": S1, "termination": NEUTRAL,
-    "base": S1, "using": S2, "balance": S1, "revolving": S2,
-    "volume": S1, "ticket": S2, "risk": TEXT,
-    "sector": {"Purchasing": S1, "Installment": S2, "Cash Advance": S3, "Flexi": S4},
-    "location": {"Domestic": S1, "X-Border": S2},
-    "channel": {"POS (Offline)": S1, "Online": S2},
+CARD_COLORS = {   # tông của bản HTML gốc Card (card_dashboard_final.html, kiểu Office)
+    "kpi": ["#000000", "#4472c4", "#c55a11", "#2f5597", "#5b9bd5"],   # màu số 5 thẻ KPI
+    "smart_credit": "#4472c4", "branches": "#b4c7e7", "total": "#7f7f7f",
+    "new_issuance": "#2f5597", "termination": "#9e9e9e",
+    "base": "#b4c7e7", "using": "#9e9e9e", "balance": "#4472c4", "revolving": "#bf9000",
+    "volume": "#4472c4", "ticket": "#70ad47", "risk": "#2f5597",
+    "sector": {"Purchasing": "#2f5597", "Installment": "#bf9000", "Cash Advance": "#70ad47",
+               "Flexi": "#9e9e9e"},
+    "location": {"Domestic": "#2f5597", "X-Border": "#bf9000"},
+    "channel": {"POS (Offline)": "#2f5597", "Online": "#bf9000"},
 }
 
 
@@ -258,7 +260,8 @@ def card_dashboard(catalog: str) -> dict:
     d.text("### 🟧 New Issuance vs. Termination", 0, y)
     d.custom_viz(ds["card_new_acq"], "New Acquisition", vega.stacked_with_total(
         "month", "channel", "cards", {"Smart Credit": c["smart_credit"],
-                                      "Branches": c["branches"]}), 0, y + 1, 3, 7)
+                                      "Branches": c["branches"]},
+        total_color=c["total"]), 0, y + 1, 3, 7)
     d.chart("bar", ds["card_in_out"], "In & Out", 3, y + 1, 3, 7, cat="month", series="series",
             val="cards", layout="group",
             colors={"New Issuance": c["new_issuance"], "Termination": c["termination"]})

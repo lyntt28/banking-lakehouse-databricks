@@ -84,14 +84,14 @@
         "theta2": {
           "expr": "-PI / 2 + PI * clamp(isValid(datum.tda_pct) ? datum.tda_pct : 0, 0, 120) / 120"
         },
-        "color": "#bf9000"
+        "color": "#f4a300"
       }
     },
     {
       "mark": {
         "type": "text",
         "fontWeight": "bold",
-        "color": "#bf9000",
+        "color": "#f4a300",
         "baseline": "alphabetic",
         "fontSize": {
           "expr": "max(14, min(width / 2 - 10, height - 34) * 0.34)"
