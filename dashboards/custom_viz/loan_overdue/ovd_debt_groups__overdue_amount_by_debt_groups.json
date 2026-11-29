@@ -35,7 +35,12 @@
       "labelColor": "#1a202c",
       "symbolType": "square",
       "symbolSize": 70,
-      "columnPadding": 14
+      "columnPadding": 14,
+      "layout": {
+        "bottom": {
+          "anchor": "middle"
+        }
+      }
     },
     "bar": {
       "cornerRadiusEnd": 2
@@ -44,15 +49,23 @@
       "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
     }
   },
+  "transform": [
+    {
+      "calculate": "indexof([\"1-10\", \"11-90\", \"91-180\", \"181-360\", \"361+\"], datum.del_grp)",
+      "as": "_ord"
+    }
+  ],
   "layer": [
     {
       "mark": {
         "type": "bar",
         "tooltip": false,
-        "cornerRadiusEnd": 6,
+        "cornerRadiusEnd": 3,
         "width": {
-          "band": 0.62
+          "band": 0.42
         },
+        "stroke": "#ffffff",
+        "strokeWidth": 1,
         "color": "#1a202c",
         "opacity": 0.13,
         "xOffset": 2,
@@ -75,6 +88,11 @@
           "aggregate": "sum",
           "title": "Overdue Amount (1000 USD)",
           "stack": "zero"
+        },
+        "order": {
+          "field": "_ord",
+          "type": "quantitative",
+          "sort": "descending"
         }
       }
     },
@@ -82,10 +100,12 @@
       "mark": {
         "type": "bar",
         "tooltip": true,
-        "cornerRadiusEnd": 6,
+        "cornerRadiusEnd": 3,
         "width": {
-          "band": 0.62
-        }
+          "band": 0.42
+        },
+        "stroke": "#ffffff",
+        "strokeWidth": 1
       },
       "encoding": {
         "x": {
@@ -118,13 +138,18 @@
               "361+"
             ],
             "range": [
-              "#b5e3c5",
-              "#82d0a0",
-              "#52be80",
-              "#27ae60",
-              "#1e6b3e"
+              "#cfe8d6",
+              "#9fd3b0",
+              "#6dbb8a",
+              "#3f9e6a",
+              "#25704a"
             ]
           }
+        },
+        "order": {
+          "field": "_ord",
+          "type": "quantitative",
+          "sort": "descending"
         }
       }
     }

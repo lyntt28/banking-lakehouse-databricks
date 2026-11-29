@@ -24,7 +24,7 @@ OVD_COLORS = {   # tông xanh lá "glossy" (theo ảnh mẫu người dùng duy�
 
 
 DEBT_GROUPS = ["1-10", "11-90", "91-180", "181-360", "361+"]   # theo file nguồn (DEL_GRP)
-DEBT_COLORS = dict(zip(DEBT_GROUPS, ["#b5e3c5", "#82d0a0", "#52be80", "#27ae60", "#1e6b3e"],
+DEBT_COLORS = dict(zip(DEBT_GROUPS, ["#cfe8d6", "#9fd3b0", "#6dbb8a", "#3f9e6a", "#25704a"],
                        strict=True))   # nhóm nợ: xanh lá nhạt -> đậm (nhẹ -> nặng)
 EXCLUDED_BRANCH = "8125"          # API gốc: bỏ CN 8125 khỏi treemap chi nhánh
 BRANCH_MIN_OVERDUE_USD = 10_000   # API gốc: chỉ CN có dư nợ quá hạn > 10.000 USD
