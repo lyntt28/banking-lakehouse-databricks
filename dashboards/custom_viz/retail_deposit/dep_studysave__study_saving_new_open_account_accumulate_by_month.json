@@ -7,30 +7,38 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif",
+    "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
-      "labelFontSize": 10,
-      "labelColor": "#223a5e",
-      "titleFontSize": 10,
-      "titleColor": "#223a5e",
+      "labelFontSize": 11,
+      "labelColor": "#4a5568",
+      "titleFontSize": 11,
+      "titleColor": "#718096",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#eef0f3",
-      "labelPadding": 6
+      "gridColor": "#e2e6ea",
+      "labelPadding": 8,
+      "labelFontWeight": 600
     },
     "axisX": {
-      "grid": false
+      "grid": false,
+      "labelColor": "#1a202c",
+      "labelFontSize": 12,
+      "labelFontWeight": 600,
+      "domain": true,
+      "domainColor": "#cbd2d9"
     },
     "legend": {
       "orient": "bottom",
       "direction": "horizontal",
       "title": null,
-      "labelFontSize": 10,
-      "labelColor": "#223a5e",
+      "labelFontSize": 11,
+      "labelColor": "#1a202c",
       "symbolType": "square",
       "symbolSize": 70,
       "columnPadding": 14,
@@ -44,15 +52,22 @@
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+      "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
     }
   },
   "layer": [
     {
       "mark": {
         "type": "bar",
-        "tooltip": true,
-        "color": "#f4a300"
+        "tooltip": false,
+        "color": "#1a202c",
+        "cornerRadiusEnd": 6,
+        "width": {
+          "band": 0.62
+        },
+        "opacity": 0.13,
+        "xOffset": 2,
+        "yOffset": 3
       },
       "encoding": {
         "x": {
@@ -70,16 +85,72 @@
           "type": "quantitative",
           "aggregate": "sum",
           "title": "Accounts",
-          "stack": null
+          "stack": null,
+          "axis": {
+            "tickCount": 5
+          }
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "bar",
+        "tooltip": true,
+        "color": {
+          "gradient": "linear",
+          "x1": 0,
+          "y1": 1,
+          "x2": 0,
+          "y2": 0,
+          "stops": [
+            {
+              "offset": 0,
+              "color": "#c88600"
+            },
+            {
+              "offset": 0.85,
+              "color": "#f5ae1f"
+            },
+            {
+              "offset": 1,
+              "color": "#f8c359"
+            }
+          ]
+        },
+        "cornerRadiusEnd": 6,
+        "width": {
+          "band": 0.62
+        }
+      },
+      "encoding": {
+        "x": {
+          "field": "month",
+          "type": "ordinal",
+          "title": null,
+          "sort": null,
+          "axis": {
+            "labelAngle": 0,
+            "labelLimit": 140
+          }
+        },
+        "y": {
+          "field": "cumulative_accounts",
+          "type": "quantitative",
+          "aggregate": "sum",
+          "title": "Accounts",
+          "stack": null,
+          "axis": {
+            "tickCount": 5
+          }
         }
       }
     },
     {
       "mark": {
         "type": "text",
-        "fontSize": 10,
+        "fontSize": 11,
         "color": "#2d3748",
-        "fontWeight": "normal",
+        "fontWeight": "bold",
         "baseline": "bottom",
         "dy": -3
       },
@@ -99,7 +170,10 @@
           "type": "quantitative",
           "aggregate": "sum",
           "title": "Accounts",
-          "stack": null
+          "stack": null,
+          "axis": {
+            "tickCount": 5
+          }
         },
         "text": {
           "field": "cumulative_accounts",
@@ -108,5 +182,13 @@
         }
       }
     }
-  ]
+  ],
+  "title": {
+    "text": "Study Saving New open Account_ Accumulate by Month",
+    "fontSize": 22,
+    "fontWeight": 700,
+    "color": "#1a202c",
+    "anchor": "middle",
+    "offset": 12
+  }
 }

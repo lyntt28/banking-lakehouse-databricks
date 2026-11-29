@@ -34,6 +34,24 @@ class Dash:
         # cỡ tiêu đề Custom Viz mặc định cho cả dashboard
         self.title_size: int | None = None
 
+    def glossy_style(self) -> None:
+        """Phong cách chung đã duyệt trên Overdue: font Inter, chữ trục đậm, vùng vẽ xám nhạt
+        bo góc, nền canvas xám nhạt + widget trắng, tiêu đề chart vẽ trong spec cỡ 22."""
+        font = "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        self.viz_theme = {
+            "font": font, "text": {"font": font},
+            "axis": {"labelColor": "#4a5568", "titleColor": "#718096", "labelFontSize": 11,
+                     "labelFontWeight": 600, "titleFontSize": 11, "gridColor": "#e2e6ea",
+                     "labelPadding": 8},
+            "axisX": {"labelColor": "#1a202c", "labelFontSize": 12, "labelFontWeight": 600,
+                      "domain": True, "domainColor": "#cbd2d9"},
+            "legend": {"labelColor": "#1a202c", "labelFontSize": 11},
+            "view": {"fill": "#f4f5f7", "stroke": "#e6e8ec", "cornerRadius": 10}}
+        self.title_size = 22
+        self.ui_theme = {"canvasBackgroundColor": {"light": "#eef0f3", "dark": "#1f2328"},
+                         "widgetBackgroundColor": {"light": "#ffffff", "dark": "#2a2f36"},
+                         "widgetBorderColor": {"light": "#e2e5ea", "dark": "#3a4049"}}
+
     # ---------------- dataset
     def dataset(self, name: str, title: str, sql: str, params: list[str]) -> str:
         self.datasets.append({

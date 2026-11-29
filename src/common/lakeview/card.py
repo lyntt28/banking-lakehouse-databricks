@@ -218,6 +218,7 @@ FROM m CROSS JOIN cur WHERE m.year_month = cur.cm"""
 
 def card_dashboard(catalog: str) -> dict:
     d = Dash("card_business", "Card Business Dashboard")
+    d.glossy_style()   # cùng phong cách Overdue (core.Dash.glossy_style)
     d.param("report_date", "Report date", "DATE", "now/d")
     d.param("customer_type", "Customer type", "STRING", "consumer")
     sql = card_sql(catalog)
@@ -244,7 +245,8 @@ def card_dashboard(catalog: str) -> dict:
     # Thẻ KPI (Custom Viz): giá trị + MoM / vs YE xanh-đỏ + 2 dòng % chỉ tiêu (như bản gốc)
     for i, kpi in enumerate(["new_acquisition", "customer_base", "using_customer",
                              "sales_volume", "balance"]):
-        d.custom_viz(ds["card_kpi_cards"], "", vega.kpi_card(kpi, c["kpi"][i], n_cmp=2),
+        d.custom_viz(ds["card_kpi_cards"], "", vega.kpi_card(kpi, c["kpi"][i], n_cmp=2,
+                                                                    center_head=True),
                      i, 3, 1, 4)
     d.text("**Report scope**\n\nNew / Using / Sales = MTD; Base / Balance = tại ngày báo cáo. "
            "Using = số thẻ có giao dịch (card-level).", 5, 3, 1, 4)
@@ -264,19 +266,21 @@ def card_dashboard(catalog: str) -> dict:
         total_color=c["total"]), 0, y + 1, 3, 7)
     d.custom_viz(ds["card_in_out"], "In & Out", vega.bars(
         "month", "cards", "series", {"New Issuance": c["new_issuance"],
-                                     "Termination": c["termination"]}, labels=True),
+                                     "Termination": c["termination"]}, labels=True, glossy=True),
         3, y + 1, 3, 7)
 
     y = 19
     d.text("### 🟧 Sales Performance", 0, y)
     d.custom_viz(ds["card_base_using"], "Customer Base & Using Mem", vega.bars(
-        "month", "members", "series", {"Customer Base": c["base"], "Using Mem": c["using"]}),
+        "month", "members", "series", {"Customer Base": c["base"], "Using Mem": c["using"]},
+        glossy=True),
         0, y + 1, 3, 7)
     d.custom_viz(ds["card_balance"], "Balance (K USD)", vega.bars(
-        "month", "k_usd", "series", {"Balance": c["balance"], "Revolving": c["revolving"]}),
+        "month", "k_usd", "series", {"Balance": c["balance"], "Revolving": c["revolving"]},
+        glossy=True),
         3, y + 1, 3, 7)
     d.custom_viz(ds["card_volume"], "Sales Volume (K USD)", vega.bars(
-        "month", "k_usd", color=c["volume"], labels=True), 0, y + 8, 3, 7)
+        "month", "k_usd", color=c["volume"], labels=True, glossy=True), 0, y + 8, 3, 7)
     d.custom_viz(ds["card_ticket"], "Spend per Member (USD)", vega.line(
         "month", "spend_per_member", c["ticket"]), 3, y + 8, 3, 7)
 
@@ -284,7 +288,8 @@ def card_dashboard(catalog: str) -> dict:
     d.text("### 🟧 Spending Distribution (MTD)", 0, y)
     for i, (donut, title) in enumerate([("sector", "By Sectors"), ("location", "By Locations"),
                                         ("channel", "By Channels")]):
-        d.custom_viz(ds[f"card_mix_{donut}"], title, vega.donut("slice", "amount", c[donut]),
+        d.custom_viz(ds[f"card_mix_{donut}"], title,
+                     vega.donut("slice", "amount", c[donut], glossy=True, big=True),
                      2 * i, y + 1, 2, 6)
 
     d.param_filter("report_date", "Report date", "filter-date-picker", 4, 0)

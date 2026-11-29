@@ -7,32 +7,40 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Calibri, 'Segoe UI', Arial, sans-serif",
+    "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
-      "labelFontSize": 10,
-      "labelColor": "#666",
-      "titleFontSize": 10,
-      "titleColor": "#888",
+      "labelFontSize": 11,
+      "labelColor": "#4a5568",
+      "titleFontSize": 11,
+      "titleColor": "#718096",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#f0f0f0",
-      "labelPadding": 6
+      "gridColor": "#e2e6ea",
+      "labelPadding": 8,
+      "labelFontWeight": 600
     },
     "axisX": {
-      "grid": false
+      "grid": false,
+      "labelFontSize": 12,
+      "labelColor": "#1a202c",
+      "labelFontWeight": 600,
+      "domain": true,
+      "domainColor": "#cbd2d9"
     },
     "legend": {
       "orient": "bottom",
       "direction": "horizontal",
       "title": null,
-      "labelFontSize": 10,
-      "labelColor": "#555",
+      "labelFontSize": 11,
+      "labelColor": "#1a202c",
       "symbolType": "square",
-      "symbolSize": 70,
+      "symbolSize": 120,
       "columnPadding": 14,
       "layout": {
         "bottom": {
@@ -44,7 +52,10 @@
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Calibri, 'Segoe UI', Arial, sans-serif"
+      "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+    },
+    "axisY": {
+      "labelFontSize": 14
     }
   },
   "transform": [
@@ -67,12 +78,16 @@
       "mark": {
         "type": "arc",
         "innerRadius": {
-          "expr": "min(width, height) * 0.3"
+          "expr": "min(width, height) * 0.33"
         },
         "outerRadius": {
           "expr": "min(width, height) * 0.42"
         },
-        "tooltip": true
+        "tooltip": true,
+        "padAngle": 0.015,
+        "cornerRadius": 4,
+        "stroke": "white",
+        "strokeWidth": 1.5
       },
       "encoding": {
         "theta": {
@@ -101,7 +116,9 @@
           "legend": {
             "orient": "bottom",
             "columns": 2,
-            "labelLimit": 160
+            "labelLimit": 160,
+            "labelFontSize": 14,
+            "symbolSize": 120
           }
         },
         "order": {
@@ -118,9 +135,10 @@
       ],
       "mark": {
         "type": "text",
-        "fontSize": 16,
+        "fontSize": 28,
         "fontWeight": "bold",
-        "color": "#2f5597"
+        "color": "#2f5597",
+        "dy": -9
       },
       "encoding": {
         "text": {
@@ -128,6 +146,33 @@
           "format": ".1%"
         }
       }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.slice == 'Purchasing'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "fontSize": 15,
+        "fontWeight": 600,
+        "color": "#718096",
+        "dy": 22
+      },
+      "encoding": {
+        "text": {
+          "field": "slice"
+        }
+      }
     }
-  ]
+  ],
+  "title": {
+    "text": "By Sectors",
+    "fontSize": 22,
+    "fontWeight": 700,
+    "color": "#1a202c",
+    "anchor": "middle",
+    "offset": 12
+  }
 }
