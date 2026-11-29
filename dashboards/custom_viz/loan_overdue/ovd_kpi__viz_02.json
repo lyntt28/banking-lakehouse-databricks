@@ -95,24 +95,6 @@
           }
         }
       }
-    },
-    {
-      "mark": {
-        "type": "text",
-        "align": "center",
-        "baseline": "top",
-        "fontSize": 12,
-        "color": "#718096",
-        "x": {
-          "expr": "width / 2"
-        },
-        "y": 74
-      },
-      "encoding": {
-        "text": {
-          "value": "VND per 1 USD"
-        }
-      }
     }
   ]
 }
