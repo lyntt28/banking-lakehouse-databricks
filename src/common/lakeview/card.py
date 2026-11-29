@@ -3,19 +3,31 @@
 from __future__ import annotations
 
 from common.lakeview import vega
-from common.lakeview.core import Dash, _q, kpi_cards_sql, lit
+from common.lakeview.core import (
+    BLUE,
+    BLUE_D,
+    GREEN,
+    GREY,
+    INK,
+    LEAF,
+    ORANGE,
+    Dash,
+    _q,
+    kpi_cards_sql,
+    lit,
+)
 
 # ============================================================ 1. CARD BUSINESS
-CARD_COLORS = {   # tông của bản HTML gốc Card (card_dashboard_final.html, kiểu Office)
-    "kpi": ["#000000", "#4472c4", "#c55a11", "#2f5597", "#5b9bd5"],   # màu số 5 thẻ KPI
-    "digital": "#4472c4", "branches": "#b4c7e7", "total": "#7f7f7f",
-    "new_issuance": "#2f5597", "termination": "#9e9e9e",
-    "base": "#b4c7e7", "using": "#9e9e9e", "balance": "#4472c4", "revolving": "#bf9000",
-    "volume": "#4472c4", "ticket": "#70ad47", "risk": "#2f5597",
-    "sector": {"Purchasing": "#2f5597", "Installment": "#bf9000", "Cash Advance": "#70ad47",
-               "Flexi": "#9e9e9e"},
-    "location": {"Domestic": "#2f5597", "X-Border": "#bf9000"},
-    "channel": {"POS (Offline)": "#2f5597", "Online": "#bf9000"},
+CARD_COLORS = {   # hệ màu thống nhất (core: GREEN / ORANGE / BLUE...)
+    "kpi": [INK, GREEN, ORANGE, BLUE_D, BLUE],   # màu số 5 thẻ KPI
+    "digital": GREEN, "branches": BLUE, "total": GREY,
+    "new_issuance": GREEN, "termination": GREY,
+    "base": GREEN, "using": BLUE, "balance": GREEN, "revolving": ORANGE,
+    "volume": GREEN, "ticket": ORANGE, "risk": INK,
+    "sector": {"Purchasing": BLUE, "Installment": ORANGE, "Cash Advance": LEAF,
+               "Flexi": GREY},
+    "location": {"Domestic": BLUE, "X-Border": ORANGE},
+    "channel": {"POS (Offline)": BLUE, "Online": ORANGE},
 }
 
 

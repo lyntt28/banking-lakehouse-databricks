@@ -320,6 +320,13 @@ def lit(s: str) -> str:
 # màu ΔE >= 8, phân biệt mắt thường ΔE >= 15). Gán theo THỨ TỰ cố định, màu đi theo thực thể
 # (CASA luôn là S1...), không theo thứ hạng. Màu chữ / số KPI dùng màu chữ, không dùng màu series.
 S1, S2, S3, S4, S5, S6 = "#4472c4", "#bf9000", "#2f5597", "#70ad47", "#c55a11", "#5b9bd5"
+# Hệ màu thống nhất cả 3 dashboard (phong cách Overdue đã duyệt)
+GREEN, GREEN_D, LIME = "#27ae60", "#1e8449", "#a4b82c"
+ORANGE, ORANGE_D, ORANGE_L = "#f5a031", "#e2771f", "#fbd29c"
+BLUE, BLUE_D, BLUE_L, BLUE_DL = "#2d9fe0", "#1f6fae", "#a9d6f2", "#a9c3dc"
+LEAF, GREY, INK = "#7cc35a", "#a7b4c2", "#2d3748"
+MULTI = [ORANGE, BLUE, LEAF, BLUE_D, ORANGE_D, GREY]   # nhiều nhóm (donut, nhóm nợ...)
+
 SERIES = [S1, S2, S3, S4, S5, S6]   # tông Card gốc: xanh, vàng đồng, navy, xanh lá...
 NEUTRAL = "#9e9e9e"          # "Khác", phân khúc phụ (vd Dormant)
 TEXT = "#000000"             # số trên thẻ KPI

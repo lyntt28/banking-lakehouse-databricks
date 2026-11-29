@@ -105,8 +105,8 @@
               "Online"
             ],
             "range": [
-              "#2f5597",
-              "#bf9000"
+              "#2d9fe0",
+              "#f5a031"
             ]
           },
           "legend": {
@@ -133,7 +133,7 @@
         "type": "text",
         "fontSize": 28,
         "fontWeight": "bold",
-        "color": "#2f5597",
+        "color": "#2d9fe0",
         "dy": -9
       },
       "encoding": {

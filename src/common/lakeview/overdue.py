@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from common.lakeview import vega
 from common.lakeview.core import (
+    BLUE,
+    BLUE_D,
+    LEAF,
+    MULTI,
+    ORANGE,
+    ORANGE_D,
     USD_RATE,
     Dash,
     _q,
@@ -19,13 +25,13 @@ OVD_COLORS = {   # tông xanh lá "glossy" (theo ảnh mẫu người dùng duy�
     "amount": "#27ae60", "ratio": "#a4b82c", "fx": "#1e8449",
     "ratio_bar": "#ed8936",   # cam: Overdue Ratio by Product Groups
     "ticker": {"ratio": "#27ae60", "overdue": "#1e8449", "ending": "#2d3748"},
-    "products": ["#f5a031", "#2d9fe0", "#7cc35a", "#1f6fae", "#e2771f", "#a7b4c2"],
+    "products": MULTI,
     "branch": "#27ae60",
 }
 
 
 DEBT_GROUPS = ["1-10", "11-90", "91-180", "181-360", "361+"]   # theo file nguồn (DEL_GRP)
-DEBT_COLORS = dict(zip(DEBT_GROUPS, ["#7cc35a", "#2d9fe0", "#f5a031", "#1f6fae", "#e2771f"],
+DEBT_COLORS = dict(zip(DEBT_GROUPS, [LEAF, BLUE, ORANGE, BLUE_D, ORANGE_D],
                        strict=True))   # nhóm nợ: xanh lá nhạt -> đậm (nhẹ -> nặng)
 EXCLUDED_BRANCH = "000"          # API gốc: bỏ CN 000 khỏi treemap chi nhánh
 BRANCH_MIN_OVERDUE_USD = 10_000   # API gốc: chỉ CN có dư nợ quá hạn > 10.000 USD

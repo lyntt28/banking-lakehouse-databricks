@@ -105,15 +105,15 @@
           "stops": [
             {
               "offset": 0,
-              "color": "#c88600"
+              "color": "#c98328"
             },
             {
               "offset": 0.85,
-              "color": "#f5ae1f"
+              "color": "#f6ab4a"
             },
             {
               "offset": 1,
-              "color": "#f8c359"
+              "color": "#f8c179"
             }
           ]
         },

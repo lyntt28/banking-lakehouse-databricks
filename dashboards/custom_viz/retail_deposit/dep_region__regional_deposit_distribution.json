@@ -111,14 +111,14 @@
               "Others"
             ],
             "range": [
-              "#1a237e",
-              "#223a5e",
-              "#f47b20",
-              "#ffe082",
-              "#80cbc4",
-              "#1a237e",
-              "#009688",
-              "#90a4ae"
+              "#1f6fae",
+              "#2d9fe0",
+              "#f5a031",
+              "#fbd29c",
+              "#7cc35a",
+              "#1e8449",
+              "#27ae60",
+              "#a7b4c2"
             ]
           },
           "legend": {
@@ -145,7 +145,7 @@
         "type": "text",
         "fontSize": 28,
         "fontWeight": "bold",
-        "color": "#1a237e",
+        "color": "#1f6fae",
         "dy": -9
       },
       "encoding": {

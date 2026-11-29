@@ -106,9 +106,9 @@
               "Dormant"
             ],
             "range": [
-              "#009688",
-              "#ffe082",
-              "#90a4ae"
+              "#27ae60",
+              "#f5a031",
+              "#a7b4c2"
             ]
           },
           "legend": {
@@ -135,7 +135,7 @@
         "type": "text",
         "fontSize": 28,
         "fontWeight": "bold",
-        "color": "#009688",
+        "color": "#27ae60",
         "dy": -9
       },
       "encoding": {

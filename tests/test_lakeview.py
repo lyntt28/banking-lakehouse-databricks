@@ -258,10 +258,10 @@ def test_each_dashboard_uses_its_original_palette():
                     colors |= {c.lower() for c in re.findall(r'"(#[0-9a-fA-F]{6})"', rng)}
         assert colors <= allowed, (name, colors - allowed)
     # màu gốc của các thực thể chính
-    assert CARD_COLORS["digital"] == "#4472c4" and CARD_COLORS["revolving"] == "#bf9000"
+    assert CARD_COLORS["digital"] == "#27ae60" and CARD_COLORS["revolving"] == "#f5a031"
     assert OVD_COLORS["ticker"] == {"ratio": "#27ae60", "overdue": "#1e8449",
                                     "ending": "#2d3748"}
-    assert DEP_COLORS["gauge"] == {"all": "#223a5e", "casa": "#009688", "tda": "#f4a300"}
+    assert DEP_COLORS["gauge"] == {"all": "#27ae60", "casa": "#2d9fe0", "tda": "#f5a031"}
 
 
 def test_filters_bound_on_every_page():
