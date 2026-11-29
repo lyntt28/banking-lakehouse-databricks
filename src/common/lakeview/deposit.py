@@ -31,7 +31,6 @@ NATIONALITIES = ["VIETNAMESE", "FOREIGN", "OTHER"]
 MONTHLY_TITLE = "Monthly Ending Balance - Year Comparison"   # API gốc: SUM(bal) cuối tháng
 
 
-SEGOE = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
 
 
 def deposit_sql(catalog: str) -> dict[str, str]:
@@ -220,11 +219,7 @@ def deposit_dashboard(catalog: str) -> dict:
     Bộ lọc áp dụng theo grain từng visual (như dashboard gốc), không ép mọi filter cho mọi
     visual: Product -> Daily / Regional; Currency + Nationality -> Balance by Product."""
     d = Dash("retail_deposit", "Retail Deposit Performance")
-    # kiểu bản gốc Deposit: Segoe UI, chữ trục navy #223a5e
-    d.viz_theme = {"font": SEGOE, "text": {"font": SEGOE},
-                   "axis": {"labelColor": "#223a5e", "titleColor": "#223a5e",
-                            "gridColor": "#eef0f3"},
-                   "legend": {"labelColor": "#223a5e"}}
+    d.glossy_style()   # cùng phong cách Overdue (core.Dash.glossy_style)
     d.param("report_date", "Report date", "DATE", "now/d")
     for p in ("region", "branch", "product", "currency", "nationality"):
         d.param(p, p.capitalize(), "STRING", "all")
@@ -267,7 +262,8 @@ def deposit_dashboard(catalog: str) -> dict:
     # Thẻ KPI (Custom Viz): giá trị + chênh lệch Last Day / Month / Year (thay ô + bảng)
     for i, (kpi, key) in enumerate([("ending_balance", "bal"), ("monthly_avg_balance", "mavg"),
                                     ("retail_customers", "cust")]):
-        d.custom_viz(ds["dep_kpi_cards"], "", vega.kpi_card(kpi, c["ticker"][key]),
+        d.custom_viz(ds["dep_kpi_cards"], "", vega.kpi_card(kpi, c["ticker"][key],
+                                                            center_head=True),
                      2 * i, 3 + Y, 2, 4)
     d.text("### Target Achievement", 0, 7 + Y)
     # Gauge bán nguyệt (Custom Viz) như bản gốc
@@ -278,23 +274,24 @@ def deposit_dashboard(catalog: str) -> dict:
                      2 * i, 8 + Y, 2, 4)
     d.text("### Balance Trend", 0, 12 + Y)
     d.custom_viz(ds["dep_daily30"], "Ending Balance - Last 30 Days", vega.bars(
-        "day", "balance", color=c["daily"], y_title="Balance (K USD)"), 0, 13 + Y, 6, 7)
+        "day", "balance", color=c["daily"], y_title="Balance (K USD)", glossy=True),
+        0, 13 + Y, 6, 7)
     d.custom_viz(ds["dep_monthly"], MONTHLY_TITLE, vega.grouped_stacked_years(
         "month", "_year", "_class", "ending_balance",
         {"1-CASA": c["mom"]["1-CASA this year"], "2-TD": c["mom"]["2-TD this year"],
          "3-ISA": c["mom"]["3-ISA this year"]}, series="series"), 0, 20 + Y, 6, 8)
     d.text("### Deposit Mix", 0, 28 + Y)
     d.custom_viz(ds["dep_region"], "Regional Deposit Distribution", vega.donut(
-        "region", "balance", c["region"]), 0, 29 + Y, 2, 7)
+        "region", "balance", c["region"], glossy=True, big=True), 0, 29 + Y, 2, 7)
     d.custom_viz(ds["dep_term"], "Deposit by Term and IR (in Month)", vega.dual_axis_combo(
         "tenor", "balance", "avg_interest", "Balance (K USD)", "Avg Interest (%)",
-        c["term_bar"], c["term_line"], x_sort=None, line_fmt=".2f"), 2, 29 + Y, 4, 7)
+        c["term_bar"], c["term_line"], x_sort=None, line_fmt=".2f", glossy=True), 2, 29 + Y, 4, 7)
     d.text("### Customer & Product Insights", 0, 36 + Y)
     d.custom_viz(ds["dep_casa_customer"], "CASA Customer Distribution", vega.donut(
-        "segment", "customers", c["casa"]), 0, 37 + Y, 2, 7)
+        "segment", "customers", c["casa"], glossy=True, big=True), 0, 37 + Y, 2, 7)
     d.custom_viz(ds["dep_edusave"], "Edu-Save New open Account_ Accumulate by Month",
                  vega.bars("month", "cumulative_accounts", color=c["edusave"], labels=True,
-                           y_title="Accounts"), 2, 37 + Y, 4, 7)
+                           y_title="Accounts", glossy=True), 2, 37 + Y, 4, 7)
     d.table(ds["dep_by_product"], "Balance by Product (K USD)", [
         ("product", "Balance by Product", "text"), ("ending_balance", "Ending Balance", "num"),
         ("portion", "Portion (%)", "num"), ("diff_last_day", "+/- Last Day", "num"),
