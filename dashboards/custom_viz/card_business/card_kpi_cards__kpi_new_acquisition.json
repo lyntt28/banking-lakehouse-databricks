@@ -55,13 +55,36 @@
       "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
     }
   },
-  "transform": [
-    {
-      "filter": "datum.kpi == 'new_acquisition'"
-    }
-  ],
   "layer": [
     {
+      "mark": {
+        "type": "rect",
+        "color": "white",
+        "stroke": "#e2e5ea",
+        "cornerRadius": 8,
+        "x": {
+          "expr": "(width * 0 / 5) + 5.0"
+        },
+        "x2": {
+          "expr": "(width * 0 / 5) + (width / 5) - 5.0"
+        },
+        "y": 0,
+        "y2": {
+          "expr": "height"
+        }
+      },
+      "data": {
+        "values": [
+          {}
+        ]
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'new_acquisition'"
+        }
+      ],
       "mark": {
         "type": "text",
         "align": "center",
@@ -70,9 +93,11 @@
         "fontWeight": "bold",
         "color": "#666",
         "x": {
-          "expr": "width / 2"
+          "expr": "(width * 0 / 5) + 5.0 + ((width / 5) - 10) / 2"
         },
-        "y": 4
+        "y": {
+          "expr": "4 + 14"
+        }
       },
       "encoding": {
         "text": {
@@ -83,6 +108,11 @@
       }
     },
     {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'new_acquisition'"
+        }
+      ],
       "mark": {
         "type": "text",
         "align": "center",
@@ -91,9 +121,11 @@
         "fontWeight": "bold",
         "color": "#2d3748",
         "x": {
-          "expr": "width / 2"
+          "expr": "(width * 0 / 5) + 5.0 + ((width / 5) - 10) / 2"
         },
-        "y": 29
+        "y": {
+          "expr": "29 + 14"
+        }
       },
       "encoding": {
         "text": {
@@ -104,6 +136,11 @@
       }
     },
     {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'new_acquisition'"
+        }
+      ],
       "mark": {
         "type": "text",
         "align": "left",
@@ -111,9 +148,11 @@
         "fontSize": 11.5,
         "fontWeight": "bold",
         "x": {
-          "expr": "6"
+          "expr": "(width * 0 / 5) + 5.0 + 6"
         },
-        "y": 70
+        "y": {
+          "expr": "70 + 14"
+        }
       },
       "encoding": {
         "text": {
@@ -137,6 +176,11 @@
       }
     },
     {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'new_acquisition'"
+        }
+      ],
       "mark": {
         "type": "text",
         "align": "right",
@@ -144,9 +188,11 @@
         "fontSize": 11.5,
         "fontWeight": "bold",
         "x": {
-          "expr": "width - 6"
+          "expr": "(width * 0 / 5) + 5.0 + ((width / 5) - 10) - 6"
         },
-        "y": 70
+        "y": {
+          "expr": "70 + 14"
+        }
       },
       "encoding": {
         "text": {
@@ -170,14 +216,23 @@
       }
     },
     {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'new_acquisition'"
+        }
+      ],
       "mark": {
         "type": "text",
-        "align": "left",
+        "align": "center",
         "baseline": "top",
         "fontSize": 10,
         "color": "#888",
-        "x": 6,
-        "y": 94
+        "x": {
+          "expr": "(width * 0 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "94 + 14"
+        }
       },
       "encoding": {
         "text": {
@@ -186,14 +241,859 @@
       }
     },
     {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'new_acquisition'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 10,
+        "color": "#888",
+        "x": {
+          "expr": "(width * 0 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "109 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "field": "note2"
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "rect",
+        "color": "white",
+        "stroke": "#e2e5ea",
+        "cornerRadius": 8,
+        "x": {
+          "expr": "(width * 1 / 5) + 5.0"
+        },
+        "x2": {
+          "expr": "(width * 1 / 5) + (width / 5) - 5.0"
+        },
+        "y": 0,
+        "y2": {
+          "expr": "height"
+        }
+      },
+      "data": {
+        "values": [
+          {}
+        ]
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'customer_base'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 16,
+        "fontWeight": "bold",
+        "color": "#666",
+        "x": {
+          "expr": "(width * 1 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "4 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "upper(datum.title)"
+          }
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'customer_base'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 35,
+        "fontWeight": "bold",
+        "color": "#27ae60",
+        "x": {
+          "expr": "(width * 1 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "29 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+          }
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'customer_base'"
+        }
+      ],
       "mark": {
         "type": "text",
         "align": "left",
         "baseline": "top",
+        "fontSize": 11.5,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "(width * 1 / 5) + 5.0 + 6"
+        },
+        "y": {
+          "expr": "70 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+          }
+        },
+        "color": {
+          "condition": [
+            {
+              "test": "isValid(datum.cmp1) && datum.cmp1 > 0",
+              "value": "#16a34a"
+            },
+            {
+              "test": "isValid(datum.cmp1) && datum.cmp1 < 0",
+              "value": "#dc2626"
+            }
+          ],
+          "value": "#9e9e9e"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'customer_base'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "right",
+        "baseline": "top",
+        "fontSize": 11.5,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "(width * 1 / 5) + 5.0 + ((width / 5) - 10) - 6"
+        },
+        "y": {
+          "expr": "70 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+          }
+        },
+        "color": {
+          "condition": [
+            {
+              "test": "isValid(datum.cmp2) && datum.cmp2 > 0",
+              "value": "#16a34a"
+            },
+            {
+              "test": "isValid(datum.cmp2) && datum.cmp2 < 0",
+              "value": "#dc2626"
+            }
+          ],
+          "value": "#9e9e9e"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'customer_base'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
         "fontSize": 10,
         "color": "#888",
-        "x": 6,
-        "y": 109
+        "x": {
+          "expr": "(width * 1 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "94 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "field": "note1"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'customer_base'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 10,
+        "color": "#888",
+        "x": {
+          "expr": "(width * 1 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "109 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "field": "note2"
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "rect",
+        "color": "white",
+        "stroke": "#e2e5ea",
+        "cornerRadius": 8,
+        "x": {
+          "expr": "(width * 2 / 5) + 5.0"
+        },
+        "x2": {
+          "expr": "(width * 2 / 5) + (width / 5) - 5.0"
+        },
+        "y": 0,
+        "y2": {
+          "expr": "height"
+        }
+      },
+      "data": {
+        "values": [
+          {}
+        ]
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'using_customer'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 16,
+        "fontWeight": "bold",
+        "color": "#666",
+        "x": {
+          "expr": "(width * 2 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "4 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "upper(datum.title)"
+          }
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'using_customer'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 35,
+        "fontWeight": "bold",
+        "color": "#f5a031",
+        "x": {
+          "expr": "(width * 2 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "29 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+          }
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'using_customer'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "left",
+        "baseline": "top",
+        "fontSize": 11.5,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "(width * 2 / 5) + 5.0 + 6"
+        },
+        "y": {
+          "expr": "70 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+          }
+        },
+        "color": {
+          "condition": [
+            {
+              "test": "isValid(datum.cmp1) && datum.cmp1 > 0",
+              "value": "#16a34a"
+            },
+            {
+              "test": "isValid(datum.cmp1) && datum.cmp1 < 0",
+              "value": "#dc2626"
+            }
+          ],
+          "value": "#9e9e9e"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'using_customer'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "right",
+        "baseline": "top",
+        "fontSize": 11.5,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "(width * 2 / 5) + 5.0 + ((width / 5) - 10) - 6"
+        },
+        "y": {
+          "expr": "70 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+          }
+        },
+        "color": {
+          "condition": [
+            {
+              "test": "isValid(datum.cmp2) && datum.cmp2 > 0",
+              "value": "#16a34a"
+            },
+            {
+              "test": "isValid(datum.cmp2) && datum.cmp2 < 0",
+              "value": "#dc2626"
+            }
+          ],
+          "value": "#9e9e9e"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'using_customer'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 10,
+        "color": "#888",
+        "x": {
+          "expr": "(width * 2 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "94 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "field": "note1"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'using_customer'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 10,
+        "color": "#888",
+        "x": {
+          "expr": "(width * 2 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "109 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "field": "note2"
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "rect",
+        "color": "white",
+        "stroke": "#e2e5ea",
+        "cornerRadius": 8,
+        "x": {
+          "expr": "(width * 3 / 5) + 5.0"
+        },
+        "x2": {
+          "expr": "(width * 3 / 5) + (width / 5) - 5.0"
+        },
+        "y": 0,
+        "y2": {
+          "expr": "height"
+        }
+      },
+      "data": {
+        "values": [
+          {}
+        ]
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'sales_volume'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 16,
+        "fontWeight": "bold",
+        "color": "#666",
+        "x": {
+          "expr": "(width * 3 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "4 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "upper(datum.title)"
+          }
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'sales_volume'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 35,
+        "fontWeight": "bold",
+        "color": "#1f6fae",
+        "x": {
+          "expr": "(width * 3 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "29 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+          }
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'sales_volume'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "left",
+        "baseline": "top",
+        "fontSize": 11.5,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "(width * 3 / 5) + 5.0 + 6"
+        },
+        "y": {
+          "expr": "70 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+          }
+        },
+        "color": {
+          "condition": [
+            {
+              "test": "isValid(datum.cmp1) && datum.cmp1 > 0",
+              "value": "#16a34a"
+            },
+            {
+              "test": "isValid(datum.cmp1) && datum.cmp1 < 0",
+              "value": "#dc2626"
+            }
+          ],
+          "value": "#9e9e9e"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'sales_volume'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "right",
+        "baseline": "top",
+        "fontSize": 11.5,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "(width * 3 / 5) + 5.0 + ((width / 5) - 10) - 6"
+        },
+        "y": {
+          "expr": "70 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+          }
+        },
+        "color": {
+          "condition": [
+            {
+              "test": "isValid(datum.cmp2) && datum.cmp2 > 0",
+              "value": "#16a34a"
+            },
+            {
+              "test": "isValid(datum.cmp2) && datum.cmp2 < 0",
+              "value": "#dc2626"
+            }
+          ],
+          "value": "#9e9e9e"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'sales_volume'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 10,
+        "color": "#888",
+        "x": {
+          "expr": "(width * 3 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "94 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "field": "note1"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'sales_volume'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 10,
+        "color": "#888",
+        "x": {
+          "expr": "(width * 3 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "109 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "field": "note2"
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "rect",
+        "color": "white",
+        "stroke": "#e2e5ea",
+        "cornerRadius": 8,
+        "x": {
+          "expr": "(width * 4 / 5) + 5.0"
+        },
+        "x2": {
+          "expr": "(width * 4 / 5) + (width / 5) - 5.0"
+        },
+        "y": 0,
+        "y2": {
+          "expr": "height"
+        }
+      },
+      "data": {
+        "values": [
+          {}
+        ]
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'balance'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 16,
+        "fontWeight": "bold",
+        "color": "#666",
+        "x": {
+          "expr": "(width * 4 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "4 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "upper(datum.title)"
+          }
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'balance'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 35,
+        "fontWeight": "bold",
+        "color": "#2d9fe0",
+        "x": {
+          "expr": "(width * 4 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "29 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+          }
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'balance'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "left",
+        "baseline": "top",
+        "fontSize": 11.5,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "(width * 4 / 5) + 5.0 + 6"
+        },
+        "y": {
+          "expr": "70 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+          }
+        },
+        "color": {
+          "condition": [
+            {
+              "test": "isValid(datum.cmp1) && datum.cmp1 > 0",
+              "value": "#16a34a"
+            },
+            {
+              "test": "isValid(datum.cmp1) && datum.cmp1 < 0",
+              "value": "#dc2626"
+            }
+          ],
+          "value": "#9e9e9e"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'balance'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "right",
+        "baseline": "top",
+        "fontSize": 11.5,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "(width * 4 / 5) + 5.0 + ((width / 5) - 10) - 6"
+        },
+        "y": {
+          "expr": "70 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+          }
+        },
+        "color": {
+          "condition": [
+            {
+              "test": "isValid(datum.cmp2) && datum.cmp2 > 0",
+              "value": "#16a34a"
+            },
+            {
+              "test": "isValid(datum.cmp2) && datum.cmp2 < 0",
+              "value": "#dc2626"
+            }
+          ],
+          "value": "#9e9e9e"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'balance'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 10,
+        "color": "#888",
+        "x": {
+          "expr": "(width * 4 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "94 + 14"
+        }
+      },
+      "encoding": {
+        "text": {
+          "field": "note1"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "filter": "datum.kpi == 'balance'"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 10,
+        "color": "#888",
+        "x": {
+          "expr": "(width * 4 / 5) + 5.0 + ((width / 5) - 10) / 2"
+        },
+        "y": {
+          "expr": "109 + 14"
+        }
       },
       "encoding": {
         "text": {

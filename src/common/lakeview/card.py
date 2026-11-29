@@ -255,11 +255,11 @@ def card_dashboard(catalog: str) -> dict:
     d.text("# CARD BUSINESS DASHBOARD\n**Performance & Growth**", 0, 0, 4, 2)
     d.text("### 🟧 Overview", 0, 2)
     # Thẻ KPI (Custom Viz): giá trị + MoM / vs YE xanh-đỏ + 2 dòng % chỉ tiêu (như bản gốc)
-    for i, kpi in enumerate(["new_acquisition", "customer_base", "using_customer",
-                             "sales_volume", "balance"]):
-        d.custom_viz(ds["card_kpi_cards"], "", vega.kpi_card(kpi, c["kpi"][i], n_cmp=2,
-                                                                    center_head=True),
-                     i, 3, 1, 4)
+    # 5 thẻ trong 1 widget rộng 6 cột -> chia đều cả bề ngang
+    d.custom_viz(ds["card_kpi_cards"], "", vega.kpi_row([
+        vega.kpi_card(kpi, c["kpi"][i], n_cmp=2, center_head=True, center_notes=True)
+        for i, kpi in enumerate(["new_acquisition", "customer_base", "using_customer",
+                                 "sales_volume", "balance"])]), 0, 3, 6, 4)
 
     y = 7   # (đã bỏ khối Report scope + Delinquency theo yêu cầu)
     d.text("### 🟧 New Issuance vs. Termination", 0, y)
