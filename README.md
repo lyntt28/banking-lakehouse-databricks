@@ -8,6 +8,19 @@ reconciled against the source system's own summary reports.
 
 > 🚧 Work in progress — see [Roadmap](#roadmap). Daily job runs end-to-end on Databricks: see [Run on Databricks](#run-on-databricks-free-edition-serverless).
 
+## Dashboards
+
+Three AI/BI dashboards on the dev workspace, served from `gold_serving` (published batch only),
+visuals built as Vega-Lite Custom Viz widgets generated into `dashboards/*.lvdash.json`.
+
+| Retail Loan Overdue | Retail Deposit Performance | Card Business |
+|---|---|---|
+| [![Loan overdue](docs/images/dashboard_loan_overdue.webp)](docs/images/dashboard_loan_overdue.webp) | [![Retail deposit](docs/images/dashboard_retail_deposit.webp)](docs/images/dashboard_retail_deposit.webp) | [![Card business](docs/images/dashboard_card_business.webp)](docs/images/dashboard_card_business.webp) |
+
+`N/A` comparisons are deliberate: flow metrics (monthly average, MTD new acquisition / sales)
+are shown only when every day of the period is loaded (`*_complete` flags); the sample data has
+daily files from 2026-11-01 and month-end snapshots before that.
+
 ## Run on Databricks (Free Edition, serverless)
 
 First full end-to-end run of the daily job on `bank_dev`, 2026-11-27 (before the Phase 1 reliability changes of 2026-11-29; re-run pending): all 5 tasks succeeded.
