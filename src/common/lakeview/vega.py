@@ -57,14 +57,17 @@ KPI_FIELDS = ["kpi", "title", "value", "value_fmt", "cmp1", "cmp1_label", "cmp2"
 
 
 def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
-             n_cmp: int = 3) -> dict:
+             n_cmp: int = 3, stacked: bool = False, notes: bool = True,
+             center_head: bool = False) -> dict:
     """Thẻ KPI như HTML gốc: tiêu đề in hoa xám, số lớn có màu, dòng so sánh ▲▼ xanh / đỏ,
     2 dòng ghi chú nhỏ. n_cmp = 2: so sánh 1 bên trái, so sánh 2 căn phải (MoM | YoY như bản
-    gốc); n_cmp = 3: 3 cột đều nhau.
+    gốc); n_cmp = 3: 3 cột đều nhau. stacked: mỗi so sánh 1 dòng, nhãn trái / số phải (kiểu
+    thẻ của bản gốc Overdue).
 
     Dataset dạng dài *_kpi_cards (1 dòng / KPI, cột = KPI_FIELDS); spec lọc dòng `kpi`.
     value_fmt / cmp_fmt: định dạng d3; cmp_unit: '%', ' pp' hoặc ''. So sánh NULL -> 'N/A'
-    xám. `lower_is_better` (tỷ lệ quá hạn, nợ xấu): tăng -> đỏ."""
+    xám. `lower_is_better` (tỷ lệ quá hạn, nợ xấu): tăng -> đỏ. notes=False: bỏ 2 dòng ghi
+    chú. center_head: tiêu đề + số lớn căn giữa cả khung, cỡ chữ +2."""
     up, down = (RED, GREEN) if lower_is_better else (GREEN, RED)
     size = 11 if n_cmp == 3 else 11.5
 
@@ -86,6 +89,25 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
             [cmp_text(1, "6", "left"), cmp_text(2, "width * 0.36", "left"),
              cmp_text(3, "width * 0.68", "left")])
 
+    def cmp_row(n: int, y: int) -> list[dict]:
+        row = cmp_text(n, "width - 6", "right")
+        f = f"datum.cmp{n}"
+        signed = (f"(isValid({f}) ? (({f}) > 0 ? '▲ ' : ({f}) < 0 ? '▼ ' : '▪ ') + "
+                  f"format(abs({f}), datum.cmp_fmt) + datum.cmp_unit : 'N/A')")
+        show = f"isValid(datum.cmp{n}_label) && datum.cmp{n}_label != ''"
+        row["mark"]["y"] = y
+        row["encoding"]["text"] = {"value": {"expr": f"{show} ? {signed} : ''"}}
+        label = {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": size,
+                          "color": "#4a5568", "x": 6, "y": y},
+                 "encoding": {"text": {"value": {"expr": f"{show} ? datum.cmp{n}_label : ''"}}}}
+        return [label, row]
+
+    notes_y = (126, 140) if stacked else (94, 109)
+    if stacked:
+        d = 4 if center_head else 0
+        cmps = [*cmp_row(1, 66 + d), *cmp_row(2, 84 + d), *cmp_row(3, 102 + d)]
+    hx, ha, hd = ({"expr": "width / 2"}, "center", 2) if center_head else (6, "left", 0)
+
     def note(field: str, y: int) -> dict:
         return {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 10,
                          "color": "#888", "x": 6, "y": y},
@@ -94,15 +116,15 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
     return _base(
         transform=[{"filter": f"datum.kpi == '{kpi}'"}],
         layer=[
-            {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 11,
-                      "fontWeight": "bold", "color": "#666", "x": 6, "y": 4},
+            {"mark": {"type": "text", "align": ha, "baseline": "top", "fontSize": 11 + hd,
+                      "fontWeight": "bold", "color": "#666", "x": hx, "y": 4},
              "encoding": {"text": {"value": {"expr": "upper(datum.title)"}}}},
-            {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 30,
-                      "fontWeight": "bold", "color": color, "x": 6, "y": 24},
+            {"mark": {"type": "text", "align": ha, "baseline": "top", "fontSize": 30 + hd,
+                      "fontWeight": "bold", "color": color, "x": hx, "y": 24},
              "encoding": {"text": {"value": {"expr": "isValid(datum.value) ? "
                                                      "format(datum.value, datum.value_fmt) "
                                                      ": 'N/A'"}}}},
-            *cmps, note("note1", 94), note("note2", 109),
+            *cmps, *([note("note1", notes_y[0]), note("note2", notes_y[1])] if notes else []),
         ])
 
 
@@ -160,12 +182,15 @@ def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str
                  "encoding": {"y": {"field": line, "type": "quantitative", "title": line_title,
                                     "scale": {"zero": False, "padding": 30},
                                     "axis": {"orient": "right", "titleColor": line_color}}}},
-                {"mark": {"type": "text", "dy": -12, "fontSize": 10, "fontWeight": "bold",
-                          "color": line_color},
-                 "encoding": {"y": {"field": line, "type": "quantitative",
-                                    "scale": {"zero": False, "padding": 30},
-                                    "axis": {"orient": "right"}},
-                              "text": {"field": line, "format": line_fmt}}}]},
+                # nhãn của đường có viền trắng (lớp chữ trắng dày bên dưới) -> đọc được trên cột
+                *[{"mark": {"type": "text", "dy": -12, "fontSize": 10, "fontWeight": "bold",
+                            **style},
+                   "encoding": {"y": {"field": line, "type": "quantitative",
+                                      "scale": {"zero": False, "padding": 30},
+                                      "axis": {"orient": "right"}},
+                                "text": {"field": line, "format": line_fmt}}}
+                  for style in ({"color": "white", "stroke": "white", "strokeWidth": 4,
+                                 "strokeJoin": "round"}, {"color": line_color})]]},
         ],
         resolve={"scale": {"y": "independent"}},
         )
@@ -278,7 +303,7 @@ def line(x: str, value: str, color: str = "#4472c4", y_title: str | None = None,
 
 # ---------------------------------------------------------------- donut
 def donut(category: str, value: str, colors: dict[str, str] | None = None,
-          center: str | None = None) -> dict:
+          center: str | None = None, palette: list[str] | None = None) -> dict:
     """Donut có % ở giữa = tỷ trọng lát `center` (mặc định lát đầu tiên trong `colors`).
     Không truyền `colors` -> bảng màu chung SERIES, % giữa là lát lớn nhất."""
     if colors:
@@ -286,7 +311,7 @@ def donut(category: str, value: str, colors: dict[str, str] | None = None,
         sc = {"domain": list(colors), "range": list(colors.values())}
         pick = [{"filter": f"datum.{category} == '{first}'"}]
     else:
-        first, sc = None, {"range": SERIES}
+        first, sc = None, {"range": palette or SERIES}
         pick = [{"window": [{"op": "row_number", "as": "_rk"}],
                  "sort": [{"field": value, "order": "descending"}]},
                 {"filter": "datum._rk == 1"}]

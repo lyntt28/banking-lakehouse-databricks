@@ -7,19 +7,19 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Calibri, 'Segoe UI', Arial, sans-serif",
+    "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif",
     "view": {
       "stroke": null
     },
     "axis": {
       "labelFontSize": 10,
-      "labelColor": "#666",
+      "labelColor": "#223a5e",
       "titleFontSize": 10,
-      "titleColor": "#888",
+      "titleColor": "#223a5e",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#f0f0f0",
+      "gridColor": "#eef0f3",
       "labelPadding": 6
     },
     "axisX": {
@@ -30,7 +30,7 @@
       "direction": "horizontal",
       "title": null,
       "labelFontSize": 10,
-      "labelColor": "#555",
+      "labelColor": "#223a5e",
       "symbolType": "square",
       "symbolSize": 70,
       "columnPadding": 14
@@ -39,7 +39,7 @@
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Calibri, 'Segoe UI', Arial, sans-serif"
+      "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
     }
   },
   "layer": [
@@ -84,14 +84,14 @@
         "theta2": {
           "expr": "-PI / 2 + PI * clamp(isValid(datum.casa_pct) ? datum.casa_pct : 0, 0, 120) / 120"
         },
-        "color": "#4472c4"
+        "color": "#009688"
       }
     },
     {
       "mark": {
         "type": "text",
         "fontWeight": "bold",
-        "color": "#4472c4",
+        "color": "#009688",
         "baseline": "alphabetic",
         "fontSize": {
           "expr": "max(14, min(width / 2 - 10, height - 34) * 0.34)"
