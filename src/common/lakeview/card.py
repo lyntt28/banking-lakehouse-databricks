@@ -262,15 +262,14 @@ def card_dashboard(catalog: str) -> dict:
                                  "sales_volume", "balance"])]), 0, 3, 6, 4)
 
     y = 7   # (đã bỏ khối Report scope + Delinquency theo yêu cầu)
-    d.text("### 🟧 New Issuance vs. Termination", 0, y)
+    d.text("### 🟧 New Acquisition & Sales Volume", 0, y)
     d.custom_viz(ds["card_new_acq"], "New Acquisition", vega.stacked_with_total(
         "month", "channel", "cards", {"Digital": c["digital"],
                                       "Branches": c["branches"]},
         total_color=c["total"]), 0, y + 1, 3, 7)
-    d.custom_viz(ds["card_in_out"], "In & Out", vega.bars(
-        "month", "cards", "series", {"New Issuance": c["new_issuance"],
-                                     "Termination": c["termination"]}, labels=True, glossy=True),
-        3, y + 1, 3, 7)
+    # In & Out đã bỏ; Sales Volume đưa lên thế chỗ (theo yêu cầu)
+    d.custom_viz(ds["card_volume"], "Sales Volume (K USD)", vega.bars(
+        "month", "k_usd", color=c["volume"], labels=True, glossy=True), 3, y + 1, 3, 7)
 
     y = 15
     d.text("### 🟧 Sales Performance", 0, y)
@@ -282,12 +281,8 @@ def card_dashboard(catalog: str) -> dict:
         "month", "k_usd", "series", {"Balance": c["balance"], "Revolving": c["revolving"]},
         glossy=True),
         3, y + 1, 3, 7)
-    d.custom_viz(ds["card_volume"], "Sales Volume (K USD)", vega.bars(
-        "month", "k_usd", color=c["volume"], labels=True, glossy=True), 0, y + 8, 3, 7)
-    d.custom_viz(ds["card_ticket"], "Spend per Member (USD)", vega.line(
-        "month", "spend_per_member", c["ticket"]), 3, y + 8, 3, 7)
 
-    y = 31
+    y = 23   # Spend per Member đã bỏ
     d.text("### 🟧 Spending Distribution (MTD)", 0, y)
     for i, (donut, title) in enumerate([("sector", "By Sectors"), ("location", "By Locations"),
                                         ("channel", "By Channels")]):

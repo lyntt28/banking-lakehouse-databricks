@@ -4,11 +4,9 @@
 |---|---|---|---|---|---|
 | card_business | card_business | `card_business/card_kpi_cards__kpi_new_acquisition.json` | kpi new_acquisition | `card_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
 | card_business | card_business | `card_business/card_new_acq__new_acquisition.json` | New Acquisition | `card_new_acq` | cards, channel, month |
-| card_business | card_business | `card_business/card_in_out__in_out.json` | In & Out | `card_in_out` | cards, month, series |
+| card_business | card_business | `card_business/card_volume__sales_volume_k_usd.json` | Sales Volume (K USD) | `card_volume` | k_usd, month |
 | card_business | card_business | `card_business/card_base_using__customer_base_using_mem.json` | Customer Base & Using Mem | `card_base_using` | members, month, series |
 | card_business | card_business | `card_business/card_balance__balance_k_usd.json` | Balance (K USD) | `card_balance` | k_usd, month, series |
-| card_business | card_business | `card_business/card_volume__sales_volume_k_usd.json` | Sales Volume (K USD) | `card_volume` | k_usd, month |
-| card_business | card_business | `card_business/card_ticket__spend_per_member_usd.json` | Spend per Member (USD) | `card_ticket` | month, spend_per_member |
 | card_business | card_business | `card_business/card_mix_sector__by_sectors.json` | By Sectors | `card_mix_sector` | amount, slice |
 | card_business | card_business | `card_business/card_mix_location__by_locations.json` | By Locations | `card_mix_location` | amount, slice |
 | card_business | card_business | `card_business/card_mix_channel__by_channels.json` | By Channels | `card_mix_channel` | amount, slice |
