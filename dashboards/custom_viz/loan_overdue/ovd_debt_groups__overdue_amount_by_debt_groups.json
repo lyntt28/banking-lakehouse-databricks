@@ -165,5 +165,13 @@
         }
       }
     }
-  ]
+  ],
+  "title": {
+    "text": "Overdue Amount by Debt Groups",
+    "fontSize": 28,
+    "fontWeight": 700,
+    "color": "#1a202c",
+    "anchor": "middle",
+    "offset": 12
+  }
 }

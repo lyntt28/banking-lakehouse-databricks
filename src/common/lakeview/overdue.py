@@ -196,6 +196,7 @@ def overdue_dashboard(catalog: str) -> dict:
                    "legend": {"labelColor": "#1a202c", "labelFontSize": 11},
                    # thử kiểu "glossy": vùng vẽ xám nhạt bo góc, lưới mảnh
                    "view": {"fill": "#f4f5f7", "stroke": "#e6e8ec", "cornerRadius": 10}}
+    d.title_size = 28   # mọi tiêu đề chart cùng cỡ (gấp đôi khung Lakeview)
     d.ui_theme = {"canvasBackgroundColor": {"light": "#eef0f3", "dark": "#1f2328"},
                   "widgetBackgroundColor": {"light": "#ffffff", "dark": "#2a2f36"},
                   "widgetBorderColor": {"light": "#e2e5ea", "dark": "#3a4049"}}
@@ -240,20 +241,20 @@ def overdue_dashboard(catalog: str) -> dict:
     # product-groups-grid 1fr 1fr
     d.custom_viz(ds["ovd_product"], "Overdue Amount by Product Groups", vega.donut(
         "product_group", "overdue_k_usd", palette=c["products"], glossy=True, big=True),
-        0, 20, 3, 7, title_size=28)
+        0, 20, 3, 7)
     d.custom_viz(ds["ovd_product_top5"], "Overdue Ratio by Product Groups", vega.bars(
         "product_group", "overdue_ratio", color=c["ratio_bar"], horizontal=True, labels=True,
         fmt=".2f", sort_desc=True, y_title="Overdue Ratio (%)", glossy=True, big=True),
-        3, 20, 3, 7, title_size=28)
+        3, 20, 3, 7)
     # Treemap gốc -> bar ngang Top 5 (Lakeview: giữ nguyên quy tắc nghiệp vụ, xem overdue_sql)
     d.custom_viz(ds["ovd_branch_top5"], "Top 5 Branches by Overdue Ratio", vega.bars(
         "branch", "overdue_ratio", color=c["amount"], horizontal=True, labels=True, fmt=".2f",
         sort_desc=True, y_title="Overdue Ratio (%)", glossy=True, big=True),
-        0, 27, 3, 7, title_size=28)
+        0, 27, 3, 7)
     d.custom_viz(ds["ovd_branch_top5"], "Top 5 Branches - Overdue Amount", vega.bars(
         "branch", "overdue_k_usd", color=c["amount"], horizontal=True, labels=True,
         sort_desc=True, y_title="Overdue Amount (1000 USD)", glossy=True, big=True),
-        3, 27, 3, 7, title_size=28)
+        3, 27, 3, 7)
     d.param_filter("report_date", "Report date", "filter-date-picker", 4, 0)
     d.param_filter("branch", "Branch", "filter-single-select", 5, 0,
                    options_ds=ds_br, options_col="branch")

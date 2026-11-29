@@ -31,6 +31,8 @@ class Dash:
         # kiểu riêng của dashboard (font, màu chữ trục...) gộp vào config mọi spec Custom Viz
         self.viz_theme: dict = {}
         self.ui_theme: dict = {}     # uiSettings.theme bổ sung (nền canvas / widget...)
+        # cỡ tiêu đề Custom Viz mặc định cho cả dashboard
+        self.title_size: int | None = None
 
     # ---------------- dataset
     def dataset(self, name: str, title: str, sql: str, params: list[str]) -> str:
@@ -161,6 +163,7 @@ class Dash:
 
         spec = {**spec, "data": {"name": "databricks_query"},
                 "config": _merge(spec.get("config", {}), self.viz_theme)}
+        title_size = title_size or self.title_size
         if title and title_size:
             spec["title"] = {"text": title, "fontSize": title_size, "fontWeight": 700,
                              "color": "#1a202c", "anchor": "middle", "offset": 12}
