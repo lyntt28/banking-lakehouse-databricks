@@ -1882,25 +1882,13 @@
         },
         {
           "widget": {
-            "name": "table_18",
+            "name": "viz_18",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
                   "datasetName": "dep_by_product",
                   "fields": [
-                    {
-                      "name": "product",
-                      "expression": "`product`"
-                    },
-                    {
-                      "name": "ending_balance",
-                      "expression": "`ending_balance`"
-                    },
-                    {
-                      "name": "portion",
-                      "expression": "`portion`"
-                    },
                     {
                       "name": "diff_last_day",
                       "expression": "`diff_last_day`"
@@ -1912,6 +1900,22 @@
                     {
                       "name": "diff_last_year",
                       "expression": "`diff_last_year`"
+                    },
+                    {
+                      "name": "ending_balance",
+                      "expression": "`ending_balance`"
+                    },
+                    {
+                      "name": "level",
+                      "expression": "`level`"
+                    },
+                    {
+                      "name": "portion",
+                      "expression": "`portion`"
+                    },
+                    {
+                      "name": "product",
+                      "expression": "`product`"
                     }
                   ],
                   "disaggregated": true
@@ -1919,39 +1923,46 @@
               }
             ],
             "spec": {
-              "version": 2,
-              "widgetType": "table",
+              "version": 1,
+              "widgetType": "custom-vega-viz",
+              "frame": {
+                "showTitle": false,
+                "title": {
+                  "value": "Deposit Balance by Product (K USD)",
+                  "fields": []
+                }
+              },
+              "jsonSpec": {
+                "type": "vega-lite",
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"window\": [\n    {\n     \"op\": \"row_number\",\n     \"as\": \"_r\"\n    }\n   ]\n  },\n  {\n   \"calculate\": \"((((trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)) == '2-TD' ? '2 - Time Deposit' : (trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product))) == '3-ISA' ? '3 - Individual Savings' : ((trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)) == '2-TD' ? '2 - Time Deposit' : (trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)))) == 'GRAND TOTAL' ? 'Grand Total' : (((trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)) == '2-TD' ? '2 - Time Deposit' : (trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product))) == '3-ISA' ? '3 - Individual Savings' : ((trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)) == '2-TD' ? '2 - Time Deposit' : (trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)))))\",\n   \"as\": \"_name\"\n  }\n ],\n \"layer\": [\n  {\n   \"data\": {\n    \"values\": [\n     {}\n    ]\n   },\n   \"mark\": {\n    \"type\": \"rect\",\n    \"color\": \"#eef2f5\",\n    \"cornerRadius\": 6,\n    \"x\": 0,\n    \"x2\": {\n     \"expr\": \"width\"\n    },\n    \"y\": 0,\n    \"y2\": 34\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"rect\",\n    \"x\": 0,\n    \"x2\": {\n     \"expr\": \"width\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30\"\n    },\n    \"y2\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 30\"\n    }\n   },\n   \"encoding\": {\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.level == 1\",\n       \"value\": \"#e8f6ee\"\n      },\n      {\n       \"test\": \"datum.level == 0\",\n       \"value\": \"#eef2f5\"\n      }\n     ],\n     \"value\": \"white\"\n    },\n    \"stroke\": {\n     \"value\": \"#e6e9ee\"\n    },\n    \"strokeWidth\": {\n     \"value\": 0.6\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"Product\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 0.47200000000000003 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"Ending Balance\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 0.6040000000000001 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"Portion (%)\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 0.736 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"+/- Last Day\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 0.8680000000000001 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"+/- Last Month\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 1.0 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"+/- Last Year\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"datum.level == 2 ? 30 : 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"_name\"\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"datum.level == 2 ? 30 : 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"_name\"\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.47200000000000003 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.ending_balance) ? format(datum.ending_balance, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.47200000000000003 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.ending_balance) ? format(datum.ending_balance, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.6040000000000001 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.portion) ? format(datum.portion, '.1f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.6040000000000001 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.portion) ? format(datum.portion, '.1f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.736 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_day) ? (datum.diff_last_day > 0 ? '+' : '') + format(datum.diff_last_day, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_day > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_day < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.736 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_day) ? (datum.diff_last_day > 0 ? '+' : '') + format(datum.diff_last_day, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_day > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_day < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.8680000000000001 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_month) ? (datum.diff_last_month > 0 ? '+' : '') + format(datum.diff_last_month, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_month > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_month < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.8680000000000001 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_month) ? (datum.diff_last_month > 0 ? '+' : '') + format(datum.diff_last_month, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_month > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_month < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 1.0 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_year) ? (datum.diff_last_year > 0 ? '+' : '') + format(datum.diff_last_year, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_year > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_year < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 1.0 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_year) ? (datum.diff_last_year > 0 ? '+' : '') + format(datum.diff_last_year, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_year > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_year < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"Deposit Balance by Product (K USD)\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
+              },
               "encodings": {
-                "columns": [
+                "fields": [
                   {
-                    "fieldName": "product",
-                    "displayName": "Balance by Product"
+                    "fieldName": "diff_last_day"
                   },
                   {
-                    "fieldName": "ending_balance",
-                    "displayName": "Ending Balance"
+                    "fieldName": "diff_last_month"
                   },
                   {
-                    "fieldName": "portion",
-                    "displayName": "Portion (%)"
+                    "fieldName": "diff_last_year"
                   },
                   {
-                    "fieldName": "diff_last_day",
-                    "displayName": "+/- Last Day"
+                    "fieldName": "ending_balance"
                   },
                   {
-                    "fieldName": "diff_last_month",
-                    "displayName": "+/- Last Month"
+                    "fieldName": "level"
                   },
                   {
-                    "fieldName": "diff_last_year",
-                    "displayName": "+/- Last Year"
+                    "fieldName": "portion"
+                  },
+                  {
+                    "fieldName": "product"
                   }
                 ]
               },
-              "frame": {
-                "showTitle": true,
-                "title": "Balance by Product (K USD)"
+              "data": {
+                "queryName": "main_query"
               }
             }
           },

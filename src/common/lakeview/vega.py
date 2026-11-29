@@ -187,6 +187,85 @@ def stat_tile(field: str, title: str, color: str, fmt: str = ",.0f",
     ])
 
 
+def product_table(label: str, level: str, cols: list[tuple[str, str, str]],
+                  rename: dict[str, str] | None = None, accent: str = "#27ae60") -> dict:
+    """Bảng phân cấp (Deposit Balance by Product) vẽ bằng Vega-Lite để chỉnh được font / màu:
+    dòng nhóm (level 1) chữ to đậm màu `accent` trên nền nhạt, dòng con thụt lề, dòng tổng
+    (level 0) đậm. cols: (cột, tiêu đề, định dạng d3); tiêu đề bắt đầu '+/-' -> số có dấu
+    xanh / đỏ. `rename`: đổi tên hiển thị nhóm (chỉ hiển thị, không đổi dữ liệu)."""
+    rename = rename or {}
+    name = "trim(datum." + label + ")"
+    for k, v in rename.items():
+        name = f"({name} == '{k}' ? '{v}' : {name})"
+    row_h, head_h = 30, 34
+    y = f"{head_h} + (datum._r - 1) * {row_h}"
+    xs = [0.34 + 0.66 * i / len(cols) for i in range(1, len(cols) + 1)]   # mép phải từng cột
+
+    def cell(col: str, fmt: str, xr: float, signed: bool) -> dict:
+        f = f"datum.{col}"
+        txt = (f"isValid({f}) ? ({f} > 0 ? '+' : '') + format({f}, '{fmt}') : '–'" if signed
+               else f"isValid({f}) ? format({f}, '{fmt}') : '–'")
+        color = ({"condition": [{"test": f"{f} > 0", "value": GREEN},
+                                {"test": f"{f} < 0", "value": RED}], "value": GREY}
+                 if signed else {"condition": {"test": f"datum.{level} == 1", "value": accent},
+                                 "value": "#1a202c"})
+        return {"mark": {"type": "text", "align": "right", "baseline": "middle",
+                         "x": {"expr": f"width * {xr} - 10"},
+                         "y": {"expr": f"{y} + {row_h / 2}"}},
+                "encoding": {"text": {"value": {"expr": txt}}, "color": color,
+                             "size": {"condition": {"test": f"datum.{level} <= 1",
+                                                    "value": 15}, "value": 13},
+                             "fontWeight": {"condition": {"test": f"datum.{level} <= 1",
+                                                          "value": "bold"}, "value": "normal"}}}
+
+    def split(layer: dict) -> list[dict]:
+        """fontWeight / size không encode được -> tách lớp: dòng nhóm/tổng đậm 15, dòng con 13."""
+        out = []
+        for test, size, weight in ((f"datum.{level} <= 1", 15, "bold"),
+                                   (f"datum.{level} == 2", 13, "normal")):
+            enc = {k: v for k, v in layer["encoding"].items() if k not in ("size", "fontWeight")}
+            out.append({"transform": [{"filter": test}],
+                        "mark": {**layer["mark"], "fontSize": size, "fontWeight": weight},
+                        "encoding": enc})
+        return out
+
+    heads = [{"mark": {"type": "text", "align": "left" if i == 0 else "right",
+                       "baseline": "middle", "fontSize": 13, "fontWeight": "bold",
+                       "color": "#4a5568", "y": head_h / 2,
+                       "x": {"expr": "10" if i == 0 else f"width * {xs[i - 1]} - 10"}},
+              "encoding": {"text": {"value": t}}}
+             for i, t in enumerate(["Product"] + [c[1] for c in cols])]
+    return _base(
+        transform=[{"window": [{"op": "row_number", "as": "_r"}]},
+                   {"calculate": name, "as": "_name"}],
+        layer=[
+            {"data": {"values": [{}]},   # nền hàng tiêu đề
+             "mark": {"type": "rect", "color": "#eef2f5", "cornerRadius": 6, "x": 0,
+                      "x2": {"expr": "width"}, "y": 0, "y2": head_h}},
+            {"mark": {"type": "rect", "x": 0, "x2": {"expr": "width"},
+                      "y": {"expr": y}, "y2": {"expr": f"{y} + {row_h}"}},
+             "encoding": {"color": {"condition": [
+                 {"test": f"datum.{level} == 1", "value": "#e8f6ee"},
+                 {"test": f"datum.{level} == 0", "value": "#eef2f5"}], "value": "white"},
+                 "stroke": {"value": "#e6e9ee"}, "strokeWidth": {"value": 0.6}}},
+            *heads,
+            *split({"mark": {"type": "text", "align": "left", "baseline": "middle",
+                             "x": {"expr": f"datum.{level} == 2 ? 30 : 10"},
+                             "y": {"expr": f"{y} + {row_h / 2}"}},
+             "encoding": {
+                 "text": {"field": "_name"},
+                 "color": {"condition": {"test": f"datum.{level} == 1", "value": accent},
+                           "value": "#1a202c"},
+                 "size": {"condition": {"test": f"datum.{level} <= 1", "value": 15},
+                          "value": 13},
+                 "fontWeight": {"condition": {"test": f"datum.{level} <= 1",
+                                              "value": "bold"}, "value": "normal"}}}),
+            *[x for i, (c, t, f) in enumerate(cols)
+              for x in split(cell(c, f, xs[i], t.startswith("+/-")))],
+        ],
+        config={"view": {"fill": None, "stroke": None}})
+
+
 # ---------------------------------------------------------------- gauge (Deposit)
 def gauge(color: str, field: str = "pct") -> dict:
     """Đồng hồ bán nguyệt % hoàn thành chỉ tiêu (1 cột `field`), co giãn theo ô widget.
