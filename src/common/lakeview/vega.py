@@ -191,7 +191,7 @@ def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str
           "axis": {"labelAngle": 0}}
     return _base(
         encoding={"x": xe},
-        layer=[
+        layer=([
             {"layer": [
                 *([{"mark": {"type": "bar", "cornerRadiusEnd": GLOSSY_RADIUS,
                              "width": {"band": 0.6}, **SHADOW},
@@ -224,9 +224,45 @@ def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str
                                 "text": {"field": line, "format": line_fmt}}}
                   for style in ({"color": "white", "stroke": "white", "strokeWidth": 4,
                                  "strokeJoin": "round"}, {"color": line_color})]]},
-        ],
+        ] if not glossy else _glossy_combo_layers(bar, line, bar_title, line_title, bar_color,
+                                                  line_color, bar_fmt, line_fmt)),
         resolve={"scale": {"y": "independent"}},
         )
+
+
+def _glossy_combo_layers(bar: str, line: str, bar_title: str, line_title: str,
+                         bar_color: str, line_color: str, bar_fmt: str,
+                         line_fmt: str) -> list[dict]:
+    """Kiểu ảnh mẫu 'Hourly count': cột gradient bo tròn + bóng, số đen đậm trên đầu cột,
+    đường nét đứt vàng-xanh dạng bậc, số của đường màu đỏ."""
+    ys = {"field": line, "type": "quantitative", "title": line_title,
+          "scale": {"zero": False, "padding": 30},
+          "axis": {"orient": "right", "titleColor": "#718096", "grid": False}}
+    yb = {"field": bar, "type": "quantitative", "title": bar_title,
+          "scale": {"zero": True, "padding": 22}, "axis": {"tickCount": 4}}
+    return [
+        {"layer": [
+            {"mark": {"type": "bar", "cornerRadiusEnd": GLOSSY_RADIUS, "width": {"band": 0.42},
+                      **SHADOW}, "encoding": {"y": yb}},
+            {"mark": {"type": "bar", "color": glossy_fill(bar_color),
+                      "cornerRadiusEnd": GLOSSY_RADIUS, "width": {"band": 0.42},
+                      "stroke": _shade(bar_color, -0.15), "strokeWidth": 0.6, "tooltip": True},
+             "encoding": {"y": yb}},
+            {"mark": {"type": "text", "baseline": "bottom", "dy": -5, "fontSize": 12,
+                      "fontWeight": 700, "color": "#1a202c"},
+             "encoding": {"y": yb, "text": {"field": bar, "format": bar_fmt}}}]},
+        {"layer": [
+            {"mark": {"type": "line", "color": line_color, "strokeWidth": 3,
+                      "strokeDash": [7, 5], "strokeCap": "round", "interpolate": "step",
+                      "tooltip": True},
+             "encoding": {"y": ys}},
+            *[{"mark": {"type": "text", "dy": 13, "fontSize": 11, "fontWeight": 700,
+                        **style},
+               "encoding": {"y": ys, "text": {"field": line,
+                                                                "format": line_fmt}}}
+              for style in ({"color": "white", "stroke": "white", "strokeWidth": 4,
+                             "strokeJoin": "round"}, {"color": "#e53e3e"})]]},
+    ]
 
 
 # ---------------------------------------------------------------- stacked + total line

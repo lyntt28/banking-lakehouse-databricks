@@ -31,6 +31,7 @@ BRANCH_MIN_OVERDUE_USD = 10_000   # API gốc: chỉ CN có dư nợ quá hạn 
 
 
 SEGOE = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+GLOSSY_FONT = "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
 
 
 def overdue_sql(catalog: str) -> dict[str, str]:
@@ -184,10 +185,14 @@ def _with_kpi_cards(sql: dict[str, str]) -> dict[str, str]:
 def overdue_dashboard(catalog: str) -> dict:
     d = Dash("overdue", "Card Overdue Tracking")
     # kiểu bản gốc Overdue: Segoe UI, chữ trục xanh đậm #1a202c, lưới xanh ngọc nhạt
-    d.viz_theme = {"font": SEGOE, "text": {"font": SEGOE},
-                   "axis": {"labelColor": "#1a202c", "titleColor": "#4a5568",
-                            "gridColor": "#d6eef2"},
-                   "legend": {"labelColor": "#1a202c"},
+    d.viz_theme = {"font": GLOSSY_FONT, "text": {"font": GLOSSY_FONT},
+                   # chữ trục như ảnh mẫu: số trục Y xám đậm 11, nhãn X đen đậm 12, lưới mảnh
+                   "axis": {"labelColor": "#4a5568", "titleColor": "#718096",
+                            "labelFontSize": 11, "labelFontWeight": 600, "titleFontSize": 11,
+                            "gridColor": "#e2e6ea", "labelPadding": 8},
+                   "axisX": {"labelColor": "#1a202c", "labelFontSize": 12,
+                             "labelFontWeight": 600, "domain": True, "domainColor": "#cbd2d9"},
+                   "legend": {"labelColor": "#1a202c", "labelFontSize": 11},
                    # thử kiểu "glossy": vùng vẽ xám nhạt bo góc, lưới mảnh
                    "view": {"fill": "#f4f5f7", "stroke": "#e6e8ec", "cornerRadius": 10}}
     d.ui_theme = {"canvasBackgroundColor": {"light": "#eef0f3", "dark": "#1f2328"},

@@ -7,31 +7,37 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif",
+    "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
     "view": {
       "stroke": "#e6e8ec",
       "fill": "#f4f5f7",
       "cornerRadius": 10
     },
     "axis": {
-      "labelFontSize": 10,
-      "labelColor": "#1a202c",
-      "titleFontSize": 10,
-      "titleColor": "#4a5568",
+      "labelFontSize": 11,
+      "labelColor": "#4a5568",
+      "titleFontSize": 11,
+      "titleColor": "#718096",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#d6eef2",
-      "labelPadding": 6
+      "gridColor": "#e2e6ea",
+      "labelPadding": 8,
+      "labelFontWeight": 600
     },
     "axisX": {
-      "grid": false
+      "grid": false,
+      "labelColor": "#1a202c",
+      "labelFontSize": 12,
+      "labelFontWeight": 600,
+      "domain": true,
+      "domainColor": "#cbd2d9"
     },
     "legend": {
       "orient": "bottom",
       "direction": "horizontal",
       "title": null,
-      "labelFontSize": 10,
+      "labelFontSize": 11,
       "labelColor": "#1a202c",
       "symbolType": "square",
       "symbolSize": 70,
@@ -46,7 +52,7 @@
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
+      "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
     }
   },
   "encoding": {
@@ -68,7 +74,7 @@
             "type": "bar",
             "cornerRadiusEnd": 6,
             "width": {
-              "band": 0.6
+              "band": 0.42
             },
             "color": "#1a202c",
             "opacity": 0.13,
@@ -78,7 +84,15 @@
           "encoding": {
             "y": {
               "field": "overdue_k_usd",
-              "type": "quantitative"
+              "type": "quantitative",
+              "title": "Overdue Amount (1000 USD)",
+              "scale": {
+                "zero": true,
+                "padding": 22
+              },
+              "axis": {
+                "tickCount": 4
+              }
             }
           }
         },
@@ -108,8 +122,10 @@
             },
             "cornerRadiusEnd": 6,
             "width": {
-              "band": 0.6
+              "band": 0.42
             },
+            "stroke": "#219452",
+            "strokeWidth": 0.6,
             "tooltip": true
           },
           "encoding": {
@@ -117,8 +133,12 @@
               "field": "overdue_k_usd",
               "type": "quantitative",
               "title": "Overdue Amount (1000 USD)",
+              "scale": {
+                "zero": true,
+                "padding": 22
+              },
               "axis": {
-                "titleColor": "#27ae60"
+                "tickCount": 4
               }
             }
           }
@@ -127,15 +147,23 @@
           "mark": {
             "type": "text",
             "baseline": "bottom",
-            "dy": -6,
-            "fontSize": 10,
-            "color": "white",
-            "fontWeight": "bold"
+            "dy": -5,
+            "fontSize": 12,
+            "fontWeight": 700,
+            "color": "#1a202c"
           },
           "encoding": {
             "y": {
-              "datum": 0,
-              "type": "quantitative"
+              "field": "overdue_k_usd",
+              "type": "quantitative",
+              "title": "Overdue Amount (1000 USD)",
+              "scale": {
+                "zero": true,
+                "padding": 22
+              },
+              "axis": {
+                "tickCount": 4
+              }
             },
             "text": {
               "field": "overdue_k_usd",
@@ -151,12 +179,13 @@
           "mark": {
             "type": "line",
             "color": "#a4b82c",
-            "strokeWidth": 2.5,
-            "point": {
-              "filled": true,
-              "size": 50,
-              "color": "#a4b82c"
-            },
+            "strokeWidth": 3,
+            "strokeDash": [
+              7,
+              5
+            ],
+            "strokeCap": "round",
+            "interpolate": "step",
             "tooltip": true
           },
           "encoding": {
@@ -170,7 +199,8 @@
               },
               "axis": {
                 "orient": "right",
-                "titleColor": "#a4b82c"
+                "titleColor": "#718096",
+                "grid": false
               }
             }
           }
@@ -178,9 +208,9 @@
         {
           "mark": {
             "type": "text",
-            "dy": -12,
-            "fontSize": 10,
-            "fontWeight": "bold",
+            "dy": 13,
+            "fontSize": 11,
+            "fontWeight": 700,
             "color": "white",
             "stroke": "white",
             "strokeWidth": 4,
@@ -190,12 +220,15 @@
             "y": {
               "field": "overdue_ratio",
               "type": "quantitative",
+              "title": "Overdue Ratio (%)",
               "scale": {
                 "zero": false,
                 "padding": 30
               },
               "axis": {
-                "orient": "right"
+                "orient": "right",
+                "titleColor": "#718096",
+                "grid": false
               }
             },
             "text": {
@@ -207,21 +240,24 @@
         {
           "mark": {
             "type": "text",
-            "dy": -12,
-            "fontSize": 10,
-            "fontWeight": "bold",
-            "color": "#a4b82c"
+            "dy": 13,
+            "fontSize": 11,
+            "fontWeight": 700,
+            "color": "#e53e3e"
           },
           "encoding": {
             "y": {
               "field": "overdue_ratio",
               "type": "quantitative",
+              "title": "Overdue Ratio (%)",
               "scale": {
                 "zero": false,
                 "padding": 30
               },
               "axis": {
-                "orient": "right"
+                "orient": "right",
+                "titleColor": "#718096",
+                "grid": false
               }
             },
             "text": {
