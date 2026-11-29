@@ -15,6 +15,8 @@ Mọi spec không có "data": dữ liệu do dashboard truyền từ dataset."""
 
 from __future__ import annotations
 
+import json
+
 SCHEMA = "https://vega.github.io/schema/vega-lite/v5.json"
 GREEN, RED, GREY = "#16a34a", "#dc2626", "#9e9e9e"
 # bảng màu chung (= core.SERIES, tông Card gốc)
@@ -33,7 +35,8 @@ STYLE = {
     "axisX": {"grid": False},
     "legend": {"orient": "bottom", "direction": "horizontal", "title": None,
                "labelFontSize": 10, "labelColor": "#555", "symbolType": "square",
-               "symbolSize": 70, "columnPadding": 14},
+               "symbolSize": 70, "columnPadding": 14,
+               "layout": {"bottom": {"anchor": "middle"}}},   # legend dưới, căn giữa chart
     "bar": {"cornerRadiusEnd": 2},
     "text": {"font": FONT},
 }
@@ -311,7 +314,11 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
     if glossy:
         mark.update({"cornerRadiusEnd": GLOSSY_RADIUS})
         if layout != "group":
-            mark["width" if not horizontal else "height"] = {"band": 0.62}
+            mark["width" if not horizontal else "height"] = {"band": 0.42 if series else 0.55}
+        if series and layout == "stack":   # đoạn xếp chồng: viền trắng mảnh cho nhã
+            mark.update({"stroke": "#ffffff", "strokeWidth": 1, "cornerRadiusEnd": 3})
+            if colors:   # thứ tự chồng theo domain: nhóm cuối (nặng nhất) nằm dưới đáy
+                enc["order"] = {"field": "_ord", "type": "quantitative", "sort": "descending"}
         shadow = {**mark, **SHADOW, "tooltip": False}
         layers.insert(0, {"mark": shadow, "encoding": {k: v for k, v in enc.items()
                                                        if k not in ("color",)}})
@@ -322,6 +329,10 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
         lenc = {k: v for k, v in enc.items() if k != "color"}
         lenc["text"] = {"field": value, "aggregate": "sum", "format": fmt}
         layers.append({"mark": lab, "encoding": lenc})
+    if "order" in enc:
+        return _base(transform=[{"calculate": f"indexof({json.dumps(list(colors))}, "
+                                              f"datum.{series})", "as": "_ord"}],
+                     layer=layers)
     return _base(layer=layers)
 
 

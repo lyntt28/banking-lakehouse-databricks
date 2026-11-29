@@ -33,7 +33,12 @@
       "labelColor": "#223a5e",
       "symbolType": "square",
       "symbolSize": 70,
-      "columnPadding": 14
+      "columnPadding": 14,
+      "layout": {
+        "bottom": {
+          "anchor": "middle"
+        }
+      }
     },
     "bar": {
       "cornerRadiusEnd": 2
