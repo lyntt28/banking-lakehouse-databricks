@@ -87,10 +87,10 @@
               "Flexi"
             ],
             "range": [
-              "#4472c4",
-              "#bf9000",
               "#2f5597",
-              "#70ad47"
+              "#bf9000",
+              "#70ad47",
+              "#9e9e9e"
             ]
           },
           "legend": {
@@ -115,7 +115,7 @@
         "type": "text",
         "fontSize": 16,
         "fontWeight": "bold",
-        "color": "#4472c4"
+        "color": "#2f5597"
       },
       "encoding": {
         "text": {

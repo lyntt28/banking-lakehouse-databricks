@@ -59,7 +59,7 @@
         {
           "mark": {
             "type": "bar",
-            "color": "#4472c4",
+            "color": "#4299e1",
             "cornerRadiusEnd": 2,
             "width": {
               "band": 0.6
@@ -72,7 +72,7 @@
               "type": "quantitative",
               "title": "Overdue Amount (1000 USD)",
               "axis": {
-                "titleColor": "#4472c4"
+                "titleColor": "#4299e1"
               }
             }
           }
@@ -104,12 +104,12 @@
         {
           "mark": {
             "type": "line",
-            "color": "#bf9000",
+            "color": "#ed8936",
             "strokeWidth": 2.5,
             "point": {
               "filled": true,
               "size": 50,
-              "color": "#bf9000"
+              "color": "#ed8936"
             },
             "tooltip": true
           },
@@ -124,7 +124,7 @@
               },
               "axis": {
                 "orient": "right",
-                "titleColor": "#bf9000"
+                "titleColor": "#ed8936"
               }
             }
           }
@@ -135,7 +135,36 @@
             "dy": -12,
             "fontSize": 10,
             "fontWeight": "bold",
-            "color": "#bf9000"
+            "color": "white",
+            "stroke": "white",
+            "strokeWidth": 4,
+            "strokeJoin": "round"
+          },
+          "encoding": {
+            "y": {
+              "field": "overdue_ratio",
+              "type": "quantitative",
+              "scale": {
+                "zero": false,
+                "padding": 30
+              },
+              "axis": {
+                "orient": "right"
+              }
+            },
+            "text": {
+              "field": "overdue_ratio",
+              "format": ".2f"
+            }
+          }
+        },
+        {
+          "mark": {
+            "type": "text",
+            "dy": -12,
+            "fontSize": 10,
+            "fontWeight": "bold",
+            "color": "#ed8936"
           },
           "encoding": {
             "y": {

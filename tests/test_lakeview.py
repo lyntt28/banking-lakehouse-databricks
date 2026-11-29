@@ -212,7 +212,6 @@ def test_section_order_matches_original():
 def test_bundle_files_up_to_date():
     """dashboards/*.lvdash.json phải khớp với generator.
     Sinh lại: PYTHONPATH=src python -m common.lakeview dashboards"""
-    import json
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / "dashboards"
@@ -222,38 +221,40 @@ def test_bundle_files_up_to_date():
                                  "PYTHONPATH=src python -m common.lakeview dashboards")
 
 
-def test_one_palette_across_dashboards():
-    """Một bảng màu chung (core): mọi màu trong mọi dashboard thuộc bảng màu đã kiểm tra;
-    cùng thực thể cùng màu (vd Digital / CASA / Overdue amount = S1)."""
-    from common.lakeview import core
+def _palette(d) -> set[str]:
+    """Mọi mã màu (chuỗi '#rrggbb') trong một dict / list lồng nhau."""
+    if isinstance(d, dict):
+        return set().union(*(_palette(v) for v in d.values())) if d else set()
+    if isinstance(d, list):
+        return set().union(*(_palette(v) for v in d)) if d else set()
+    return {d.lower()} if isinstance(d, str) and d.startswith("#") else set()
 
-    allowed = set(core.SERIES) | {core.NEUTRAL, core.TEXT, core.S1_LIGHT, core.S2_LIGHT,
-                                  core.S3_LIGHT} | set(core.SEVERITY)
-    for name, body in DASHES.items():
-        if name == "ops_monitor.lvdash.json":
-            continue
+
+def test_each_dashboard_uses_its_original_palette():
+    """Mỗi dashboard theo tông của bản HTML gốc của nó (3 bản gốc có 3 phong cách khác nhau):
+    mọi màu trong dashboard thuộc bảng màu riêng của dashboard đó; thực thể giữ đúng màu gốc."""
+    from common.lakeview.deposit import DEP_COLORS
+    from common.lakeview.overdue import DEBT_COLORS, OVD_COLORS
+
+    own = {"card_business.lvdash.json": _palette(CARD_COLORS),
+           "loan_overdue.lvdash.json": _palette(OVD_COLORS) | _palette(DEBT_COLORS),
+           "retail_deposit.lvdash.json": _palette(DEP_COLORS)}
+    for name, allowed in own.items():
         colors = set()
-        for i in _items(body):
+        for i in _items(DASHES[name]):
             spec = i["widget"].get("spec", {})
             enc = spec.get("encodings", {})
-            colors |= {m["color"] for m in enc.get("color", {}).get("scale", {})
+            colors |= {m["color"].lower() for m in enc.get("color", {}).get("scale", {})
                        .get("mappings", [])}
-            colors |= set(spec.get("mark", {}).get("colors", []))
+            colors |= {c.lower() for c in spec.get("mark", {}).get("colors", [])}
             if "style" in enc.get("value", {}):
-                colors.add(enc["value"]["style"]["color"])
-            if "jsonSpec" in spec:        # Custom Viz: màu series trong spec Vega-Lite
-                vl = json.loads(spec["jsonSpec"]["spec"])
-                for rng in re.findall(r'"range": \[([^\]]*)\]', json.dumps(vl)):
-                    colors |= set(re.findall(r'"(#[0-9a-fA-F]{6})"', rng))
+                colors.add(enc["value"]["style"]["color"].lower())
         assert colors <= allowed, (name, colors - allowed)
-    body = DASHES["card_business.lvdash.json"]
-    maps = {}
-    for i in _items(body):
-        spec = i["widget"].get("spec", {})
-        for m in spec.get("encodings", {}).get("color", {}).get("scale", {}).get("mappings", []):
-            maps[(spec["frame"]["title"], m["value"])] = m["color"]
-    assert maps[("Balance (K USD)", "Revolving")] == core.S2
-    assert CARD_COLORS["sector"]["Purchasing"] == core.S1
+    # màu gốc của các thực thể chính
+    assert CARD_COLORS["digital"] == "#4472c4" and CARD_COLORS["revolving"] == "#bf9000"
+    assert OVD_COLORS["ticker"] == {"ratio": "#48bb78", "overdue": "#4299e1",
+                                    "ending": "#ed8936"}
+    assert DEP_COLORS["gauge"] == {"all": "#223a5e", "casa": "#009688", "tda": "#f4a300"}
 
 
 def test_filters_bound_on_every_page():

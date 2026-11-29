@@ -55,10 +55,11 @@ KPI_FIELDS = ["kpi", "title", "value", "value_fmt", "cmp1", "cmp1_label", "cmp2"
 
 
 def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
-             n_cmp: int = 3) -> dict:
+             n_cmp: int = 3, stacked: bool = False) -> dict:
     """Thẻ KPI như HTML gốc: tiêu đề in hoa xám, số lớn có màu, dòng so sánh ▲▼ xanh / đỏ,
     2 dòng ghi chú nhỏ. n_cmp = 2: so sánh 1 bên trái, so sánh 2 căn phải (MoM | YoY như bản
-    gốc); n_cmp = 3: 3 cột đều nhau.
+    gốc); n_cmp = 3: 3 cột đều nhau. stacked: mỗi so sánh 1 dòng, nhãn trái / số phải (kiểu
+    thẻ của bản gốc Overdue).
 
     Dataset dạng dài *_kpi_cards (1 dòng / KPI, cột = KPI_FIELDS); spec lọc dòng `kpi`.
     value_fmt / cmp_fmt: định dạng d3; cmp_unit: '%', ' pp' hoặc ''. So sánh NULL -> 'N/A'
@@ -84,6 +85,23 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
             [cmp_text(1, "6", "left"), cmp_text(2, "width * 0.36", "left"),
              cmp_text(3, "width * 0.68", "left")])
 
+    def cmp_row(n: int, y: int) -> list[dict]:
+        row = cmp_text(n, "width - 6", "right")
+        f = f"datum.cmp{n}"
+        signed = (f"(isValid({f}) ? (({f}) > 0 ? '▲ ' : ({f}) < 0 ? '▼ ' : '▪ ') + "
+                  f"format(abs({f}), datum.cmp_fmt) + datum.cmp_unit : 'N/A')")
+        show = f"isValid(datum.cmp{n}_label) && datum.cmp{n}_label != ''"
+        row["mark"]["y"] = y
+        row["encoding"]["text"] = {"value": {"expr": f"{show} ? {signed} : ''"}}
+        label = {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": size,
+                          "color": "#4a5568", "x": 6, "y": y},
+                 "encoding": {"text": {"value": {"expr": f"{show} ? datum.cmp{n}_label : ''"}}}}
+        return [label, row]
+
+    notes_y = (126, 140) if stacked else (94, 109)
+    if stacked:
+        cmps = [*cmp_row(1, 66), *cmp_row(2, 84), *cmp_row(3, 102)]
+
     def note(field: str, y: int) -> dict:
         return {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 10,
                          "color": "#888", "x": 6, "y": y},
@@ -100,7 +118,7 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
              "encoding": {"text": {"value": {"expr": "isValid(datum.value) ? "
                                                      "format(datum.value, datum.value_fmt) "
                                                      ": 'N/A'"}}}},
-            *cmps, note("note1", 94), note("note2", 109),
+            *cmps, note("note1", notes_y[0]), note("note2", notes_y[1]),
         ])
 
 
@@ -158,12 +176,15 @@ def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str
                  "encoding": {"y": {"field": line, "type": "quantitative", "title": line_title,
                                     "scale": {"zero": False, "padding": 30},
                                     "axis": {"orient": "right", "titleColor": line_color}}}},
-                {"mark": {"type": "text", "dy": -12, "fontSize": 10, "fontWeight": "bold",
-                          "color": line_color},
-                 "encoding": {"y": {"field": line, "type": "quantitative",
-                                    "scale": {"zero": False, "padding": 30},
-                                    "axis": {"orient": "right"}},
-                              "text": {"field": line, "format": line_fmt}}}]},
+                # nhãn của đường có viền trắng (lớp chữ trắng dày bên dưới) -> đọc được trên cột
+                *[{"mark": {"type": "text", "dy": -12, "fontSize": 10, "fontWeight": "bold",
+                            **style},
+                   "encoding": {"y": {"field": line, "type": "quantitative",
+                                      "scale": {"zero": False, "padding": 30},
+                                      "axis": {"orient": "right"}},
+                                "text": {"field": line, "format": line_fmt}}}
+                  for style in ({"color": "white", "stroke": "white", "strokeWidth": 4,
+                                 "strokeJoin": "round"}, {"color": line_color})]]},
         ],
         resolve={"scale": {"y": "independent"}},
         )
