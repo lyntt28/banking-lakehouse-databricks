@@ -80,7 +80,11 @@
         "outerRadius": {
           "expr": "min(width, height) * 0.42"
         },
-        "tooltip": true
+        "tooltip": true,
+        "padAngle": 0.015,
+        "cornerRadius": 4,
+        "stroke": "white",
+        "strokeWidth": 1.5
       },
       "encoding": {
         "theta": {
@@ -136,14 +140,48 @@
       ],
       "mark": {
         "type": "text",
-        "fontSize": 16,
+        "fontSize": 22,
         "fontWeight": "bold",
-        "color": "#333"
+        "color": "#1a202c",
+        "dy": -6
       },
       "encoding": {
         "text": {
           "field": "_share",
           "format": ".1%"
+        }
+      }
+    },
+    {
+      "transform": [
+        {
+          "window": [
+            {
+              "op": "row_number",
+              "as": "_rk"
+            }
+          ],
+          "sort": [
+            {
+              "field": "overdue_k_usd",
+              "order": "descending"
+            }
+          ]
+        },
+        {
+          "filter": "datum._rk == 1"
+        }
+      ],
+      "mark": {
+        "type": "text",
+        "fontSize": 11,
+        "fontWeight": 600,
+        "color": "#718096",
+        "dy": 14
+      },
+      "encoding": {
+        "text": {
+          "field": "product_group"
         }
       }
     }

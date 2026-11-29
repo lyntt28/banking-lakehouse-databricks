@@ -238,7 +238,7 @@ def overdue_dashboard(catalog: str) -> dict:
         y_title="Overdue Amount (1000 USD)", glossy=True), 0, 13, 6, 7)
     # product-groups-grid 1fr 1fr
     d.custom_viz(ds["ovd_product"], "Overdue Amount by Product Groups", vega.donut(
-        "product_group", "overdue_k_usd", palette=c["products"]), 0, 20, 3, 7)
+        "product_group", "overdue_k_usd", palette=c["products"], glossy=True), 0, 20, 3, 7)
     d.custom_viz(ds["ovd_product_top5"], "Overdue Ratio by Product Groups", vega.bars(
         "product_group", "overdue_ratio", color=c["amount"], horizontal=True, labels=True,
         fmt=".2f", sort_desc=True, y_title="Overdue Ratio (%)", glossy=True), 3, 20, 3, 7)

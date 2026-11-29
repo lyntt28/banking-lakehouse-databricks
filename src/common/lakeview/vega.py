@@ -331,6 +331,8 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
          glossy: bool = False) -> dict:
     """Cột thường / nhóm (xOffset) / xếp chồng theo `series`, tuỳ chọn ngang + nhãn số.
     Thay widget bar native để cùng style (Calibri, lưới nhạt, legend dưới)."""
+    if glossy and horizontal and not series:
+        return _pill_bars(x, value, color, fmt, sort_desc, y_title)
     cat = {"field": x, "type": "ordinal", "title": x_title,
            "sort": "-y" if sort_desc and not horizontal else ("-x" if sort_desc else None),
            "axis": {"labelAngle": 0, "labelLimit": 140}}
@@ -372,6 +374,44 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
     return _base(layer=layers)
 
 
+def _pill_bars(cat_f: str, value: str, color: str, fmt: str, sort_desc: bool,
+               val_title: str | None) -> dict:
+    """Bar ngang kiểu ảnh mẫu 'First pass yield': thanh bo tròn hai đầu (viên thuốc) trên
+    rãnh xám nhạt dài bằng giá trị lớn nhất, gradient sáng phía trên + vệt sáng, số đậm cuối
+    thanh."""
+    cat = {"field": cat_f, "type": "ordinal", "title": None,
+           "sort": {"field": value, "op": "max", "order": "descending"} if sort_desc else None,
+           "axis": {"labelLimit": 140, "labelFontSize": 12, "labelFontWeight": 600,
+                    "labelColor": "#1a202c", "domain": False, "ticks": False}}
+    val = {"field": value, "type": "quantitative", "title": val_title,
+           "scale": {"zero": True, "padding": 34}, "axis": {"tickCount": 5}}
+    band = {"band": 0.56}
+    fill = {"gradient": "linear", "x1": 0, "y1": 0, "x2": 0, "y2": 1,
+            "stops": [{"offset": 0, "color": _shade(color, 0.3)},
+                      {"offset": 0.55, "color": color},
+                      {"offset": 1, "color": _shade(color, -0.15)}]}
+    pill = {"type": "bar", "height": band, "cornerRadius": 99}
+    return _base(
+        transform=[{"joinaggregate": [{"op": "max", "field": value, "as": "_max"}]}],
+        encoding={"y": cat},
+        layer=[
+            {"mark": {**pill, "color": "#e6e9ee", "stroke": "#d5dae1", "strokeWidth": 0.8},
+             "encoding": {"x": {"field": "_max", "type": "quantitative"}}},
+            {"mark": {**pill, **SHADOW}, "encoding": {"x": val}},
+            {"mark": {**pill, "color": fill, "stroke": _shade(color, -0.2),
+                      "strokeWidth": 0.6, "tooltip": True}, "encoding": {"x": val}},
+            {"mark": {"type": "bar", "height": {"band": 0.14}, "cornerRadius": 99,
+                      "color": "white", "opacity": 0.35, "yOffset": -4, "xOffset": 8,
+                      "x2Offset": -8},
+             "encoding": {"x": {**val, "field": "_zero"}, "x2": {"field": value}},
+             "transform": [{"calculate": "0", "as": "_zero"}]},
+            {"mark": {"type": "text", "align": "left", "dx": 7, "fontSize": 12,
+                      "fontWeight": 700, "color": "#1a202c"},
+             "encoding": {"x": val, "text": {"field": value, "format": fmt}}},
+        ],
+        )
+
+
 def line(x: str, value: str, color: str = "#4472c4", y_title: str | None = None,
          labels: bool = True, fmt: str = ",.0f") -> dict:
     """Đường có điểm + nhãn số (thay widget line native)."""
@@ -389,7 +429,8 @@ def line(x: str, value: str, color: str = "#4472c4", y_title: str | None = None,
 
 # ---------------------------------------------------------------- donut
 def donut(category: str, value: str, colors: dict[str, str] | None = None,
-          center: str | None = None, palette: list[str] | None = None) -> dict:
+          center: str | None = None, palette: list[str] | None = None,
+          glossy: bool = False) -> dict:
     """Donut có % ở giữa = tỷ trọng lát `center` (mặc định lát đầu tiên trong `colors`).
     Không truyền `colors` -> bảng màu chung SERIES, % giữa là lát lớn nhất."""
     if colors:
@@ -406,7 +447,9 @@ def donut(category: str, value: str, colors: dict[str, str] | None = None,
                    {"calculate": f"datum.{value} / datum._tot", "as": "_share"}],
         layer=[
             {"mark": {"type": "arc", "innerRadius": {"expr": "min(width, height) * 0.30"},
-                      "outerRadius": {"expr": "min(width, height) * 0.42"}, "tooltip": True},
+                      "outerRadius": {"expr": "min(width, height) * 0.42"}, "tooltip": True,
+                      **({"padAngle": 0.015, "cornerRadius": 4, "stroke": "white",
+                          "strokeWidth": 1.5} if glossy else {})},
              "encoding": {"theta": {"field": value, "type": "quantitative", "stack": True},
                           "color": {"field": category, "type": "nominal", "title": None,
                                     "scale": sc,
@@ -414,9 +457,14 @@ def donut(category: str, value: str, colors: dict[str, str] | None = None,
                                                "labelLimit": 120}},
                           "order": {"field": category, "sort": "ascending"}}},
             {"transform": pick,
-             "mark": {"type": "text", "fontSize": 16, "fontWeight": "bold",
-                      "color": colors[first] if colors else "#333"},
+             "mark": {"type": "text", "fontSize": 22 if glossy else 16, "fontWeight": "bold",
+                      "color": colors[first] if colors else ("#1a202c" if glossy else "#333"),
+                      **({"dy": -6} if glossy else {})},
              "encoding": {"text": {"field": "_share", "format": ".1%"}}},
+            *([{"transform": pick,
+                "mark": {"type": "text", "fontSize": 11, "fontWeight": 600, "color": "#718096",
+                         "dy": 14},
+                "encoding": {"text": {"field": category}}}] if glossy else []),
         ],
         )
 
