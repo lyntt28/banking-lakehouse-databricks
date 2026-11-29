@@ -67,7 +67,7 @@
       "mark": {
         "type": "arc",
         "innerRadius": {
-          "expr": "min(width, height) * 0.30"
+          "expr": "min(width, height) * 0.3"
         },
         "outerRadius": {
           "expr": "min(width, height) * 0.42"
@@ -101,7 +101,7 @@
           "legend": {
             "orient": "bottom",
             "columns": 2,
-            "labelLimit": 120
+            "labelLimit": 160
           }
         },
         "order": {

@@ -27,8 +27,8 @@
     },
     "axisX": {
       "grid": false,
-      "labelColor": "#1a202c",
       "labelFontSize": 12,
+      "labelColor": "#1a202c",
       "labelFontWeight": 600,
       "domain": true,
       "domainColor": "#cbd2d9"
@@ -40,7 +40,7 @@
       "labelFontSize": 11,
       "labelColor": "#1a202c",
       "symbolType": "square",
-      "symbolSize": 70,
+      "symbolSize": 120,
       "columnPadding": 14,
       "layout": {
         "bottom": {
@@ -53,6 +53,9 @@
     },
     "text": {
       "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+    },
+    "axisY": {
+      "labelFontSize": 14
     }
   },
   "transform": [
@@ -75,7 +78,7 @@
       "mark": {
         "type": "arc",
         "innerRadius": {
-          "expr": "min(width, height) * 0.30"
+          "expr": "min(width, height) * 0.33"
         },
         "outerRadius": {
           "expr": "min(width, height) * 0.42"
@@ -109,7 +112,9 @@
           "legend": {
             "orient": "bottom",
             "columns": 2,
-            "labelLimit": 120
+            "labelLimit": 160,
+            "labelFontSize": 14,
+            "symbolSize": 120
           }
         },
         "order": {
@@ -140,10 +145,10 @@
       ],
       "mark": {
         "type": "text",
-        "fontSize": 22,
+        "fontSize": 28,
         "fontWeight": "bold",
         "color": "#1a202c",
-        "dy": -6
+        "dy": -9
       },
       "encoding": {
         "text": {
@@ -174,10 +179,10 @@
       ],
       "mark": {
         "type": "text",
-        "fontSize": 11,
+        "fontSize": 15,
         "fontWeight": 600,
         "color": "#718096",
-        "dy": 14
+        "dy": 22
       },
       "encoding": {
         "text": {
@@ -185,5 +190,13 @@
         }
       }
     }
-  ]
+  ],
+  "title": {
+    "text": "Overdue Amount by Product Groups",
+    "fontSize": 28,
+    "fontWeight": 700,
+    "color": "#1a202c",
+    "anchor": "middle",
+    "offset": 12
+  }
 }
