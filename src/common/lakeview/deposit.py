@@ -259,16 +259,17 @@ def deposit_dashboard(catalog: str) -> dict:
     def header_and_filters(page_filters: tuple[str, ...]) -> None:
         """Header + bộ lọc. Mỗi bộ lọc tự gắn vào đúng các dataset có tham số đó (Product chỉ
         Daily / Regional; Currency + Nationality chỉ Balance by Product)."""
-        d.text("# Retail Deposit Performance\nUnit: USD 1,000", 0, 0, 3, 2)
-        d.param_filter("report_date", "Report date", "filter-date-picker", 3, 0)
+        # tiêu đề 1 hàng riêng, 6 bộ lọc nằm gọn trên 1 hàng ngay dưới
+        d.text("# Retail Deposit Performance\nUnit: USD 1,000", 0, 0, 6, 2)
+        d.param_filter("report_date", "Report date", "filter-date-picker", 0, 2)
         for i, n in enumerate(page_filters):
-            x, y = (4 + i, 0) if i < 2 else (3 + i - 2, 2)
+            x, y = 1 + i, 2
             d.param_filter(n, n.capitalize(), "filter-single-select", x, y,
                            options_ds=opt[n], options_col=n)
 
     # 1 trang: Overview & Performance rồi Customer & Product Insights (2 tab của bản gốc gộp lại)
-    Y = 2   # chừa 1 hàng cho bộ lọc
-    d.text("### Overview", 0, 2, 3)
+    Y = 2   # tiêu đề (hàng 0-1) + bộ lọc (hàng 2-3); Overview ở hàng 4
+    d.text("### Overview", 0, 4, 3)
     # Thẻ KPI (Custom Viz): giá trị + chênh lệch Last Day / Month / Year (thay ô + bảng)
     for i, (kpi, key) in enumerate([("ending_balance", "bal"), ("monthly_avg_balance", "mavg"),
                                     ("retail_customers", "cust")]):
