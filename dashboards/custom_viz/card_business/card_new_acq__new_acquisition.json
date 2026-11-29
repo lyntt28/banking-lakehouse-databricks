@@ -92,8 +92,8 @@
               "Branches"
             ],
             "range": [
-              "#4472c4",
-              "#b4c7e7"
+              "#27ae60",
+              "#2d9fe0"
             ]
           }
         }
@@ -123,7 +123,7 @@
               4
             ],
             "strokeWidth": 2,
-            "color": "#7f7f7f"
+            "color": "#a7b4c2"
           },
           "encoding": {
             "y": {

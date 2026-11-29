@@ -4,6 +4,17 @@ from __future__ import annotations
 
 from common.lakeview import vega
 from common.lakeview.core import (
+    BLUE,
+    BLUE_D,
+    BLUE_DL,
+    BLUE_L,
+    GREEN,
+    GREEN_D,
+    GREY,
+    LEAF,
+    LIME,
+    ORANGE,
+    ORANGE_L,
     Dash,
     _q,
     kpi_cards_sql,
@@ -11,19 +22,18 @@ from common.lakeview.core import (
 )
 
 # ============================================================ 3. RETAIL DEPOSIT (DEPOSIT)
-DEP_COLORS = {   # tông của bản HTML gốc Deposit (navy / teal / cam, năm trước nhạt)
-    "gauge": {"all": "#223a5e", "casa": "#009688", "tda": "#f4a300"},
-    "ticker": {"bal": "#223a5e", "mavg": "#009688", "cust": "#f4a300"},
-    "daily": "#223a5e",
-    "mom": {"1-CASA last year": "#ffe082", "1-CASA this year": "#f4a300",
-            "2-TD last year": "#80cbc4", "2-TD this year": "#009688",
-            "3-ISA last year": "#90a4ae", "3-ISA this year": "#223a5e"},
-    "region": {"North": "#1a237e", "Central": "#223a5e", "South 1": "#f47b20",
-               "South 2": "#ffe082", "South 3": "#80cbc4", "North 1": "#1a237e",
-               "North 2": "#009688", "Others": "#90a4ae"},
-    "term_bar": "#64b5f6", "term_line": "#f47b20",
-    "casa": {"Active": "#009688", "Non-CASA": "#ffe082", "Dormant": "#90a4ae"},
-    "edusave": "#f4a300",
+DEP_COLORS = {   # hệ màu thống nhất (core); năm trước = sắc nhạt cùng màu
+    "gauge": {"all": GREEN, "casa": BLUE, "tda": ORANGE},
+    "ticker": {"bal": GREEN, "mavg": BLUE, "cust": ORANGE},
+    "daily": GREEN,
+    "mom": {"1-CASA last year": ORANGE_L, "1-CASA this year": ORANGE,
+            "2-TD last year": BLUE_L, "2-TD this year": BLUE,
+            "3-ISA last year": BLUE_DL, "3-ISA this year": BLUE_D},
+    "region": {"North": BLUE_D, "Central": BLUE, "South 1": ORANGE, "South 2": ORANGE_L,
+               "South 3": LEAF, "North 1": GREEN_D, "North 2": GREEN, "Others": GREY},
+    "term_bar": GREEN, "term_line": LIME,
+    "casa": {"Active": GREEN, "Non-CASA": ORANGE, "Dormant": GREY},
+    "edusave": ORANGE,
 }
 
 

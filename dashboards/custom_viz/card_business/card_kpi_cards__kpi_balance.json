@@ -89,7 +89,7 @@
         "baseline": "top",
         "fontSize": 35,
         "fontWeight": "bold",
-        "color": "#5b9bd5",
+        "color": "#2d9fe0",
         "x": {
           "expr": "width / 2"
         },
