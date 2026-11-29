@@ -37,10 +37,38 @@ def overwrite_date(df: DataFrame, target: str, date_col: str, as_of_date: str) -
     if not table_exists(spark, target):
         df.write.format("delta").saveAsTable(target)
         return
+    migrate_column_types(df, target)
     (df.write.format("delta").mode("overwrite")
      .option("replaceWhere", f"{date_col} = DATE'{as_of_date}'")
      .option("mergeSchema", "true")   # mart thêm cột mới không làm hỏng bảng đã có
      .saveAsTable(target))
+
+
+def changed_types(old_schema, new_schema) -> dict[str, object]:
+    """Cột có ở cả 2 schema nhưng khác kiểu -> {cột: kiểu mới} (thuần Python, test được)."""
+    old = {f.name: f.dataType for f in old_schema.fields}
+    return {f.name: f.dataType for f in new_schema.fields
+            if f.name in old and old[f.name] != f.dataType}
+
+
+def migrate_column_types(df: DataFrame, target: str) -> list[str]:
+    """Code đổi kiểu 1 cột (vd double -> decimal) mà bảng đã có dữ liệu: `mergeSchema` không đổi
+    được kiểu (DELTA_FAILED_TO_MERGE_FIELDS). Chuyển bảng 1 lần: đọc dữ liệu cũ, cast sang kiểu
+    mới, ghi đè kèm schema -> các ngày cũ được giữ, sau đó ghi ngày mới như thường.
+    Trả về các cột đã chuyển (rỗng = không cần)."""
+    from pyspark.sql import functions as F
+
+    spark = df.sparkSession
+    current = spark.table(target)
+    changes = changed_types(current.schema, df.schema)
+    if not changes:
+        return []
+    migrated = current.select(*[F.col(c).cast(changes[c]).alias(c) if c in changes else F.col(c)
+                                for c in current.columns])
+    # đọc hết trước khi ghi đè chính bảng đó (Delta đọc snapshot, ghi đè an toàn)
+    (migrated.write.format("delta").mode("overwrite").option("overwriteSchema", "true")
+     .saveAsTable(target))
+    return sorted(changes)
 
 
 def overwrite(df: DataFrame, target: str) -> None:

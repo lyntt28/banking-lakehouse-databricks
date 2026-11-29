@@ -139,3 +139,19 @@ def test_scd2_change_on_first_day_is_corrected_in_place(spark, tbl):
                 "2026-11-01")
     rows = spark.table(tbl).collect()
     assert len(rows) == 1 and rows[0].province == "HUE" and rows[0].is_current
+
+
+def test_overwrite_date_migrates_changed_column_type(spark, tbl):
+    """Bảng cũ có cột double, code mới ghi decimal: không lỗi DELTA_FAILED_TO_MERGE_FIELDS,
+    ngày cũ được giữ và cast sang kiểu mới."""
+    from decimal import Decimal
+
+    old = spark.createDataFrame([(date(2026, 11, 1), 1.5)], "d date, v double")
+    overwrite_date(old, tbl, "d", "2026-11-01")
+    new = spark.createDataFrame([(date(2026, 11, 2), Decimal("2.250000"))],
+                                "d date, v decimal(38,6)")
+    overwrite_date(new, tbl, "d", "2026-11-02")
+    t = spark.table(tbl)
+    assert dict(t.dtypes)["v"] == "decimal(38,6)"
+    assert {r.d.isoformat(): r.v for r in t.collect()} == {
+        "2026-11-01": Decimal("1.500000"), "2026-11-02": Decimal("2.250000")}
