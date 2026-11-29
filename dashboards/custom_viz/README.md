@@ -16,6 +16,7 @@
 | card_business | card_business | `card_business/card_mix_sector__by_sectors.json` | By Sectors | `card_mix_sector` | amount, slice |
 | card_business | card_business | `card_business/card_mix_location__by_locations.json` | By Locations | `card_mix_location` | amount, slice |
 | card_business | card_business | `card_business/card_mix_channel__by_channels.json` | By Channels | `card_mix_channel` | amount, slice |
+| loan_overdue | overdue | `loan_overdue/ovd_kpi__viz_02.json` | viz_02 | `ovd_kpi` | fx_vnd_usd |
 | loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_overdue_ratio.json` | kpi overdue_ratio | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |
 | loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_overdue_usd.json` | kpi overdue_usd | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |
 | loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_ending_usd.json` | kpi ending_usd | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |

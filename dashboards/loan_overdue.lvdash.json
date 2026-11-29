@@ -585,7 +585,7 @@
         },
         {
           "widget": {
-            "name": "counter_02",
+            "name": "viz_02",
             "queries": [
               {
                 "name": "main_query",
@@ -602,27 +602,28 @@
               }
             ],
             "spec": {
-              "version": 2,
-              "widgetType": "counter",
-              "encodings": {
-                "value": {
-                  "fieldName": "fx_vnd_usd",
-                  "displayName": "FX (VND/USD)",
-                  "format": {
-                    "type": "number-plain",
-                    "decimalPlaces": {
-                      "type": "max",
-                      "places": 3
-                    }
-                  },
-                  "style": {
-                    "color": "#1e8449"
-                  }
+              "version": 1,
+              "widgetType": "custom-vega-viz",
+              "frame": {
+                "showTitle": false,
+                "title": {
+                  "value": "",
+                  "fields": []
                 }
               },
-              "frame": {
-                "showTitle": true,
-                "title": "FX (VND/USD)"
+              "jsonSpec": {
+                "type": "vega-lite",
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"FX (VND/USD)\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#1e8449\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.fx_vnd_usd) ? format(datum.fx_vnd_usd, ',.0f') : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 12,\n    \"color\": \"#718096\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 74\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"VND per 1 USD\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+              },
+              "encodings": {
+                "fields": [
+                  {
+                    "fieldName": "fx_vnd_usd"
+                  }
+                ]
+              },
+              "data": {
+                "queryName": "main_query"
               }
             }
           },
