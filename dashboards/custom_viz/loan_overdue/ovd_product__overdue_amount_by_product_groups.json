@@ -9,7 +9,9 @@
   "config": {
     "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
       "labelFontSize": 10,
@@ -81,12 +83,12 @@
           "title": null,
           "scale": {
             "range": [
-              "#00d4ff",
-              "#ff6b35",
-              "#9b59b6",
-              "#f1c40f",
-              "#48bb78",
-              "#4299e1"
+              "#1e8449",
+              "#27ae60",
+              "#52be80",
+              "#82d0a0",
+              "#b5e3c5",
+              "#a4b82c"
             ]
           },
           "legend": {

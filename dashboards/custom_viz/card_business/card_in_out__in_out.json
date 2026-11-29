@@ -90,7 +90,8 @@
       "mark": {
         "type": "text",
         "fontSize": 10,
-        "color": "#444",
+        "color": "#2d3748",
+        "fontWeight": "normal",
         "baseline": "bottom",
         "dy": -3
       },

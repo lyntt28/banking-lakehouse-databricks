@@ -9,7 +9,9 @@
   "config": {
     "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
       "labelFontSize": 10,
@@ -46,7 +48,44 @@
     {
       "mark": {
         "type": "bar",
-        "tooltip": true
+        "tooltip": false,
+        "cornerRadiusEnd": 6,
+        "width": {
+          "band": 0.62
+        },
+        "color": "#1a202c",
+        "opacity": 0.13,
+        "xOffset": 2,
+        "yOffset": 3
+      },
+      "encoding": {
+        "x": {
+          "field": "month",
+          "type": "ordinal",
+          "title": null,
+          "sort": null,
+          "axis": {
+            "labelAngle": 0,
+            "labelLimit": 140
+          }
+        },
+        "y": {
+          "field": "overdue_k_usd",
+          "type": "quantitative",
+          "aggregate": "sum",
+          "title": "Overdue Amount (1000 USD)",
+          "stack": "zero"
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "bar",
+        "tooltip": true,
+        "cornerRadiusEnd": 6,
+        "width": {
+          "band": 0.62
+        }
       },
       "encoding": {
         "x": {
@@ -79,11 +118,11 @@
               "361+"
             ],
             "range": [
-              "#00d4ff",
-              "#ff6b35",
-              "#9b59b6",
-              "#f1c40f",
-              "#e53e3e"
+              "#b5e3c5",
+              "#82d0a0",
+              "#52be80",
+              "#27ae60",
+              "#1e6b3e"
             ]
           }
         }

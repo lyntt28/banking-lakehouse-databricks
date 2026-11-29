@@ -39,6 +39,28 @@ STYLE = {
 }
 
 
+def _shade(hex_: str, f: float) -> str:
+    """f > 0: pha trắng (sáng hơn), f < 0: pha đen (tối hơn)."""
+    rgb = [int(hex_.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    t = 255 if f > 0 else 0
+    return "#" + "".join(f"{round(c + (t - c) * abs(f)):02x}" for c in rgb)
+
+
+def glossy_fill(color: str, horizontal: bool = False) -> dict:
+    """Gradient bóng cho cột: đậm ở chân, sáng ở đầu cột."""
+    end = {"x1": 0, "y1": 0, "x2": 1, "y2": 0} if horizontal else {"x1": 0, "y1": 1,
+                                                                    "x2": 0, "y2": 0}
+    return {"gradient": "linear", **end,
+            "stops": [{"offset": 0, "color": _shade(color, -0.18)},
+                      {"offset": 0.85, "color": _shade(color, 0.12)},
+                      {"offset": 1, "color": _shade(color, 0.35)}]}
+
+
+# Kiểu "glossy": cột bo tròn, gradient, bóng đổ giả (cột mờ lệch xuống dưới)
+GLOSSY_RADIUS = 6
+SHADOW = {"color": "#1a202c", "opacity": 0.13, "xOffset": 2, "yOffset": 3}
+
+
 def _base(config: dict | None = None, **kw) -> dict:
     cfg = {**STYLE, **(config or {})}
     return {"$schema": SCHEMA, "width": "container", "height": "container",
@@ -58,7 +80,7 @@ KPI_FIELDS = ["kpi", "title", "value", "value_fmt", "cmp1", "cmp1_label", "cmp2"
 
 def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
              n_cmp: int = 3, stacked: bool = False, notes: bool = True,
-             center_head: bool = False) -> dict:
+             center_head: bool = False, compact: bool = False) -> dict:
     """Thẻ KPI như HTML gốc: tiêu đề in hoa xám, số lớn có màu, dòng so sánh ▲▼ xanh / đỏ,
     2 dòng ghi chú nhỏ. n_cmp = 2: so sánh 1 bên trái, so sánh 2 căn phải (MoM | YoY như bản
     gốc); n_cmp = 3: 3 cột đều nhau. stacked: mỗi so sánh 1 dòng, nhãn trái / số phải (kiểu
@@ -67,9 +89,10 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
     Dataset dạng dài *_kpi_cards (1 dòng / KPI, cột = KPI_FIELDS); spec lọc dòng `kpi`.
     value_fmt / cmp_fmt: định dạng d3; cmp_unit: '%', ' pp' hoặc ''. So sánh NULL -> 'N/A'
     xám. `lower_is_better` (tỷ lệ quá hạn, nợ xấu): tăng -> đỏ. notes=False: bỏ 2 dòng ghi
-    chú. center_head: tiêu đề + số lớn căn giữa cả khung, cỡ chữ +2."""
+    chú. center_head: tiêu đề + số lớn căn giữa cả khung, cỡ chữ +5. compact (với stacked):
+    3 dòng so sánh gom vào khối giữa thẻ (nhãn và số gần nhau), chữ to hơn."""
     up, down = (RED, GREEN) if lower_is_better else (GREEN, RED)
-    size = 11 if n_cmp == 3 else 11.5
+    size = 13 if compact else 11 if n_cmp == 3 else 11.5
 
     def cmp_text(n: int, x: str, align: str) -> dict:
         f = f"datum.cmp{n}"
@@ -90,7 +113,7 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
              cmp_text(3, "width * 0.68", "left")])
 
     def cmp_row(n: int, y: int) -> list[dict]:
-        row = cmp_text(n, "width - 6", "right")
+        row = cmp_text(n, "width / 2 + 95" if compact else "width - 6", "right")
         f = f"datum.cmp{n}"
         signed = (f"(isValid({f}) ? (({f}) > 0 ? '▲ ' : ({f}) < 0 ? '▼ ' : '▪ ') + "
                   f"format(abs({f}), datum.cmp_fmt) + datum.cmp_unit : 'N/A')")
@@ -98,15 +121,16 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
         row["mark"]["y"] = y
         row["encoding"]["text"] = {"value": {"expr": f"{show} ? {signed} : ''"}}
         label = {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": size,
-                          "color": "#4a5568", "x": 6, "y": y},
+                          "color": "#4a5568",
+                          "x": {"expr": "width / 2 - 95"} if compact else 6, "y": y},
                  "encoding": {"text": {"value": {"expr": f"{show} ? datum.cmp{n}_label : ''"}}}}
         return [label, row]
 
     notes_y = (126, 140) if stacked else (94, 109)
     if stacked:
-        d = 4 if center_head else 0
-        cmps = [*cmp_row(1, 66 + d), *cmp_row(2, 84 + d), *cmp_row(3, 102 + d)]
-    hx, ha, hd = ({"expr": "width / 2"}, "center", 2) if center_head else (6, "left", 0)
+        y0, dy = (82, 19) if center_head else (66, 18)
+        cmps = [*cmp_row(1, y0), *cmp_row(2, y0 + dy), *cmp_row(3, y0 + 2 * dy)]
+    hx, ha, hd = ({"expr": "width / 2"}, "center", 5) if center_head else (6, "left", 0)
 
     def note(field: str, y: int) -> dict:
         return {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 10,
@@ -120,7 +144,7 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
                       "fontWeight": "bold", "color": "#666", "x": hx, "y": 4},
              "encoding": {"text": {"value": {"expr": "upper(datum.title)"}}}},
             {"mark": {"type": "text", "align": ha, "baseline": "top", "fontSize": 30 + hd,
-                      "fontWeight": "bold", "color": color, "x": hx, "y": 24},
+                      "fontWeight": "bold", "color": color, "x": hx, "y": 24 + hd},
              "encoding": {"text": {"value": {"expr": "isValid(datum.value) ? "
                                                      "format(datum.value, datum.value_fmt) "
                                                      ": 'N/A'"}}}},
@@ -157,7 +181,7 @@ def gauge(color: str, field: str = "pct") -> dict:
 # ---------------------------------------------------------------- combo 2 trục
 def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str,
                     bar_color: str, line_color: str, x_sort: str | None = None,
-                    bar_fmt: str = ",.0f", line_fmt: str = ".2f") -> dict:
+                    bar_fmt: str = ",.0f", line_fmt: str = ".2f", glossy: bool = False) -> dict:
     """Cột (trục trái) + đường có điểm (trục phải), nhãn số trên cột và trên điểm.
     Native combo có 'Enable dual axis' -> chỉ dùng spec này khi cần nhãn / kiểu như gốc."""
     xe = {"field": x, "type": "ordinal", "title": None, "sort": x_sort,
@@ -166,7 +190,13 @@ def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str
         encoding={"x": xe},
         layer=[
             {"layer": [
-                {"mark": {"type": "bar", "color": bar_color, "cornerRadiusEnd": 2,
+                *([{"mark": {"type": "bar", "cornerRadiusEnd": GLOSSY_RADIUS,
+                             "width": {"band": 0.6}, **SHADOW},
+                    "encoding": {"y": {"field": bar, "type": "quantitative"}}}]
+                  if glossy else []),
+                {"mark": {"type": "bar",
+                          "color": glossy_fill(bar_color) if glossy else bar_color,
+                          "cornerRadiusEnd": GLOSSY_RADIUS if glossy else 2,
                           "width": {"band": 0.6}, "tooltip": True},
                  "encoding": {"y": {"field": bar, "type": "quantitative", "title": bar_title,
                                     "axis": {"titleColor": bar_color}}}},
@@ -258,7 +288,8 @@ def grouped_stacked_years(month: str, year: str, stack: str, value: str,
 def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] | None = None,
          color: str = "#4472c4", layout: str = "group", horizontal: bool = False,
          labels: bool = False, fmt: str = ",.0f", sort_desc: bool = False,
-         x_title: str | None = None, y_title: str | None = None) -> dict:
+         x_title: str | None = None, y_title: str | None = None,
+         glossy: bool = False) -> dict:
     """Cột thường / nhóm (xOffset) / xếp chồng theo `series`, tuỳ chọn ngang + nhãn số.
     Thay widget bar native để cùng style (Calibri, lưới nhạt, legend dưới)."""
     cat = {"field": x, "type": "ordinal", "title": x_title,
@@ -275,10 +306,18 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
         if layout == "group":
             enc["yOffset" if horizontal else "xOffset"] = {"field": series}
     else:
-        mark["color"] = color
+        mark["color"] = glossy_fill(color, horizontal) if glossy else color
     layers = [{"mark": mark, "encoding": enc}]
+    if glossy:
+        mark.update({"cornerRadiusEnd": GLOSSY_RADIUS})
+        if layout != "group":
+            mark["width" if not horizontal else "height"] = {"band": 0.62}
+        shadow = {**mark, **SHADOW, "tooltip": False}
+        layers.insert(0, {"mark": shadow, "encoding": {k: v for k, v in enc.items()
+                                                       if k not in ("color",)}})
     if labels and (not series or layout == "group"):
-        lab = {"type": "text", "fontSize": 10, "color": "#444"}
+        lab = {"type": "text", "fontSize": 11 if glossy else 10, "color": "#2d3748",
+               "fontWeight": "bold" if glossy else "normal"}
         lab.update({"align": "left", "dx": 3} if horizontal else {"baseline": "bottom", "dy": -3})
         lenc = {k: v for k, v in enc.items() if k != "color"}
         lenc["text"] = {"field": value, "aggregate": "sum", "format": fmt}

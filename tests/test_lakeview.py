@@ -256,8 +256,8 @@ def test_each_dashboard_uses_its_original_palette():
         assert colors <= allowed, (name, colors - allowed)
     # màu gốc của các thực thể chính
     assert CARD_COLORS["smart_credit"] == "#4472c4" and CARD_COLORS["revolving"] == "#bf9000"
-    assert OVD_COLORS["ticker"] == {"ratio": "#48bb78", "overdue": "#4299e1",
-                                    "ending": "#ed8936"}
+    assert OVD_COLORS["ticker"] == {"ratio": "#27ae60", "overdue": "#1e8449",
+                                    "ending": "#2d3748"}
     assert DEP_COLORS["gauge"] == {"all": "#223a5e", "casa": "#009688", "tda": "#f4a300"}
 
 

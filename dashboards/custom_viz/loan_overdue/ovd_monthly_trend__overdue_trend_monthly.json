@@ -9,7 +9,9 @@
   "config": {
     "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
       "labelFontSize": 10,
@@ -59,8 +61,47 @@
         {
           "mark": {
             "type": "bar",
-            "color": "#4299e1",
-            "cornerRadiusEnd": 2,
+            "cornerRadiusEnd": 6,
+            "width": {
+              "band": 0.6
+            },
+            "color": "#1a202c",
+            "opacity": 0.13,
+            "xOffset": 2,
+            "yOffset": 3
+          },
+          "encoding": {
+            "y": {
+              "field": "overdue_k_usd",
+              "type": "quantitative"
+            }
+          }
+        },
+        {
+          "mark": {
+            "type": "bar",
+            "color": {
+              "gradient": "linear",
+              "x1": 0,
+              "y1": 1,
+              "x2": 0,
+              "y2": 0,
+              "stops": [
+                {
+                  "offset": 0,
+                  "color": "#208f4f"
+                },
+                {
+                  "offset": 0.85,
+                  "color": "#41b873"
+                },
+                {
+                  "offset": 1,
+                  "color": "#73ca98"
+                }
+              ]
+            },
+            "cornerRadiusEnd": 6,
             "width": {
               "band": 0.6
             },
@@ -72,7 +113,7 @@
               "type": "quantitative",
               "title": "Overdue Amount (1000 USD)",
               "axis": {
-                "titleColor": "#4299e1"
+                "titleColor": "#27ae60"
               }
             }
           }
@@ -104,12 +145,12 @@
         {
           "mark": {
             "type": "line",
-            "color": "#ed8936",
+            "color": "#a4b82c",
             "strokeWidth": 2.5,
             "point": {
               "filled": true,
               "size": 50,
-              "color": "#ed8936"
+              "color": "#a4b82c"
             },
             "tooltip": true
           },
@@ -124,7 +165,7 @@
               },
               "axis": {
                 "orient": "right",
-                "titleColor": "#ed8936"
+                "titleColor": "#a4b82c"
               }
             }
           }
@@ -164,7 +205,7 @@
             "dy": -12,
             "fontSize": 10,
             "fontWeight": "bold",
-            "color": "#ed8936"
+            "color": "#a4b82c"
           },
           "encoding": {
             "y": {
