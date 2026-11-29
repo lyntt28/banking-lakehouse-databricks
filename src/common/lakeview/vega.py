@@ -155,6 +155,24 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
         ])
 
 
+def stat_tile(field: str, title: str, color: str, fmt: str = ",.0f",
+              sub: str | None = None) -> dict:
+    """Ô 1 số (vd FX) cùng kiểu thẻ KPI center_head: tiêu đề in hoa xám, số lớn đậm căn
+    giữa, dòng phụ nhỏ."""
+    return _base(layer=[
+        {"mark": {"type": "text", "align": "center", "baseline": "top", "fontSize": 16,
+                  "fontWeight": "bold", "color": "#666", "x": {"expr": "width / 2"}, "y": 4},
+         "encoding": {"text": {"value": title.upper()}}},
+        {"mark": {"type": "text", "align": "center", "baseline": "top", "fontSize": 35,
+                  "fontWeight": "bold", "color": color, "x": {"expr": "width / 2"}, "y": 29},
+         "encoding": {"text": {"value": {"expr": f"isValid(datum.{field}) ? "
+                                                 f"format(datum.{field}, '{fmt}') : 'N/A'"}}}},
+        *([{"mark": {"type": "text", "align": "center", "baseline": "top", "fontSize": 12,
+                     "color": "#718096", "x": {"expr": "width / 2"}, "y": 74},
+            "encoding": {"text": {"value": sub}}}] if sub else []),
+    ])
+
+
 # ---------------------------------------------------------------- gauge (Deposit)
 def gauge(color: str, field: str = "pct") -> dict:
     """Đồng hồ bán nguyệt % hoàn thành chỉ tiêu (1 cột `field`), co giãn theo ô widget.

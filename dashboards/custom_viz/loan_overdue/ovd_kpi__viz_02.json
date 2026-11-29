@@ -1,0 +1,118 @@
+{
+  "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
+  "width": "container",
+  "height": "container",
+  "autosize": {
+    "type": "fit",
+    "contains": "padding"
+  },
+  "config": {
+    "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
+    "view": {
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
+    },
+    "axis": {
+      "labelFontSize": 11,
+      "labelColor": "#4a5568",
+      "titleFontSize": 11,
+      "titleColor": "#718096",
+      "titleFontWeight": "normal",
+      "domain": false,
+      "ticks": false,
+      "gridColor": "#e2e6ea",
+      "labelPadding": 8,
+      "labelFontWeight": 600
+    },
+    "axisX": {
+      "grid": false,
+      "labelColor": "#1a202c",
+      "labelFontSize": 12,
+      "labelFontWeight": 600,
+      "domain": true,
+      "domainColor": "#cbd2d9"
+    },
+    "legend": {
+      "orient": "bottom",
+      "direction": "horizontal",
+      "title": null,
+      "labelFontSize": 11,
+      "labelColor": "#1a202c",
+      "symbolType": "square",
+      "symbolSize": 70,
+      "columnPadding": 14,
+      "layout": {
+        "bottom": {
+          "anchor": "middle"
+        }
+      }
+    },
+    "bar": {
+      "cornerRadiusEnd": 2
+    },
+    "text": {
+      "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+    }
+  },
+  "layer": [
+    {
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 16,
+        "fontWeight": "bold",
+        "color": "#666",
+        "x": {
+          "expr": "width / 2"
+        },
+        "y": 4
+      },
+      "encoding": {
+        "text": {
+          "value": "FX (VND/USD)"
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 35,
+        "fontWeight": "bold",
+        "color": "#1e8449",
+        "x": {
+          "expr": "width / 2"
+        },
+        "y": 29
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.fx_vnd_usd) ? format(datum.fx_vnd_usd, ',.0f') : 'N/A'"
+          }
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "text",
+        "align": "center",
+        "baseline": "top",
+        "fontSize": 12,
+        "color": "#718096",
+        "x": {
+          "expr": "width / 2"
+        },
+        "y": 74
+      },
+      "encoding": {
+        "text": {
+          "value": "VND per 1 USD"
+        }
+      }
+    }
+  ]
+}

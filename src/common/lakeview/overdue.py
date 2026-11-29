@@ -216,8 +216,8 @@ def overdue_dashboard(catalog: str) -> dict:
 
     c = OVD_COLORS
     d.text("# RETAIL LOAN OVERDUE TRACKING", 0, 0, 3, 2)
-    d.counter(ds["ovd_kpi"], "fx_vnd_usd", "FX (VND/USD)", 3, 0, w=1, h=2, color=c["fx"],
-              fmt="num")
+    d.custom_viz(ds["ovd_kpi"], "", vega.stat_tile("fx_vnd_usd", "FX (VND/USD)", c["fx"],
+                 3, 0, 1, 2)
     # Thẻ KPI (Custom Viz): giá trị + 3 dòng so sánh D-1 / M-1 / Y-1 xanh / đỏ (thay ô + bảng)
     for i, (kpi, key, bad) in enumerate([("overdue_ratio", "ratio", True),
                                          ("overdue_usd", "overdue", True),
