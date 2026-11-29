@@ -101,12 +101,12 @@
           "title": null,
           "scale": {
             "range": [
-              "#5aa77a",
-              "#3e5c8a",
-              "#8e7cc3",
-              "#e39b5b",
-              "#4fa3a5",
-              "#c97b8e"
+              "#f5a031",
+              "#2d9fe0",
+              "#7cc35a",
+              "#1f6fae",
+              "#e2771f",
+              "#a7b4c2"
             ]
           },
           "legend": {
