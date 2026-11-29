@@ -194,7 +194,7 @@
   ],
   "title": {
     "text": "Top 5 Branches by Overdue Ratio",
-    "fontSize": 28,
+    "fontSize": 22,
     "fontWeight": 700,
     "color": "#1a202c",
     "anchor": "middle",
