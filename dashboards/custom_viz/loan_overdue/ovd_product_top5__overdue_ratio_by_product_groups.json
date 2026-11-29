@@ -148,19 +148,19 @@
           "stops": [
             {
               "offset": 0,
-              "color": "#68c690"
+              "color": "#f3a28c"
             },
             {
               "offset": 0.55,
-              "color": "#27ae60"
+              "color": "#ee7a5b"
             },
             {
               "offset": 1,
-              "color": "#219452"
+              "color": "#ca684d"
             }
           ]
         },
-        "stroke": "#1f8b4d",
+        "stroke": "#be6249",
         "strokeWidth": 0.6,
         "tooltip": true
       },
