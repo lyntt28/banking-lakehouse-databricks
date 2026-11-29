@@ -76,9 +76,11 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
   -- NPL theo ngày
   SELECT * FROM bank_dev.gold.loan_mart_npl_daily ORDER BY as_of_date DESC LIMIT 10;
   ```
-  Đúng: fail_pct các rule FAIL < 5%; NPL ~3%; recon toàn `MATCH`.
+  Đúng: fail_pct các rule FAIL dưới ngưỡng của rule (critical = 0%, còn lại 5%); NPL ~3%;
+  recon toàn `MATCH`.
 - **NẾU LỖI:**
-  - `DQ gate: ... > 5%` → xem `ops.dq_results` rule nào vượt; data sinh lỗi quá nhiều?
+  - `DQ gate: ... vượt ngưỡng: <rule> x% > y%` → xem `ops.dq_results` rule nào vượt. Rule
+    `no_unknown_source_columns` = nguồn đổi schema (xem `_rescued_data` trong `ops.dq_quarantine`).
   - `Đối soát lệch` → bronze ≠ silver + quarantine + exact_dupes + superseded; gửi bảng report cuối notebook.
   - recon `MISMATCH` → gửi `SELECT * FROM bank_dev.ops.recon_card_kpi WHERE status <> 'MATCH'`.
 

@@ -109,6 +109,17 @@ def ensure_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> None:
         renew(spark, catalog, held[1], held[2], lock_name)
 
 
+def still_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> bool:
+    """Job này còn giữ khoá không (gia hạn nếu còn). Dùng trước thao tác dọn dẹp như RESTORE:
+    mất khoá -> job khác có thể đã ghi, RESTORE sẽ xoá dữ liệu của job đó.
+    Không giữ khoá trong process (unit test gọi thẳng hàm) -> True, như `ensure_held`."""
+    try:
+        ensure_held(spark, catalog, lock_name)
+        return True
+    except LockLost:
+        return False
+
+
 @contextlib.contextmanager
 def writer_lock(spark, catalog: str, job: str, ttl_hours: int = DEFAULT_TTL_HOURS,
                 lock_name: str = LOCK_NAME):

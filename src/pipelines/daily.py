@@ -73,7 +73,10 @@ def run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
 
 
 def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
+    """Trả về MỌI ngày đã dựng xong Gold trong lần chạy này: ngày sửa (correction), ngày Gold
+    còn nợ (recovery) và các ngày mới. Smoke test dựa vào danh sách này để biết job có làm gì."""
     silver.ensure_tables(spark, cfg)
+    done: list[str] = []
     if cfg.as_of_date:
         days = [cfg.as_of_date]
     else:
@@ -93,13 +96,12 @@ def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
             # file sửa cho ngày mới nhất: xử lý lại Silver trước, rồi mới dựng Gold
             log("daily_correction", catalog=cfg.catalog, as_of_date=silver_wm)
             silver.run(spark, replace(cfg, as_of_date=silver_wm))
-            gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=silver_wm))
+            done += gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=silver_wm))
         elif silver_wm and (gold_wm is None or gold_wm < silver_wm):
             # Gold còn nợ ngày mà Silver đã xong và không có file mới (vd: Gold fail gate do lỗi
             # logic / hạ tầng) -> dựng lại Gold từ Silver hiện có
-            gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=silver_wm))
+            done += gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=silver_wm))
     log("daily_pending", catalog=cfg.catalog, days=days)
-    done = []
     for d in days:
         if not silver.run(spark, replace(cfg, as_of_date=d)):
             break   # WAITING: file chưa về, chưa tới hạn SLA -> dừng, lần chạy sau làm tiếp
