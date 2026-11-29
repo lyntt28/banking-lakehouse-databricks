@@ -60,7 +60,7 @@
       "field": "month",
       "type": "ordinal",
       "title": null,
-      "sort": null,
+      "sort": "ascending",
       "axis": {
         "labelAngle": 0
       }
