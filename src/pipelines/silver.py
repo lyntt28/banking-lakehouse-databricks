@@ -31,11 +31,11 @@ from common.batch import (
     record_run,
     record_versions,
     required_tables,
-    rollback_publish,
+    rollback_after_failure,
     watermark,
 )
 from common.delta_io import merge_upsert, overwrite, overwrite_date, scd2_upsert
-from common.dq import dq_summary, should_stop
+from common.dq import breached_rules, dq_summary
 from common.lock import ensure_held, writer_lock
 from common.names import fq
 from common.ops_log import StepRecorder, log
@@ -170,7 +170,7 @@ def process_day(spark: SparkSession, cfg: SilverConfig, day: str, rec: StepRecor
                                  if spec.fk else None)
             known[name] = res.known_keys(spec.key[0])
 
-            summary = dq_summary(res.checked, spec.rules, name)
+            summary = dq_summary(res.checked, spec.dq_rules, name)
             (summary.select(F.lit(run_id).alias("run_id"),
                             F.current_timestamp().alias("run_ts"), "*")
              .write.format("delta").mode("append").saveAsTable(cfg.t("ops", "dq_results")))
@@ -184,8 +184,9 @@ def process_day(spark: SparkSession, cfg: SilverConfig, day: str, rec: StepRecor
             quarantine_records(res.quarantine, name, run_id) \
                 .write.format("delta").mode("append").saveAsTable(cfg.t("ops", "dq_quarantine"))
 
-            if should_stop(summary, cfg.max_fail_pct):
-                raise DQGateFailed(f"DQ gate: {name} có rule FAIL > {cfg.max_fail_pct}% "
+            breached = breached_rules(summary, spec.dq_rules, cfg.max_fail_pct)
+            if breached:
+                raise DQGateFailed(f"DQ gate: {name} vượt ngưỡng: {'; '.join(breached)} "
                                    f"(run_id={run_id}, xem ops.dq_results)")
 
             stage = cfg.t("silver_stage", name)
@@ -261,16 +262,9 @@ def _run(spark: SparkSession, cfg: SilverConfig) -> list[str]:
         except Exception as e:
             msg = f"{type(e).__name__}: {e}"
             # lỗi giữa bước publish (bảng thứ N MERGE xong, bảng N+1 lỗi): đưa mọi bảng đã ghi
-            # về version trước publish -> Silver không trộn ngày mới / cũ giữa các bảng
-            try:
-                undone = rollback_publish(spark, cfg.catalog, rec.run_id)
-                if undone:
-                    log("silver_rolled_back", as_of_date=day, run_id=rec.run_id,
-                        statements=undone)
-                    msg += f" | rollback {len(undone)} bảng về version trước publish"
-            except Exception as rb:  # rollback cũng lỗi: xử lý tay (incident runbook mục 5)
-                msg += f" | ROLLBACK FAILED {type(rb).__name__}: {rb}"
-                log("silver_rollback_failed", as_of_date=day, run_id=rec.run_id, error=str(rb))
+            # về version trước publish -> Silver không trộn ngày mới / cũ giữa các bảng.
+            # Chỉ RESTORE khi còn giữ khoá ghi (safe_rollback).
+            msg += rollback_after_failure(spark, cfg.catalog, "silver", day, rec.run_id)
             rec.flush(spark, cfg.t("ops", "task_runs"))
             record_run(spark, cfg.catalog, day, "silver", rec.run_id, "FAILED", msg)
             log("silver_failed", as_of_date=day, run_id=rec.run_id, error=str(e))
