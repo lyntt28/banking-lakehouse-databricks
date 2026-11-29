@@ -64,8 +64,21 @@ GLOSSY_RADIUS = 6
 SHADOW = {"color": "#1a202c", "opacity": 0.13, "xOffset": 2, "yOffset": 3}
 
 
+BIG_TEXT = {"axis": {"labelFontSize": 14, "titleFontSize": 13},
+            "axisX": {"labelFontSize": 14}, "axisY": {"labelFontSize": 14},
+            "legend": {"labelFontSize": 14, "symbolSize": 120}}   # chữ to (big=True)
+
+
+def _deep_merge(a: dict, b: dict) -> dict:
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k),
+                                                                              dict) else v
+    return out
+
+
 def _base(config: dict | None = None, **kw) -> dict:
-    cfg = {**STYLE, **(config or {})}
+    cfg = _deep_merge(STYLE, config or {})
     return {"$schema": SCHEMA, "width": "container", "height": "container",
             "autosize": {"type": "fit", "contains": "padding"}, "config": cfg, **kw}
 
@@ -346,7 +359,7 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
          color: str = "#4472c4", layout: str = "group", horizontal: bool = False,
          labels: bool = False, fmt: str = ",.0f", sort_desc: bool = False,
          x_title: str | None = None, y_title: str | None = None,
-         glossy: bool = False) -> dict:
+         glossy: bool = False, big: bool = False) -> dict:
     """Cột thường / nhóm (xOffset) / xếp chồng theo `series`, tuỳ chọn ngang + nhãn số.
     Thay widget bar native để cùng style (Calibri, lưới nhạt, legend dưới)."""
     cat = {"field": x, "type": "ordinal", "title": x_title,
@@ -355,7 +368,8 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
     val = {"field": value, "type": "quantitative", "aggregate": "sum", "title": y_title,
            "stack": "zero" if layout == "stack" else None}
     if glossy:
-        val["axis"] = {"tickCount": 5}
+        val["axis"] = {"tickCount": 5, **({"labelFontSize": 14, "titleFontSize": 13}
+                                          if big else {})}
     enc = {"y": cat, "x": val} if horizontal else {"x": cat, "y": val}
     mark = {"type": "bar", "tooltip": True}
     if series:
@@ -380,17 +394,19 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
         layers.insert(0, {"mark": shadow, "encoding": {k: v for k, v in enc.items()
                                                        if k not in ("color",)}})
     if labels and (not series or layout == "group"):
-        lab = {"type": "text", "fontSize": 11 if glossy else 10, "color": "#2d3748",
+        lab = {"type": "text", "fontSize": 15 if big else 11 if glossy else 10,
+               "color": "#2d3748",
                "fontWeight": "bold" if glossy else "normal"}
         lab.update({"align": "left", "dx": 3} if horizontal else {"baseline": "bottom", "dy": -3})
         lenc = {k: v for k, v in enc.items() if k != "color"}
         lenc["text"] = {"field": value, "aggregate": "sum", "format": fmt}
         layers.append({"mark": lab, "encoding": lenc})
     if "order" in enc:
-        return _base(transform=[{"calculate": f"indexof({json.dumps(list(colors))}, "
+        return _base(config=BIG_TEXT if big else None,
+                     transform=[{"calculate": f"indexof({json.dumps(list(colors))}, "
                                               f"datum.{series})", "as": "_ord"}],
                      layer=layers)
-    return _base(layer=layers)
+    return _base(config=BIG_TEXT if big else None, layer=layers)
 
 
 def line(x: str, value: str, color: str = "#4472c4", y_title: str | None = None,
@@ -411,7 +427,7 @@ def line(x: str, value: str, color: str = "#4472c4", y_title: str | None = None,
 # ---------------------------------------------------------------- donut
 def donut(category: str, value: str, colors: dict[str, str] | None = None,
           center: str | None = None, palette: list[str] | None = None,
-          glossy: bool = False) -> dict:
+          glossy: bool = False, big: bool = False) -> dict:
     """Donut có % ở giữa = tỷ trọng lát `center` (mặc định lát đầu tiên trong `colors`).
     Không truyền `colors` -> bảng màu chung SERIES, % giữa là lát lớn nhất."""
     if colors:
@@ -424,10 +440,12 @@ def donut(category: str, value: str, colors: dict[str, str] | None = None,
                  "sort": [{"field": value, "order": "descending"}]},
                 {"filter": "datum._rk == 1"}]
     return _base(
+        config=BIG_TEXT if big else None,
         transform=[{"joinaggregate": [{"op": "sum", "field": value, "as": "_tot"}]},
                    {"calculate": f"datum.{value} / datum._tot", "as": "_share"}],
         layer=[
-            {"mark": {"type": "arc", "innerRadius": {"expr": "min(width, height) * 0.30"},
+            {"mark": {"type": "arc",
+                      "innerRadius": {"expr": f"min(width, height) * {0.33 if big else 0.30}"},
                       "outerRadius": {"expr": "min(width, height) * 0.42"}, "tooltip": True,
                       **({"padAngle": 0.015, "cornerRadius": 4, "stroke": "white",
                           "strokeWidth": 1.5} if glossy else {})},
@@ -435,16 +453,19 @@ def donut(category: str, value: str, colors: dict[str, str] | None = None,
                           "color": {"field": category, "type": "nominal", "title": None,
                                     "scale": sc,
                                     "legend": {"orient": "bottom", "columns": 2,
-                                               "labelLimit": 120}},
+                                               "labelLimit": 160,
+                                               **({"labelFontSize": 14, "symbolSize": 120}
+                                                  if big else {})}},
                           "order": {"field": category, "sort": "ascending"}}},
             {"transform": pick,
-             "mark": {"type": "text", "fontSize": 22 if glossy else 16, "fontWeight": "bold",
+             "mark": {"type": "text", "fontSize": 28 if big else 22 if glossy else 16,
+                      "fontWeight": "bold",
                       "color": colors[first] if colors else ("#1a202c" if glossy else "#333"),
-                      **({"dy": -6} if glossy else {})},
+                      **({"dy": -9 if big else -6} if glossy else {})},
              "encoding": {"text": {"field": "_share", "format": ".1%"}}},
             *([{"transform": pick,
-                "mark": {"type": "text", "fontSize": 11, "fontWeight": 600, "color": "#718096",
-                         "dy": 14},
+                "mark": {"type": "text", "fontSize": 15 if big else 11, "fontWeight": 600,
+                         "color": "#718096", "dy": 22 if big else 14},
                 "encoding": {"text": {"field": category}}}] if glossy else []),
         ],
         )

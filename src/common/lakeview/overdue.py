@@ -17,6 +17,7 @@ from common.lakeview.core import (
 # lọc chi nhánh theo mng_br, không lọc loại sản phẩm (All).
 OVD_COLORS = {   # tông xanh lá "glossy" (theo ảnh mẫu người dùng duyệt), đường tỷ lệ vàng-xanh
     "amount": "#27ae60", "ratio": "#a4b82c", "fx": "#1e8449",
+    "ratio_bar": "#ed8936",   # cam: Overdue Ratio by Product Groups
     "ticker": {"ratio": "#27ae60", "overdue": "#1e8449", "ending": "#2d3748"},
     "products": ["#5aa77a", "#3e5c8a", "#8e7cc3", "#e39b5b", "#4fa3a5", "#c97b8e"],
     "branch": "#27ae60",
@@ -238,19 +239,20 @@ def overdue_dashboard(catalog: str) -> dict:
         y_title="Overdue Amount (1000 USD)", glossy=True), 0, 13, 6, 7)
     # product-groups-grid 1fr 1fr
     d.custom_viz(ds["ovd_product"], "Overdue Amount by Product Groups", vega.donut(
-        "product_group", "overdue_k_usd", palette=c["products"], glossy=True), 0, 20, 3, 7)
+        "product_group", "overdue_k_usd", palette=c["products"], glossy=True, big=True),
+        0, 20, 3, 7, title_size=28)
     d.custom_viz(ds["ovd_product_top5"], "Overdue Ratio by Product Groups", vega.bars(
-        "product_group", "overdue_ratio", color=c["amount"], horizontal=True, labels=True,
-        fmt=".2f", sort_desc=True, y_title="Overdue Ratio (%)", glossy=True),
+        "product_group", "overdue_ratio", color=c["ratio_bar"], horizontal=True, labels=True,
+        fmt=".2f", sort_desc=True, y_title="Overdue Ratio (%)", glossy=True, big=True),
         3, 20, 3, 7, title_size=28)
     # Treemap gốc -> bar ngang Top 5 (Lakeview: giữ nguyên quy tắc nghiệp vụ, xem overdue_sql)
     d.custom_viz(ds["ovd_branch_top5"], "Top 5 Branches by Overdue Ratio", vega.bars(
-        "branch", "overdue_ratio", color=c["ratio"], horizontal=True, labels=True, fmt=".2f",
-        sort_desc=True, y_title="Overdue Ratio (%)", glossy=True),
+        "branch", "overdue_ratio", color=c["amount"], horizontal=True, labels=True, fmt=".2f",
+        sort_desc=True, y_title="Overdue Ratio (%)", glossy=True, big=True),
         0, 27, 3, 7, title_size=28)
     d.custom_viz(ds["ovd_branch_top5"], "Top 5 Branches - Overdue Amount", vega.bars(
         "branch", "overdue_k_usd", color=c["amount"], horizontal=True, labels=True,
-        sort_desc=True, y_title="Overdue Amount (1000 USD)", glossy=True),
+        sort_desc=True, y_title="Overdue Amount (1000 USD)", glossy=True, big=True),
         3, 27, 3, 7, title_size=28)
     d.param_filter("report_date", "Report date", "filter-date-picker", 4, 0)
     d.param_filter("branch", "Branch", "filter-single-select", 5, 0,
