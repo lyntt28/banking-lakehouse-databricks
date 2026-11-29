@@ -23,23 +23,29 @@ daily files from 2026-11-01 and month-end snapshots before that.
 
 ## Run on Databricks (Free Edition, serverless)
 
-First full end-to-end run of the daily job on `bank_dev`, 2026-11-27 (before the Phase 1 reliability changes of 2026-11-29; re-run pending): all 5 tasks succeeded.
-The run rebuilt Silver and Gold from scratch for 15 business dates (12 month-end snapshots
-2025-10-31 → 2026-10-31, then daily 2026-11-01 → 2026-11-03), each date passing the DQ gate,
+Latest end-to-end run of the daily job on `bank_dev`, 2026-11-29, after the Phase 1
+reliability changes: all 5 tasks succeeded. Smoke-test mode (`as_of_date=latest`,
+`require_progress=true`) reprocesses the latest business date (2026-11-28) through the DQ gate,
 the reconciliation gate and the atomic Gold publish.
+
+The first attempt failed **at the Gold gate, before publish** (dashboards kept the last valid
+batch): Phase 1 changed `ops.recon_deposit.gold_mil_vnd` from double to decimal and the existing
+table could not merge the type. Local tests always start from empty tables, so only the
+workspace run caught it; fixed by migrating changed column types in `overwrite_date`.
 
 ![Daily job DAG on Databricks](docs/images/databricks_job_dag.png)
 
-| Task | Runtime |
+| Task | Runtime (2026-11-29, 1 date) |
 |---|---|
-| setup | 24s |
-| bronze (Auto Loader, 15 sources) | 1m 19s |
-| silver_gold (15 dates, from scratch) | 1h 45m 15s (~7 min per date) |
-| dashboard_views | 18s |
-| governance (dry-run on Free Edition) | 10s |
+| setup | 19s |
+| bronze (Auto Loader, 15 sources) | 1m 10s |
+| silver_gold (1 date: Silver + 23 Gold tables) | 8m 26s |
+| dashboard_views | 28s |
+| governance (dry-run on Free Edition) | 13s |
 
-`silver_gold` is the bottleneck: each date runs ~15 Silver tables plus 18 Gold tables
-sequentially on serverless. A normal daily run only processes one new date.
+First full run from scratch (2026-11-27): 15 business dates (12 month-end snapshots
+2025-10-31 → 2026-10-31, then daily) in 1h 45m for `silver_gold` (~7 min per date, sequential
+on serverless). A normal daily run only processes one new date.
 
 ## Architecture
 
@@ -144,7 +150,7 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 | Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), 40 business days loaded |
 | 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Deployed** to the dev workspace by the bundle |
 | Vega-Lite Custom Viz (Public Preview) inside the dashboards | Widgets generated into `.lvdash.json`; format checked on a sandbox dashboard — render of the full set on dev **not yet confirmed** |
-| Pipeline after Phase 1 reliability changes (merged 2026-11-29) | Integration-tested locally — **not yet re-run** on Databricks (last end-to-end run: 2026-11-27) |
+| Pipeline after Phase 1 reliability changes (merged 2026-11-29) | **Re-run** on Databricks dev 2026-11-29: all tasks green (found and fixed a column-type migration bug) |
 | Dashboard query cost | **Measured** — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)); cold first runs are warehouse start-up / cache, not SQL |
 | CI (ruff, pytest, Vega-Lite compile) | **Running** on GitHub Actions |
 | CI `bundle validate` | **Skipped** — needs `CD_ENABLED=true` + OIDC secrets (validated manually with `databricks bundle validate -t dev`) |
