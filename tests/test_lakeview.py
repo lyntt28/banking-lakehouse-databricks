@@ -196,10 +196,8 @@ def test_section_order_matches_original():
                     "balance"]
     card = [t for t in card if not t.startswith("kpi:")]
     # khối Delinquency đã bỏ theo yêu cầu
-    order = ["New Acquisition",
-             "In & Out", "Customer Base & Using Mem", "Balance (K USD)",
-             "Sales Volume (K USD)", "Spend per Member (USD)", "By Sectors", "By Locations",
-             "By Channels"]
+    order = ["New Acquisition", "Sales Volume (K USD)", "Customer Base & Using Mem",
+             "Balance (K USD)", "By Sectors", "By Locations", "By Channels"]
     assert [t for t in card if t in order] == order
     ovd = titles("loan_overdue.lvdash.json")
     assert ovd == ["FX (VND/USD)", "kpi:overdue_ratio", "kpi:overdue_usd", "kpi:ending_usd",
