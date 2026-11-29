@@ -177,6 +177,9 @@ def test_section_order_matches_original():
             if not t and "jsonSpec" in w["spec"]:   # thẻ KPI không tiêu đề: lấy mã KPI
                 m = re.search(r"datum\.kpi == '(\w+)'", w["spec"]["jsonSpec"]["spec"])
                 t = f"kpi:{m.group(1)}" if m else t
+                m = re.search(r'"value": "([^"]+)"', w["spec"]["jsonSpec"]["spec"])
+                if not t and m:   # ô 1 số (stat_tile): tiêu đề nằm trong spec
+                    t = m.group(1)
             return t
 
         return [title(i["widget"]) for i in items
