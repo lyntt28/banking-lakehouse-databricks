@@ -85,7 +85,7 @@
               "X-Border"
             ],
             "range": [
-              "#4472c4",
+              "#2f5597",
               "#bf9000"
             ]
           },
@@ -111,7 +111,7 @@
         "type": "text",
         "fontSize": 16,
         "fontWeight": "bold",
-        "color": "#4472c4"
+        "color": "#2f5597"
       },
       "encoding": {
         "text": {

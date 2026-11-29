@@ -12,6 +12,14 @@ _FIELD_ID = 0
 LEGEND = {"position": "bottom"}
 
 
+def _merge(base: dict, over: dict) -> dict:
+    """Gộp dict lồng nhau: `over` ghi đè từng khoá con của `base`."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
 class Dash:
     def __init__(self, name: str, title: str):
         self.name, self.title = name, title
@@ -20,6 +28,8 @@ class Dash:
         self.layout: list[dict] = []
         self.params: dict[str, dict] = {}   # keyword -> định nghĩa tham số
         self._n = 0
+        # kiểu riêng của dashboard (font, màu chữ trục...) gộp vào config mọi spec Custom Viz
+        self.viz_theme: dict = {}
 
     # ---------------- dataset
     def dataset(self, name: str, title: str, sql: str, params: list[str]) -> str:
@@ -146,7 +156,8 @@ class Dash:
         đọc (custom_viz.spec_fields)."""
         from common.lakeview.custom_viz import spec_fields
 
-        spec = {**spec, "data": {"name": "databricks_query"}}
+        spec = {**spec, "data": {"name": "databricks_query"},
+                "config": _merge(spec.get("config", {}), self.viz_theme)}
         fields = fields or spec_fields(spec)
         self.place({"name": self._wid("viz"),
                     "queries": self._query(ds, [(f, f"`{f}`") for f in fields], agg=False),

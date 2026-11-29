@@ -4,12 +4,6 @@ from __future__ import annotations
 
 from common.lakeview import vega
 from common.lakeview.core import (
-    S1,
-    S2,
-    S3,
-    SERIES,
-    SEVERITY,
-    TEXT,
     USD_RATE,
     Dash,
     _q,
@@ -21,17 +15,22 @@ from common.lakeview.core import (
 # Nguồn: gold.card_mart_overdue_daily (file credit_card_overdue_YYYYMMDD.txt), logic theo
 # dashboard Chart.js gốc (đã xóa khỏi repo): tỷ lệ = sum(ovd_bal) / sum(port_bal),
 # lọc chi nhánh theo mng_br, không lọc loại sản phẩm (All).
-OVD_COLORS = {   # bảng màu chung (core.SERIES)
-    "amount": S1, "ratio": S2, "fx": TEXT,
-    "ticker": {"ratio": S3, "overdue": S1, "ending": S2},
-    "products": SERIES,
+OVD_COLORS = {   # tông của bản HTML gốc Overdue (nền xanh ngọc, tiêu đề #4299e1)
+    "amount": "#4299e1", "ratio": "#ed8936", "fx": "#0077b6",
+    "ticker": {"ratio": "#48bb78", "overdue": "#4299e1", "ending": "#ed8936"},
+    "products": ["#00d4ff", "#ff6b35", "#9b59b6", "#f1c40f", "#48bb78", "#4299e1"],
+    "branch": "#3498db",
 }
 
 
 DEBT_GROUPS = ["1-10", "11-90", "91-180", "181-360", "361+"]   # theo file nguồn (DEL_GRP)
-DEBT_COLORS = dict(zip(DEBT_GROUPS, SEVERITY, strict=True))   # nhẹ -> nặng
+DEBT_COLORS = dict(zip(DEBT_GROUPS, ["#00d4ff", "#ff6b35", "#9b59b6", "#f1c40f", "#e53e3e"],
+                       strict=True))   # màu nhóm nợ của bản gốc (+ đỏ cho 361+)
 EXCLUDED_BRANCH = "8125"          # API gốc: bỏ CN 8125 khỏi treemap chi nhánh
 BRANCH_MIN_OVERDUE_USD = 10_000   # API gốc: chỉ CN có dư nợ quá hạn > 10.000 USD
+
+
+SEGOE = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
 
 
 def overdue_sql(catalog: str) -> dict[str, str]:
@@ -184,6 +183,11 @@ def _with_kpi_cards(sql: dict[str, str]) -> dict[str, str]:
 
 def overdue_dashboard(catalog: str) -> dict:
     d = Dash("overdue", "Card Overdue Tracking")
+    # kiểu bản gốc Overdue: Segoe UI, chữ trục xanh đậm #1a202c, lưới xanh ngọc nhạt
+    d.viz_theme = {"font": SEGOE, "text": {"font": SEGOE},
+                   "axis": {"labelColor": "#1a202c", "titleColor": "#4a5568",
+                            "gridColor": "#d6eef2"},
+                   "legend": {"labelColor": "#1a202c"}}
     d.param("report_date", "Report date", "DATE", "now/d")
     d.param("branch", "Branch", "STRING", "all")
     sql = _with_kpi_cards(overdue_sql(catalog))
@@ -208,7 +212,9 @@ def overdue_dashboard(catalog: str) -> dict:
                                          ("overdue_usd", "overdue", True),
                                          ("ending_usd", "ending", False)]):
         d.custom_viz(ds["ovd_kpi_cards"], "", vega.kpi_card(kpi, c["ticker"][key],
-                                                            lower_is_better=bad),
+                                                            lower_is_better=bad,
+                                                            stacked=True, notes=False,
+                                                            center_head=True),
                      2 * i, 2, 2, 4)
     # Custom Viz: cột (trục trái) + đường tỷ lệ (trục phải) có nhãn, 2 biểu đồ rộng bằng nhau
     trends = [("ovd_daily_trend", "Overdue Trend (Last 5 Days)", "day"),
@@ -222,7 +228,7 @@ def overdue_dashboard(catalog: str) -> dict:
         y_title="Overdue Amount (1000 USD)"), 0, 13, 6, 7)
     # product-groups-grid 1fr 1fr
     d.custom_viz(ds["ovd_product"], "Overdue Amount by Product Groups", vega.donut(
-        "product_group", "overdue_k_usd"), 0, 20, 3, 7)
+        "product_group", "overdue_k_usd", palette=c["products"]), 0, 20, 3, 7)
     d.custom_viz(ds["ovd_product_top5"], "Overdue Ratio by Product Groups", vega.bars(
         "product_group", "overdue_ratio", color=c["amount"], horizontal=True, labels=True,
         fmt=".2f", sort_desc=True, y_title="Overdue Ratio (%)"), 3, 20, 3, 7)

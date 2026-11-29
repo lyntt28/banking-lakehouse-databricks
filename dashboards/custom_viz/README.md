@@ -16,9 +16,9 @@
 | card_business | card_business | `card_business/card_mix_sector__by_sectors.json` | By Sectors | `card_mix_sector` | amount, slice |
 | card_business | card_business | `card_business/card_mix_location__by_locations.json` | By Locations | `card_mix_location` | amount, slice |
 | card_business | card_business | `card_business/card_mix_channel__by_channels.json` | By Channels | `card_mix_channel` | amount, slice |
-| loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_overdue_ratio.json` | kpi overdue_ratio | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
-| loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_overdue_usd.json` | kpi overdue_usd | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
-| loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_ending_usd.json` | kpi ending_usd | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, note1, note2, title, value, value_fmt |
+| loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_overdue_ratio.json` | kpi overdue_ratio | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |
+| loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_overdue_usd.json` | kpi overdue_usd | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |
+| loan_overdue | overdue | `loan_overdue/ovd_kpi_cards__kpi_ending_usd.json` | kpi ending_usd | `ovd_kpi_cards` | cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_fmt, cmp_unit, kpi, title, value, value_fmt |
 | loan_overdue | overdue | `loan_overdue/ovd_daily_trend__overdue_trend_last_5_days.json` | Overdue Trend (Last 5 Days) | `ovd_daily_trend` | day, overdue_k_usd, overdue_ratio |
 | loan_overdue | overdue | `loan_overdue/ovd_monthly_trend__overdue_trend_monthly.json` | Overdue Trend (Monthly) | `ovd_monthly_trend` | month, overdue_k_usd, overdue_ratio |
 | loan_overdue | overdue | `loan_overdue/ovd_debt_groups__overdue_amount_by_debt_groups.json` | Overdue Amount by Debt Groups | `ovd_debt_groups` | del_grp, month, overdue_k_usd |

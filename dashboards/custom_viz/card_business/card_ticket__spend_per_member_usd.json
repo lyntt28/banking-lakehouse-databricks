@@ -46,13 +46,13 @@
     {
       "mark": {
         "type": "line",
-        "color": "#bf9000",
+        "color": "#70ad47",
         "strokeWidth": 2.5,
         "tooltip": true,
         "point": {
           "filled": true,
           "size": 45,
-          "color": "#bf9000"
+          "color": "#70ad47"
         }
       },
       "encoding": {
@@ -80,7 +80,7 @@
         "type": "text",
         "dy": -10,
         "fontSize": 10,
-        "color": "#bf9000"
+        "color": "#70ad47"
       },
       "encoding": {
         "x": {

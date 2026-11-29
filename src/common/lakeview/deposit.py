@@ -4,16 +4,6 @@ from __future__ import annotations
 
 from common.lakeview import vega
 from common.lakeview.core import (
-    NEUTRAL,
-    S1,
-    S1_LIGHT,
-    S2,
-    S2_LIGHT,
-    S3,
-    S3_LIGHT,
-    S4,
-    S5,
-    S6,
     Dash,
     _q,
     kpi_cards_sql,
@@ -21,23 +11,27 @@ from common.lakeview.core import (
 )
 
 # ============================================================ 3. RETAIL DEPOSIT (DEPOSIT)
-DEP_COLORS = {   # bảng màu chung (core.SERIES): CASA = S1, TD = S2, ISA = S3 ở mọi biểu đồ
-    "gauge": {"all": S1, "casa": S1, "tda": S2},
-    "ticker": {"bal": S3, "mavg": S1, "cust": S2},
-    "daily": S1,
-    "mom": {"1-CASA last year": S1_LIGHT, "1-CASA this year": S1,
-            "2-TD last year": S2_LIGHT, "2-TD this year": S2,
-            "3-ISA last year": S3_LIGHT, "3-ISA this year": S3},
-    "region": {"North": S1, "Central": S2, "South 1": S3, "South 2": S4, "South 3": S5,
-               "North 1": S1, "North 2": S6, "Others": NEUTRAL},
-    "term_bar": S1, "term_line": S2,
-    "casa": {"Active": S1, "Non-CASA": S2, "Dormant": NEUTRAL},
-    "edusave": S1,
+DEP_COLORS = {   # tông của bản HTML gốc Deposit (navy / teal / cam, năm trước nhạt)
+    "gauge": {"all": "#223a5e", "casa": "#009688", "tda": "#f4a300"},
+    "ticker": {"bal": "#223a5e", "mavg": "#009688", "cust": "#f4a300"},
+    "daily": "#223a5e",
+    "mom": {"1-CASA last year": "#ffe082", "1-CASA this year": "#f4a300",
+            "2-TD last year": "#80cbc4", "2-TD this year": "#009688",
+            "3-ISA last year": "#90a4ae", "3-ISA this year": "#223a5e"},
+    "region": {"North": "#1a237e", "Central": "#223a5e", "South 1": "#f47b20",
+               "South 2": "#ffe082", "South 3": "#80cbc4", "North 1": "#1a237e",
+               "North 2": "#009688", "Others": "#90a4ae"},
+    "term_bar": "#64b5f6", "term_line": "#f47b20",
+    "casa": {"Active": "#009688", "Non-CASA": "#ffe082", "Dormant": "#90a4ae"},
+    "edusave": "#f4a300",
 }
 
 
 NATIONALITIES = ["VIETNAMESE", "FOREIGN", "OTHER"]
 MONTHLY_TITLE = "Monthly Ending Balance - Year Comparison"   # API gốc: SUM(bal) cuối tháng
+
+
+SEGOE = "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
 
 
 def deposit_sql(catalog: str) -> dict[str, str]:
@@ -226,6 +220,11 @@ def deposit_dashboard(catalog: str) -> dict:
     Bộ lọc áp dụng theo grain từng visual (như dashboard gốc), không ép mọi filter cho mọi
     visual: Product -> Daily / Regional; Currency + Nationality -> Balance by Product."""
     d = Dash("retail_deposit", "Retail Deposit Performance")
+    # kiểu bản gốc Deposit: Segoe UI, chữ trục navy #223a5e
+    d.viz_theme = {"font": SEGOE, "text": {"font": SEGOE},
+                   "axis": {"labelColor": "#223a5e", "titleColor": "#223a5e",
+                            "gridColor": "#eef0f3"},
+                   "legend": {"labelColor": "#223a5e"}}
     d.param("report_date", "Report date", "DATE", "now/d")
     for p in ("region", "branch", "product", "currency", "nationality"):
         d.param(p, p.capitalize(), "STRING", "all")

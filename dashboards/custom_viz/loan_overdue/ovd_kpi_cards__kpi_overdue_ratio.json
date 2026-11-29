@@ -7,19 +7,19 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Calibri, 'Segoe UI', Arial, sans-serif",
+    "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif",
     "view": {
       "stroke": null
     },
     "axis": {
       "labelFontSize": 10,
-      "labelColor": "#666",
+      "labelColor": "#1a202c",
       "titleFontSize": 10,
-      "titleColor": "#888",
+      "titleColor": "#4a5568",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#f0f0f0",
+      "gridColor": "#d6eef2",
       "labelPadding": 6
     },
     "axisX": {
@@ -30,7 +30,7 @@
       "direction": "horizontal",
       "title": null,
       "labelFontSize": 10,
-      "labelColor": "#555",
+      "labelColor": "#1a202c",
       "symbolType": "square",
       "symbolSize": 70,
       "columnPadding": 14
@@ -39,7 +39,7 @@
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Calibri, 'Segoe UI', Arial, sans-serif"
+      "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
     }
   },
   "transform": [
@@ -51,12 +51,14 @@
     {
       "mark": {
         "type": "text",
-        "align": "left",
+        "align": "center",
         "baseline": "top",
-        "fontSize": 11,
+        "fontSize": 13,
         "fontWeight": "bold",
         "color": "#666",
-        "x": 6,
+        "x": {
+          "expr": "width / 2"
+        },
         "y": 4
       },
       "encoding": {
@@ -70,12 +72,14 @@
     {
       "mark": {
         "type": "text",
-        "align": "left",
+        "align": "center",
         "baseline": "top",
-        "fontSize": 30,
+        "fontSize": 32,
         "fontWeight": "bold",
-        "color": "#2f5597",
-        "x": 6,
+        "color": "#48bb78",
+        "x": {
+          "expr": "width / 2"
+        },
         "y": 24
       },
       "encoding": {
@@ -92,16 +96,34 @@
         "align": "left",
         "baseline": "top",
         "fontSize": 11,
+        "color": "#4a5568",
+        "x": 6,
+        "y": 70
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? datum.cmp1_label : ''"
+          }
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "text",
+        "align": "right",
+        "baseline": "top",
+        "fontSize": 11,
         "fontWeight": "bold",
         "x": {
-          "expr": "6"
+          "expr": "width - 6"
         },
         "y": 70
       },
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''"
           }
         },
         "color": {
@@ -125,16 +147,34 @@
         "align": "left",
         "baseline": "top",
         "fontSize": 11,
-        "fontWeight": "bold",
-        "x": {
-          "expr": "width * 0.36"
-        },
-        "y": 70
+        "color": "#4a5568",
+        "x": 6,
+        "y": 88
       },
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? datum.cmp2_label : ''"
+          }
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "text",
+        "align": "right",
+        "baseline": "top",
+        "fontSize": 11,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "width - 6"
+        },
+        "y": 88
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''"
           }
         },
         "color": {
@@ -158,16 +198,34 @@
         "align": "left",
         "baseline": "top",
         "fontSize": 11,
-        "fontWeight": "bold",
-        "x": {
-          "expr": "width * 0.68"
-        },
-        "y": 70
+        "color": "#4a5568",
+        "x": 6,
+        "y": 106
       },
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '▲ ' : (datum.cmp3) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp3_label : ''"
+            "expr": "isValid(datum.cmp3_label) && datum.cmp3_label != '' ? datum.cmp3_label : ''"
+          }
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "text",
+        "align": "right",
+        "baseline": "top",
+        "fontSize": 11,
+        "fontWeight": "bold",
+        "x": {
+          "expr": "width - 6"
+        },
+        "y": 106
+      },
+      "encoding": {
+        "text": {
+          "value": {
+            "expr": "isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '▲ ' : (datum.cmp3) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''"
           }
         },
         "color": {
@@ -182,38 +240,6 @@
             }
           ],
           "value": "#9e9e9e"
-        }
-      }
-    },
-    {
-      "mark": {
-        "type": "text",
-        "align": "left",
-        "baseline": "top",
-        "fontSize": 10,
-        "color": "#888",
-        "x": 6,
-        "y": 94
-      },
-      "encoding": {
-        "text": {
-          "field": "note1"
-        }
-      }
-    },
-    {
-      "mark": {
-        "type": "text",
-        "align": "left",
-        "baseline": "top",
-        "fontSize": 10,
-        "color": "#888",
-        "x": 6,
-        "y": 109
-      },
-      "encoding": {
-        "text": {
-          "field": "note2"
         }
       }
     }

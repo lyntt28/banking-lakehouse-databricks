@@ -7,19 +7,19 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Calibri, 'Segoe UI', Arial, sans-serif",
+    "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif",
     "view": {
       "stroke": null
     },
     "axis": {
       "labelFontSize": 10,
-      "labelColor": "#666",
+      "labelColor": "#223a5e",
       "titleFontSize": 10,
-      "titleColor": "#888",
+      "titleColor": "#223a5e",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#f0f0f0",
+      "gridColor": "#eef0f3",
       "labelPadding": 6
     },
     "axisX": {
@@ -30,7 +30,7 @@
       "direction": "horizontal",
       "title": null,
       "labelFontSize": 10,
-      "labelColor": "#555",
+      "labelColor": "#223a5e",
       "symbolType": "square",
       "symbolSize": 70,
       "columnPadding": 14
@@ -39,7 +39,7 @@
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Calibri, 'Segoe UI', Arial, sans-serif"
+      "font": "Segoe UI, Tahoma, Geneva, Verdana, sans-serif"
     }
   },
   "transform": [
@@ -74,7 +74,7 @@
         "baseline": "top",
         "fontSize": 30,
         "fontWeight": "bold",
-        "color": "#4472c4",
+        "color": "#009688",
         "x": 6,
         "y": 24
       },
