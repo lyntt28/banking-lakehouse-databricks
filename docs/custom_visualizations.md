@@ -18,9 +18,10 @@ and https://docs.databricks.com/aws/en/dashboards/manage/visualizations/types
   rules: exclude 000, > 10,000 USD, Top 5 by ratio).
 - Native options we keep: counter (value + comparison + conditional formatting), combo with
   **Enable dual axis**, bar Stack / Group, pie, multiple pages.
-- **Not documented:** how a Custom Viz widget is serialized in `.lvdash.json`. The generator
-  therefore does **not** write Custom Viz widgets into the dashboard files. Specs are generated
-  to `dashboards/custom_viz/` and pasted in the UI.
+- **Not documented:** how a Custom Viz widget is serialized in `.lvdash.json`. The format was
+  taken from a dashboard exported from a workspace sandbox (widgetType `custom-vega-viz`), and
+  the generator now writes Custom Viz widgets **directly** into the dashboard files
+  (`Dash.custom_viz`). No manual paste in the UI.
 
 ## Generated files
 
@@ -45,16 +46,12 @@ and https://docs.databricks.com/aws/en/dashboards/manage/visualizations/types
 
 Colors come from the original HTML (`CARD_COLORS`, `DEP_COLORS`, `OVD_COLORS`).
 
-## Applying (one dashboard at a time)
+## Applying
 
-1. Deploy the bundle as usual (native dashboards + datasets).
-2. Open the dashboard in Draft, select the native widget listed under *Replaces*, change its
-   visualization to **Custom Viz**, keep the dataset, add each listed Field with Name = column,
-   paste the spec. Keep size / position.
-3. Publish. Re-run `python -m common.lakeview` only regenerates specs; the bundle deploy
-   overwrites UI changes, so after the first widget is done, export the dashboard and share the
-   file: with the real serialized format the generator can emit Custom Viz widgets directly and
-   the manual step disappears.
+1. `PYTHONPATH=src python -m common.lakeview` regenerates dashboards + specs.
+2. `databricks bundle deploy -t dev` deploys the dashboards with the Custom Viz widgets.
+3. Open each dashboard and check every Custom Viz renders (checklist below). Spec files in
+   `dashboards/custom_viz/` are a read-only export for review / paste-back debugging.
 
 ## Validation done locally
 - Every spec compiles with Vega-Lite 5.21 (`node compile_all.js dashboards/custom_viz`).
@@ -62,4 +59,7 @@ Colors come from the original HTML (`CARD_COLORS`, `DEP_COLORS`, `OVD_COLORS`).
   dual-axis combo, stacked + total, donut, grouped stacked years.
 - `tests/test_lakeview.py::test_custom_viz_fields_exist_in_datasets` — every field a spec reads
   exists in its dataset; KPI-card datasets return one row per KPI.
-- Not verified: rendering inside a Databricks workspace (Preview feature, theme signals).
+- Verified on the workspace: serialization format (sandbox dashboard), legend position.
+- **Not yet verified:** the full set of widgets rendering on the deployed dev dashboards
+  (Card Business, Retail Deposit, Card Overdue Tracking), light + dark theme. To do after the
+  next pipeline run; add screenshots to `docs/images/`.

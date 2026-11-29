@@ -10,7 +10,7 @@ reconciled against the source system's own summary reports.
 
 ## Run on Databricks (Free Edition, serverless)
 
-First full end-to-end run of the daily job on `bank_dev`, 2026-11-27: all 5 tasks succeeded.
+First full end-to-end run of the daily job on `bank_dev`, 2026-11-27 (before the Phase 1 reliability changes of 2026-11-29; re-run pending): all 5 tasks succeeded.
 The run rebuilt Silver and Gold from scratch for 15 business dates (12 month-end snapshots
 2025-10-31 → 2026-10-31, then daily 2026-11-01 → 2026-11-03), each date passing the DQ gate,
 the reconciliation gate and the atomic Gold publish.
@@ -52,7 +52,7 @@ GOLD ─┬─ BI : Kimball star schema (conformed dims, docs/star_schema.md)
       │             CASA / new accounts, card KPI daily / monthly / spend mix, customer_360
       │      gate: reconciliation vs card_kpi / deposit_summary / overdue file → atomic batch publish
       │      serving: gold_serving views + per-dashboard reporting calendars
-      │             → 3 AI/BI dashboards (+ Vega-Lite custom viz specs)
+      │             → 3 business AI/BI dashboards (Vega-Lite Custom Viz widgets) + ops monitor
       └─ ML : customer × snapshot feature table (income, card grade, spend by MCC,
                cross-border ratio, revolving, DPD, product holding)
                label: buys insurance within N days → MLflow model
@@ -77,7 +77,7 @@ Deployment   : Declarative Automation Bundles (DAB) + GitHub Actions
 - **CI/CD** — ruff + pytest on every PR; bundle validation; dev → test → prod deploy.
 
 ## CI/CD
-- **CI** (`.github/workflows/ci.yml`, every PR): ruff, pytest on local Spark, `bundle validate`.
+- **CI** (`.github/workflows/ci.yml`, every PR): ruff, pytest on local Spark, Vega-Lite compile. `bundle validate` runs only when `CD_ENABLED=true` (OIDC secrets set); until then it shows as **skipped**.
 - **CD** (`.github/workflows/cd.yml`, push to `main`): tests → deploy bundle to `test` and run the daily job there (DQ gate and reconciliation failures stop the pipeline) → wait for approval → deploy to `prod`. Only `prod` has a schedule (06:30 Asia/Ho_Chi_Minh).
 - One-time setup in GitHub → Settings → Environments: create `ci`, `test` and `prod`; add secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` (deploy service principal, **OIDC only**, federation policy for `repo:<owner>/<repo>:environment:<env>`) and, for `test`/`prod`, `DATABRICKS_RUN_AS_SP` (separate runtime service principal used as `run_as`); add *Required reviewers* to `prod`. Then set repo variable `CD_ENABLED=true`.
 - `CD_ENABLED` unset → deploy jobs show as **skipped** (demo mode, nothing deployed). Set → missing config **fails** the run; prod only deploys after the smoke test on `test` succeeded.
@@ -129,9 +129,12 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 | Area | Status |
 |---|---|
 | Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), 40 business days loaded |
-| 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Running** on the dev workspace, deployed by the bundle |
+| 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Deployed** to the dev workspace by the bundle |
+| Vega-Lite Custom Viz (Public Preview) inside the dashboards | Widgets generated into `.lvdash.json`; format checked on a sandbox dashboard — render of the full set on dev **not yet confirmed** |
+| Pipeline after Phase 1 reliability changes (merged 2026-11-29) | Integration-tested locally — **not yet re-run** on Databricks (last end-to-end run: 2026-11-27) |
 | Dashboard query cost | **Measured** — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)); cold first runs are warehouse start-up / cache, not SQL |
-| CI (ruff, pytest, bundle validate, Vega-Lite compile) | **Running** on GitHub Actions |
+| CI (ruff, pytest, Vega-Lite compile) | **Running** on GitHub Actions |
+| CI `bundle validate` | **Skipped** — needs `CD_ENABLED=true` + OIDC secrets (validated manually with `databricks bundle validate -t dev`) |
 | CD test → approval → prod | Code only — not yet run against a workspace |
 | Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits) |
 | MLflow cross-sell model | Code + unit tests — no tracked run yet |
@@ -153,7 +156,7 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Gold BI star schema + marts (loan overdue / NPL with D-1·M-1·Y-1, deposit, customer 360), Silver↔Gold reconciliation — ✅ ran on Databricks
 - [x] Gold card marts (daily, spend mix, monthly MoM/YoY + % target) and reconciliation with source summary files (card KPI, deposit_summary)
 - [x] Deposit marts (trend D-1/M-1/Y-1, tenor, CASA customers, Study Saving new accounts) + 13-month history generation and backfill notebook
-- [x] 3 AI/BI dashboards (Card, Overdue, Deposit) rebuilt from the original Chart.js dashboards: same order, chart types and colours (`dashboards/`, deployed by the bundle) — not yet opened on a workspace
+- [x] 3 AI/BI dashboards (Card, Overdue, Deposit) rebuilt from the original Chart.js dashboards: same order, chart types and colours (`dashboards/`, deployed by the bundle) — deployed to the dev workspace
 - [x] Gold ML feature table + insurance cross-sell propensity model (MLflow, UC registry, scored list) — run on Databricks pending
 - [x] CD: main → test (deploy + smoke test that must reprocess the latest day through both gates and Gold publish) → manual approval → prod, OIDC auth only (needs GitHub environments + secrets; optional `DATABRICKS_WAREHOUSE_ID` variable for non-Free-Edition workspaces) — not yet run against a workspace
 - [x] Unity Catalog governance as code: RBAC grants (readers only see `gold_serving` views), PII column masks + tags, branch row filter (dry-run on Free Edition)
@@ -161,6 +164,6 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Performance tuning code: liquid clustering, OPTIMIZE/VACUUM weekly job, before/after benchmark notebook (numbers pending a Databricks run)
 - [x] Dashboard refactor (Overdue, Deposit, Card): reporting calendars, point-in-time date logic, stock vs flow + completeness flags, incremental monthly marts, Overdue Silver↔Gold recon, targets by customer type / growth targets (ADR-013..015)
 - [x] Star schema for deposit and card (dim_card, 3 new facts; marts read facts) (ADR-016)
-- [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI (ADR-017) — to be pasted in the UI
+- [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI (ADR-017) — emitted directly as Custom Viz widgets in `.lvdash.json` (no manual paste)
 - [ ] Azure Databricks deployment (ADLS Gen2, Terraform, service principal)
 - [ ] Streaming AML alerts
