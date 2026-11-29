@@ -150,8 +150,10 @@ class Dash:
                     "spec": spec}, x, y, w, h)
 
     def custom_viz(self, ds: str, title: str, spec: dict, x: int, y: int, w: int, h: int,
-                   fields: list[str] | None = None) -> None:
-        """Widget Custom Viz (Vega-Lite, Public Preview). Định dạng lấy từ widget tạo trong UI
+                   fields: list[str] | None = None, title_size: int | None = None) -> None:
+        """title_size: vẽ tiêu đề trong spec (cỡ chữ tuỳ ý) và ẩn tiêu đề khung Lakeview
+        (khung không chỉnh được cỡ chữ).
+        Widget Custom Viz (Vega-Lite, Public Preview). Định dạng lấy từ widget tạo trong UI
         rồi đọc lại qua API (widgetType custom-vega-viz, spec dạng chuỗi, dữ liệu tên
         `databricks_query`, field khai báo ở encodings.fields). `fields` mặc định = mọi cột spec
         đọc (custom_viz.spec_fields)."""
@@ -159,11 +161,14 @@ class Dash:
 
         spec = {**spec, "data": {"name": "databricks_query"},
                 "config": _merge(spec.get("config", {}), self.viz_theme)}
+        if title and title_size:
+            spec["title"] = {"text": title, "fontSize": title_size, "fontWeight": 700,
+                             "color": "#1a202c", "anchor": "middle", "offset": 12}
         fields = fields or spec_fields(spec)
         self.place({"name": self._wid("viz"),
                     "queries": self._query(ds, [(f, f"`{f}`") for f in fields], agg=False),
                     "spec": {"version": 1, "widgetType": "custom-vega-viz",
-                             "frame": {"showTitle": bool(title),
+                             "frame": {"showTitle": bool(title) and not title_size,
                                        "title": {"value": title, "fields": []}},
                              "jsonSpec": {"type": "vega-lite",
                                           "spec": json.dumps(spec, indent=1)},

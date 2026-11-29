@@ -349,13 +349,13 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
          glossy: bool = False) -> dict:
     """Cột thường / nhóm (xOffset) / xếp chồng theo `series`, tuỳ chọn ngang + nhãn số.
     Thay widget bar native để cùng style (Calibri, lưới nhạt, legend dưới)."""
-    if glossy and horizontal and not series:
-        return _pill_bars(x, value, color, fmt, sort_desc, y_title)
     cat = {"field": x, "type": "ordinal", "title": x_title,
            "sort": "-y" if sort_desc and not horizontal else ("-x" if sort_desc else None),
            "axis": {"labelAngle": 0, "labelLimit": 140}}
     val = {"field": value, "type": "quantitative", "aggregate": "sum", "title": y_title,
            "stack": "zero" if layout == "stack" else None}
+    if glossy:
+        val["axis"] = {"tickCount": 5}
     enc = {"y": cat, "x": val} if horizontal else {"x": cat, "y": val}
     mark = {"type": "bar", "tooltip": True}
     if series:
@@ -369,8 +369,9 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
     layers = [{"mark": mark, "encoding": enc}]
     if glossy:
         mark.update({"cornerRadiusEnd": GLOSSY_RADIUS})
-        if layout != "group":
-            mark["width" if not horizontal else "height"] = {"band": 0.42 if series else 0.55}
+        if not series or layout != "group":
+            mark["width" if not horizontal else "height"] = {"band": 0.42 if series else
+                                                             0.55 if horizontal else 0.62}
         if series and layout == "stack":   # đoạn xếp chồng: viền trắng mảnh cho nhã
             mark.update({"stroke": "#ffffff", "strokeWidth": 1, "cornerRadiusEnd": 3})
             if colors:   # thứ tự chồng theo domain: nhóm cuối (nặng nhất) nằm dưới đáy
@@ -390,44 +391,6 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
                                               f"datum.{series})", "as": "_ord"}],
                      layer=layers)
     return _base(layer=layers)
-
-
-def _pill_bars(cat_f: str, value: str, color: str, fmt: str, sort_desc: bool,
-               val_title: str | None) -> dict:
-    """Bar ngang kiểu ảnh mẫu 'First pass yield': thanh bo tròn hai đầu (viên thuốc) trên
-    rãnh xám nhạt dài bằng giá trị lớn nhất, gradient sáng phía trên + vệt sáng, số đậm cuối
-    thanh."""
-    cat = {"field": cat_f, "type": "ordinal", "title": None,
-           "sort": {"field": value, "op": "max", "order": "descending"} if sort_desc else None,
-           "axis": {"labelLimit": 140, "labelFontSize": 12, "labelFontWeight": 600,
-                    "labelColor": "#1a202c", "domain": False, "ticks": False}}
-    val = {"field": value, "type": "quantitative", "title": val_title,
-           "scale": {"zero": True, "padding": 34}, "axis": {"tickCount": 5}}
-    band = {"band": 0.56}
-    fill = {"gradient": "linear", "x1": 0, "y1": 0, "x2": 0, "y2": 1,
-            "stops": [{"offset": 0, "color": _shade(color, 0.3)},
-                      {"offset": 0.55, "color": color},
-                      {"offset": 1, "color": _shade(color, -0.15)}]}
-    pill = {"type": "bar", "height": band, "cornerRadius": 99}
-    return _base(
-        transform=[{"joinaggregate": [{"op": "max", "field": value, "as": "_max"}]}],
-        encoding={"y": cat},
-        layer=[
-            {"mark": {**pill, "color": "#e6e9ee", "stroke": "#d5dae1", "strokeWidth": 0.8},
-             "encoding": {"x": {"field": "_max", "type": "quantitative"}}},
-            {"mark": {**pill, **SHADOW}, "encoding": {"x": val}},
-            {"mark": {**pill, "color": fill, "stroke": _shade(color, -0.2),
-                      "strokeWidth": 0.6, "tooltip": True}, "encoding": {"x": val}},
-            {"mark": {"type": "bar", "height": {"band": 0.14}, "cornerRadius": 99,
-                      "color": "white", "opacity": 0.35, "yOffset": -4, "xOffset": 8,
-                      "x2Offset": -8},
-             "encoding": {"x": {**val, "field": "_zero"}, "x2": {"field": value}},
-             "transform": [{"calculate": "0", "as": "_zero"}]},
-            {"mark": {"type": "text", "align": "left", "dx": 7, "fontSize": 12,
-                      "fontWeight": 700, "color": "#1a202c"},
-             "encoding": {"x": val, "text": {"field": value, "format": fmt}}},
-        ],
-        )
 
 
 def line(x: str, value: str, color: str = "#4472c4", y_title: str | None = None,

@@ -93,7 +93,10 @@
           "type": "quantitative",
           "aggregate": "sum",
           "title": "Overdue Amount (1000 USD)",
-          "stack": "zero"
+          "stack": "zero",
+          "axis": {
+            "tickCount": 5
+          }
         },
         "order": {
           "field": "_ord",
@@ -129,7 +132,10 @@
           "type": "quantitative",
           "aggregate": "sum",
           "title": "Overdue Amount (1000 USD)",
-          "stack": "zero"
+          "stack": "zero",
+          "axis": {
+            "tickCount": 5
+          }
         },
         "color": {
           "field": "del_grp",
@@ -144,11 +150,11 @@
               "361+"
             ],
             "range": [
-              "#cfe8d6",
-              "#9fd3b0",
-              "#6dbb8a",
-              "#3f9e6a",
-              "#25704a"
+              "#7bbf94",
+              "#4fa3a5",
+              "#3e5c8a",
+              "#8e7cc3",
+              "#e0884f"
             ]
           }
         },
