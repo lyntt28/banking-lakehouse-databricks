@@ -6,6 +6,40 @@ two consumers: **BI dashboards** (credit risk, card business, deposits) and an
 **ML feature table** (insurance cross-sell). Every step is tested, quality-gated and
 reconciled against the source system's own summary reports.
 
+[![CI](https://github.com/lyntt28/banking-lakehouse-databricks/actions/workflows/ci.yml/badge.svg)](https://github.com/lyntt28/banking-lakehouse-databricks/actions/workflows/ci.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-blue)
+![Databricks](https://img.shields.io/badge/Databricks-Asset%20Bundles-FF3621)
+![Delta Lake](https://img.shields.io/badge/Delta%20Lake-Unity%20Catalog-00ADD4)
+
+```mermaid
+flowchart LR
+    SRC["Core-banking files<br/>15 daily feeds + summary reports"] -->|Auto Loader| B[("Bronze<br/>raw strings, append-only")]
+    B --> DQ{"DQ gate<br/>FAIL / WARN rules"}
+    DQ -->|bad rows| Q[("ops.dq_quarantine")]
+    DQ -->|valid| S[("Silver<br/>typed, MERGE, SCD2")]
+    S --> G[("Gold stage<br/>star schema + marts")]
+    G --> R{"Reconciliation<br/>vs source reports"}
+    R -->|mismatch| X["Gate failed:<br/>dashboards keep last good batch"]
+    R -->|match| P["Atomic batch publish<br/>gold_serving views"]
+    P --> D["4 AI/BI dashboards"]
+    S --> ML["ML features<br/>insurance cross-sell, MLflow"]
+```
+
+**Highlights**
+- 🛡️ **Nothing wrong reaches a dashboard:** DQ gate + reconciliation against the source system's own summary files, then an atomic publish with rollback.
+- 🏦 **Real banking rules:** debt groups 1–5 by days past due (Circular 11/2021/TT-NHNN), NPL, CASA, card KPIs MoM / YoY.
+- 🔁 **Safe to re-run:** idempotent MERGE, SCD2 history, late / duplicate / corrected files handled, writer lock across jobs.
+- 🚀 **Ops as code:** Databricks Asset Bundles (dev / test / prod), GitHub Actions with OIDC, Unity Catalog grants / masks / row filters.
+
+## Quickstart (5 minutes, local, no Databricks needed)
+```bash
+git clone https://github.com/lyntt28/banking-lakehouse-databricks.git && cd banking-lakehouse-databricks
+pip install -r requirements-dev.txt          # Python 3.11 + Java 17
+python -m data_generator.generate --out ./data/landing --days 3 --scale 0.1
+pytest -q -m "not integration"               # Bronze -> Silver -> Gold logic on local Spark + Delta
+```
+Then deploy to a free [Databricks Free Edition](https://www.databricks.com/learn/free-edition) workspace: see [Run it](#run-it).
+
 > 🚧 Work in progress — see [Roadmap](#roadmap). Daily job runs end-to-end on Databricks: see [Run on Databricks](#run-on-databricks-free-edition-serverless).
 
 ## Run on Databricks (Free Edition, serverless)
