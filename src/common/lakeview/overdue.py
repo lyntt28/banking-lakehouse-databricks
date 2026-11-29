@@ -196,7 +196,7 @@ def overdue_dashboard(catalog: str) -> dict:
                    "legend": {"labelColor": "#1a202c", "labelFontSize": 11},
                    # thử kiểu "glossy": vùng vẽ xám nhạt bo góc, lưới mảnh
                    "view": {"fill": "#f4f5f7", "stroke": "#e6e8ec", "cornerRadius": 10}}
-    d.title_size = 28   # mọi tiêu đề chart cùng cỡ (gấp đôi khung Lakeview)
+    d.title_size = 22   # mọi tiêu đề chart cùng cỡ
     d.ui_theme = {"canvasBackgroundColor": {"light": "#eef0f3", "dark": "#1f2328"},
                   "widgetBackgroundColor": {"light": "#ffffff", "dark": "#2a2f36"},
                   "widgetBorderColor": {"light": "#e2e5ea", "dark": "#3a4049"}}
