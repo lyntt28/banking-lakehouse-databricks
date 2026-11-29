@@ -11,6 +11,9 @@ reconciled against the source system's own summary reports.
 ![Databricks](https://img.shields.io/badge/Databricks-Asset%20Bundles-FF3621)
 ![Delta Lake](https://img.shields.io/badge/Delta%20Lake-Unity%20Catalog-00ADD4)
 
+![Card Business (left) and Retail Deposit (right) dashboards on Databricks AI/BI](docs/images/dashboards_card_deposit.webp)
+<sub>Card Business (left) and Retail Deposit (right) on Databricks AI/BI, fake data.</sub>
+
 ```mermaid
 flowchart LR
     SRC["Core-banking files<br/>15 daily feeds + summary reports"] -->|Auto Loader| B[("Bronze<br/>raw strings, append-only")]
