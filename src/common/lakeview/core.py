@@ -30,6 +30,7 @@ class Dash:
         self._n = 0
         # kiểu riêng của dashboard (font, màu chữ trục...) gộp vào config mọi spec Custom Viz
         self.viz_theme: dict = {}
+        self.ui_theme: dict = {}     # uiSettings.theme bổ sung (nền canvas / widget...)
 
     # ---------------- dataset
     def dataset(self, name: str, title: str, sql: str, params: list[str]) -> str:
@@ -218,7 +219,7 @@ class Dash:
                                 "layout": self.layout}]
         return {"datasets": self.datasets,
                 "pages": [{**pg, "pageType": "PAGE_TYPE_CANVAS"} for pg in pages],
-                "uiSettings": {"theme": {"widgetHeaderAlignment": "CENTER"}}}
+                "uiSettings": {"theme": {"widgetHeaderAlignment": "CENTER", **self.ui_theme}}}
 
 
 def _cat_scale(colors: dict | None) -> dict:
