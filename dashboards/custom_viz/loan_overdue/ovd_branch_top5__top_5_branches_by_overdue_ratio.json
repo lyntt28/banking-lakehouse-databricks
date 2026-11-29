@@ -55,114 +55,191 @@
       "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
     }
   },
+  "transform": [
+    {
+      "joinaggregate": [
+        {
+          "op": "max",
+          "field": "overdue_ratio",
+          "as": "_max"
+        }
+      ]
+    }
+  ],
+  "encoding": {
+    "y": {
+      "field": "branch",
+      "type": "ordinal",
+      "title": null,
+      "sort": {
+        "field": "overdue_ratio",
+        "op": "max",
+        "order": "descending"
+      },
+      "axis": {
+        "labelLimit": 140,
+        "labelFontSize": 12,
+        "labelFontWeight": 600,
+        "labelColor": "#1a202c",
+        "domain": false,
+        "ticks": false
+      }
+    }
+  },
   "layer": [
     {
       "mark": {
         "type": "bar",
-        "tooltip": false,
+        "height": {
+          "band": 0.56
+        },
+        "cornerRadius": 99,
+        "color": "#e6e9ee",
+        "stroke": "#d5dae1",
+        "strokeWidth": 0.8
+      },
+      "encoding": {
+        "x": {
+          "field": "_max",
+          "type": "quantitative"
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "bar",
+        "height": {
+          "band": 0.56
+        },
+        "cornerRadius": 99,
         "color": "#1a202c",
-        "cornerRadiusEnd": 6,
         "opacity": 0.13,
         "xOffset": 2,
         "yOffset": 3
       },
       "encoding": {
-        "y": {
-          "field": "branch",
-          "type": "ordinal",
-          "title": null,
-          "sort": "-x",
-          "axis": {
-            "labelAngle": 0,
-            "labelLimit": 140
-          }
-        },
         "x": {
           "field": "overdue_ratio",
           "type": "quantitative",
-          "aggregate": "sum",
           "title": "Overdue Ratio (%)",
-          "stack": null
+          "scale": {
+            "zero": true,
+            "padding": 34
+          },
+          "axis": {
+            "tickCount": 5
+          }
         }
       }
     },
     {
       "mark": {
         "type": "bar",
-        "tooltip": true,
+        "height": {
+          "band": 0.56
+        },
+        "cornerRadius": 99,
         "color": {
           "gradient": "linear",
           "x1": 0,
           "y1": 0,
-          "x2": 1,
-          "y2": 0,
+          "x2": 0,
+          "y2": 1,
           "stops": [
             {
               "offset": 0,
-              "color": "#869724"
+              "color": "#bfcd6b"
             },
             {
-              "offset": 0.85,
-              "color": "#afc145"
+              "offset": 0.55,
+              "color": "#a4b82c"
             },
             {
               "offset": 1,
-              "color": "#c4d176"
+              "color": "#8b9c25"
             }
           ]
         },
-        "cornerRadiusEnd": 6
+        "stroke": "#839323",
+        "strokeWidth": 0.6,
+        "tooltip": true
       },
       "encoding": {
-        "y": {
-          "field": "branch",
-          "type": "ordinal",
-          "title": null,
-          "sort": "-x",
-          "axis": {
-            "labelAngle": 0,
-            "labelLimit": 140
-          }
-        },
         "x": {
           "field": "overdue_ratio",
           "type": "quantitative",
-          "aggregate": "sum",
           "title": "Overdue Ratio (%)",
-          "stack": null
+          "scale": {
+            "zero": true,
+            "padding": 34
+          },
+          "axis": {
+            "tickCount": 5
+          }
         }
       }
     },
     {
       "mark": {
-        "type": "text",
-        "fontSize": 11,
-        "color": "#2d3748",
-        "fontWeight": "bold",
-        "align": "left",
-        "dx": 3
+        "type": "bar",
+        "height": {
+          "band": 0.14
+        },
+        "cornerRadius": 99,
+        "color": "white",
+        "opacity": 0.35,
+        "yOffset": -4,
+        "xOffset": 8,
+        "x2Offset": -8
       },
       "encoding": {
-        "y": {
-          "field": "branch",
-          "type": "ordinal",
-          "title": null,
-          "sort": "-x",
+        "x": {
+          "field": "_zero",
+          "type": "quantitative",
+          "title": "Overdue Ratio (%)",
+          "scale": {
+            "zero": true,
+            "padding": 34
+          },
           "axis": {
-            "labelAngle": 0,
-            "labelLimit": 140
+            "tickCount": 5
           }
         },
+        "x2": {
+          "field": "overdue_ratio"
+        }
+      },
+      "transform": [
+        {
+          "calculate": "0",
+          "as": "_zero"
+        }
+      ]
+    },
+    {
+      "mark": {
+        "type": "text",
+        "align": "left",
+        "dx": 7,
+        "fontSize": 12,
+        "fontWeight": 700,
+        "color": "#1a202c"
+      },
+      "encoding": {
         "x": {
           "field": "overdue_ratio",
           "type": "quantitative",
-          "aggregate": "sum",
           "title": "Overdue Ratio (%)",
-          "stack": null
+          "scale": {
+            "zero": true,
+            "padding": 34
+          },
+          "axis": {
+            "tickCount": 5
+          }
         },
         "text": {
           "field": "overdue_ratio",
-          "aggregate": "sum",
           "format": ".2f"
         }
       }
