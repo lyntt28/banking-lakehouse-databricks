@@ -138,6 +138,8 @@ databricks bundle validate -t dev
 databricks bundle deploy -t dev
 databricks bundle run banking_lakehouse_daily -t dev
 ```
+- test / prod do CD deploy (`.github/workflows/cd.yml`); email cảnh báo lấy từ secret
+  `ALERT_EMAIL` của environment, thiếu secret -> CD FAIL (không deploy với `alerts@example.com`).
 - **KIỂM TRA:** Jobs & Pipelines → `[dev ...] banking_lakehouse_daily` → các task xanh;
   chạy lại lần 2 số dòng các bảng không đổi. Chụp ảnh Job graph + lineage (Catalog → bảng →
   Lineage) cho README.
@@ -198,6 +200,28 @@ ngày, khoảng `[valid_from, valid_to]` không chồng lấn → as-of join ra 
   `data_engineers`/`bank_admins` đọc được. Trên Free Edition đây là **governance simulation**
   (không có account group) – chưa được enforce thật.
 
+## Chi phí: gate bỏ qua lần chạy không có việc
+- Prod chạy 5 lần / sáng (06:30 -> 10:30) để đợi file. Task đầu `skip_gate`
+  (`src/00_setup/00_skip_gate.py`) đọc `ops.published_batches`: Gold của ngày dự kiến
+  (hôm nay - `expected_lag_days`) đã publish -> task value `has_work=false`, task điều kiện
+  `has_work` cho mọi task sau trạng thái **Excluded**, job vẫn SUCCESS. Log JSON `skip_gate` ghi lý do.
+- Không bao giờ bỏ qua: `expected_lag_days` trống (dev / test), chạy tay 1 ngày (`as_of_date`),
+  smoke test (`require_progress=true`), `force=true`.
+- File sửa (correction) về SAU khi ngày đó đã publish: lần chạy hôm sau xử lý trước ngày mới
+  (`daily.py` bước correction). Cần ngay -> chạy tay `--params force=true`.
+- Kiểm tra: Job run có `has_work` = false và các task sau Excluded; `ops.pipeline_runs` không có
+  dòng mới cho lần chạy đó.
+
+## Rollback deploy (code)
+- Mỗi lần CD deploy prod thành công -> tag `prod-YYYYMMDD-HHMM-<sha7>` trên commit đó.
+- Quay về bản trước: GitHub → Actions → **Rollback prod** → nhập tag cũ → người duyệt environment
+  `prod` duyệt → `bundle deploy -t prod` từ tag đó (job, notebook, dashboard về bản cũ).
+- Rollback CODE không sửa DỮ LIỆU. Ngày đã xử lý sai bằng bản lỗi: xử lý theo
+  `docs/incident_runbook.md` (RESTORE trước kích hoạt / chạy lại ngày, mục 5–6).
+- Bản lỗi đã đổi cấu trúc bảng (thêm cột): bản cũ vẫn đọc được (cột thừa bị bỏ qua); bản lỗi đã
+  XOÁ / đổi kiểu cột -> không rollback code, sửa tiến (fix forward) bằng commit mới qua CD.
+- Sau rollback: sửa trên nhánh mới, merge vào `main` -> CD deploy lại bình thường.
+
 ## Quan sát
 - `ops.task_runs`: từng bước (file_manifest, silver:<bảng>, silver:record_dq, silver:gate,
   silver:publish, gold:build_stage, gold:gate, gold:publish, gold:cleanup, gold:serving_views)
@@ -220,6 +244,8 @@ ngày, khoảng `[valid_from, valid_to]` không chồng lấn → as-of join ra 
 | Batch control, SCD2 cùng ngày, governance grants (unit test) | ✅ | ⬜ |
 | Silver → Gold end-to-end + kịch bản lỗi (thiếu file, file trễ, file trùng, chạy lại, gate lệch, chạy sai thứ tự) | ✅ integration test, Delta local | ⬜ |
 | Bundle validate / deploy, CD | ⬜ (`CD_ENABLED` chưa bật) | ⬜ |
+| Gate bỏ qua lần chạy (`skip_gate`) | ✅ logic (`tests/test_skip_gate.py`) | ⬜ |
+| Tag release + workflow Rollback prod | ⬜ | ⬜ |
 
 ## Quy ước tên bảng (tiền tố theo nghiệp vụ)
 
