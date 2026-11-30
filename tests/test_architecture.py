@@ -17,7 +17,7 @@ ALLOWED = {
     "transforms": {"common", "contract"},
     "control": {"common", "contract", "transforms"},
     "bi": {"common", "contract", "control"},
-    "admin": {"common", "contract", "control", "bi"},
+    "admin": {"common", "contract", "transforms", "control", "bi"},
     "pipelines": {"common", "contract", "control", "transforms"},
 }
 

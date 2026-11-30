@@ -8,7 +8,7 @@ ngược lại** (`tests/test_architecture.py` kiểm tra trong CI):
 |---|---|---|
 | `src/0*/` (notebook) | Entry point: đọc widget -> gọi `lakehouse.pipelines.*.run()` | mọi tầng |
 | `lakehouse/pipelines/` | Điều phối 1 lần chạy: thứ tự bước, ghi trạng thái, rollback | control, transforms, contract, common |
-| `lakehouse/bi/`, `lakehouse/admin/` | View / dashboard; governance, bảo trì Delta | control, contract, common (admin: + bi) |
+| `lakehouse/bi/`, `lakehouse/admin/` | View / dashboard; governance, bảo trì Delta, mô tả bảng | control, contract, common (admin: + transforms, bi) |
 | `lakehouse/control/` | Lịch ngày, `ops.*`, khoá ghi, rollback, publish Gold, danh mục bảng Gold | transforms, contract, common |
 | `lakehouse/transforms/` | Logic nghiệp vụ thuần Spark: DataFrame vào -> DataFrame ra, không ghi bảng | contract, common |
 | `lakehouse/contract.py` | Data contract với hệ thống nguồn (thuần Python) | - |

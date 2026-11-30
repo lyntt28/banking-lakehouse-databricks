@@ -27,6 +27,10 @@ landing (CSV/JSON, Volume)
 | `dim_branch` | branchnbr | full | ref_branches | |
 | `dim_product` | prodcode | full | ref_products | |
 | `dim_customer` | customer_sk (= hash customer_id, valid_from) | full | core_customers (SCD2) | Tối đa 1 phiên bản / KH / ngày; khoảng hiệu lực không chồng lấn |
+| `dim_card` | card_no | full | card_master | SCD1: trạng thái theo ngày nằm ở fact_card_daily |
+| `fact_deposit_daily` | as_of_date × account_id | snapshot/day | core_accounts (snapshot ngày), ref_fx_rates, dim_customer (as of) | balance_vnd theo tỷ giá cùng ngày; int_rate, tenor_months |
+| `fact_card_daily` | as_of_date × card_no | snapshot/day | card_master, card_statements_hist, dim_customer (as of) | credit_limit, outstanding / revolving balance, dpd |
+| `fact_card_transaction` | txn_id | insert-only | card_transactions_hist, card_master, dim_customer (as of) | Giao dịch thẻ không sửa |
 | `loan_fact_daily` | as_of_date × acctnbr | snapshot/day | loan_snapshots | customer_sk theo as-of join |
 | `core_fact_transaction` | txn_id | insert-only | core_transactions, core_accounts | Sửa giao dịch cần bút toán điều chỉnh từ nguồn |
 | `loan_mart_overdue_daily` | as_of_date × branchnbr × product_group × scope × debt_group | snapshot/day | loan_fact_daily | Gate: Σ portfolio_balance = Σ dư nợ Silver |
@@ -43,6 +47,54 @@ landing (CSV/JSON, Volume)
 | `card_mart_kpi_monthly` | as_of_date × month × branchnbr | snapshot/batch | card_mart_kpi_daily, ref_targets | Tính lại toàn bộ, lưu 1 bản / batch |
 | `card_mart_overdue_daily` | as_of_date × product_type × product_group × product_name × mng_br × sal_br × del_grp | snapshot/day | card_overdue_source | SUM port_acc / ovd_acc (BIGINT), port_bal / ovd_bal (DECIMAL VND); không lưu tỷ lệ. Gate: Σ 4 chỉ tiêu Silver = Gold tuyệt đối |
 | `gold_serving.overdue_report_calendar` (view) | report_date | – | ops.published_batches + card_mart_overdue_daily | Ngày Overdue đã publish + previous_date / previous_month_date / previous_year_date (NULL = không có data), is_month_last. Xem docs/overdue_dashboard.md |
+
+## Cột dùng chung
+Mô tả 1 lần cho mọi bảng Silver / Gold có cột đó. Task `table_docs` của job daily ghi mô tả bảng
+(mục Gold / Ops ở trên; Silver sinh từ spec trong `lakehouse/transforms/silver.py`) và mô tả cột
+(bảng dưới) vào Unity Catalog (`COMMENT`), chỉ khi khác bản đang có. Cột PII được ghi thêm
+"(PII, có column mask)" theo `PII_COLUMNS` trong `lakehouse/admin/governance.py`.
+
+| Cột | Ý nghĩa |
+|---|---|
+| `as_of_date` | Ngày dữ liệu: ngày hệ thống nguồn chốt số (không phải ngày chạy job) |
+| `date_key` | Khoá `dim_date`, dạng yyyyMMdd |
+| `batch_id` | Lần publish Gold đã ghi dòng này (= run_id Gold); người đọc dùng `gold_serving`, chỉ thấy batch đã kích hoạt |
+| `_batch_marker` | Dòng đánh dấu batch (mọi cột khác NULL); bỏ qua khi đọc bảng gốc |
+| `branchnbr` | Mã chi nhánh (`dim_branch`) |
+| `mng_br` | Chi nhánh quản lý khoản thẻ (`dim_branch`) |
+| `sal_br` | Chi nhánh bán thẻ (`dim_branch`) |
+| `customer_id` | Mã khách hàng trên core banking |
+| `customer_sk` | Khoá thay thế `dim_customer`: phiên bản khách hàng hiệu lực tại ngày dữ liệu (SCD2); NULL = hồ sơ khách hàng bị cách ly ở Silver |
+| `acctnbr` | Số tài khoản vay |
+| `account_id` | Số tài khoản tiền gửi / thanh toán |
+| `card_no` | Số thẻ tín dụng |
+| `prodcode` | Mã sản phẩm (`dim_product`) |
+| `product_type` | Loại sản phẩm |
+| `currencycd` | Mã tiền tệ gốc của số dư / giao dịch |
+| `balance` | Số dư theo nguyên tệ |
+| `balance_vnd` | Số dư quy đổi VND theo tỷ giá cùng ngày dữ liệu |
+| `dpd` | Số ngày quá hạn (days past due) |
+| `debt_group` | Nhóm nợ 1-5 theo số ngày quá hạn (Thông tư 11/2021/TT-NHNN) |
+| `is_npl` | Nợ xấu: nhóm nợ 3-5 |
+| `portfolio_balance` | Tổng dư nợ của nhóm |
+| `overdue_balance` | Dư nợ quá hạn của nhóm |
+| `npl_balance` | Dư nợ xấu (nhóm 3-5) của nhóm |
+| `txn_id` | Mã giao dịch (khoá, giao dịch không sửa: sai thì nguồn gửi bút toán điều chỉnh) |
+| `amount` | Số tiền giao dịch, luôn dương |
+| `signed_amount` | Số tiền có dấu: ghi Có dương, ghi Nợ âm |
+| `year_month` | Tháng của kỳ, dạng yyyy-MM |
+| `snapshot_date` | Ngày của snapshot dùng cho kỳ (tháng hiện tại: ngày báo cáo; tháng đã đóng: ngày cuối có dữ liệu) |
+| `is_month_closed` | Kỳ là tháng đã kết thúc |
+| `flow_complete` | Có đủ dữ liệu mọi ngày của kỳ; false thì chỉ tiêu luỹ kế để NULL (N/A), không hiện số thiếu |
+| `ytd_complete` | Có đủ dữ liệu mọi ngày từ đầu năm đến kỳ này |
+| `monthly_avg_complete` | Có đủ số dư mọi ngày trong tháng để tính bình quân tháng |
+| `valid_from` | SCD2: ngày bắt đầu hiệu lực của phiên bản |
+| `valid_to` | SCD2: ngày hết hiệu lực (NULL = phiên bản hiện hành) |
+| `is_current` | SCD2: phiên bản hiện hành |
+| `row_hash` | SCD2: hash các cột theo dõi, để phát hiện thay đổi |
+| `_source_file` | File nguồn đã nạp dòng này (lineage) |
+| `_as_of_date` | Ngày dữ liệu lấy từ thư mục `as_of_date=...` của file nguồn |
+| `_load_ts` | Thời điểm Auto Loader nạp dòng vào Bronze |
 
 ## Ops
 | Bảng | Grain | Dùng để |

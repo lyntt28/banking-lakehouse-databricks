@@ -89,6 +89,14 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
   (`docs/gold_dashboards.md`).
 - **KIỂM TRA:** `SHOW VIEWS IN bank_dev.gold;` và `SELECT * FROM bank_dev.gold.v_overdue_tickers;`
 
+## 5b. `src/03_gold/03_table_docs` (task `table_docs`, sau governance)
+- **MỤC ĐÍCH:** ghi mô tả bảng / cột vào Unity Catalog (`COMMENT`) từ `docs/data_dictionary.md`
+  (mục Gold, Ops, Cột dùng chung) + spec Silver; view `gold_serving.*` cùng mô tả với bảng Gold.
+  Chỉ ghi khi khác bản đang có.
+- **Widget:** `dry_run = true` để chỉ in câu lệnh.
+- **KIỂM TRA:** Catalog Explorer → `bank_dev.gold.loan_fact_daily` → thấy mô tả bảng và cột.
+- **Đổi mô tả:** sửa `docs/data_dictionary.md` (không sửa trong UI: lần chạy sau ghi đè).
+
 ## 6. `src/00_setup/03_governance`
 - **MỤC ĐÍCH:** GRANT theo nhóm, che PII (CCCD, SĐT, email, tên…), lọc dòng theo chi nhánh.
 - **Widget:** `dry_run = true` trên **Free Edition** (không có account groups → chỉ in SQL).
