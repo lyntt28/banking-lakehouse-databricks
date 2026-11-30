@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from common.lakeview import vega
 from common.lakeview.core import (
-    S1,
-    S2,
-    S3,
-    SERIES,
-    SEVERITY,
-    TEXT,
+    BLUE,
+    BLUE_D,
+    LEAF,
+    MULTI,
+    ORANGE,
+    ORANGE_D,
     USD_RATE,
     Dash,
     _q,
@@ -21,17 +21,22 @@ from common.lakeview.core import (
 # Nguồn: gold.card_mart_overdue_daily (file credit_card_overdue_YYYYMMDD.txt), logic theo
 # dashboard Chart.js gốc (đã xóa khỏi repo): tỷ lệ = sum(ovd_bal) / sum(port_bal),
 # lọc chi nhánh theo mng_br, không lọc loại sản phẩm (All).
-OVD_COLORS = {   # bảng màu chung (core.SERIES)
-    "amount": S1, "ratio": S2, "fx": TEXT,
-    "ticker": {"ratio": S3, "overdue": S1, "ending": S2},
-    "products": SERIES,
+OVD_COLORS = {   # tông xanh lá "glossy" (theo ảnh mẫu người dùng duyệt), đường tỷ lệ vàng-xanh
+    "amount": "#27ae60", "ratio": "#a4b82c", "fx": "#1e8449",
+    "ratio_bar": "#ed8936",   # cam: Overdue Ratio by Product Groups
+    "ticker": {"ratio": "#27ae60", "overdue": "#1e8449", "ending": "#2d3748"},
+    "products": MULTI,
+    "branch": "#27ae60",
 }
 
 
 DEBT_GROUPS = ["1-10", "11-90", "91-180", "181-360", "361+"]   # theo file nguồn (DEL_GRP)
-DEBT_COLORS = dict(zip(DEBT_GROUPS, SEVERITY, strict=True))   # nhẹ -> nặng
+DEBT_COLORS = dict(zip(DEBT_GROUPS, [LEAF, BLUE, ORANGE, BLUE_D, ORANGE_D],
+                       strict=True))   # nhóm nợ: xanh lá nhạt -> đậm (nhẹ -> nặng)
 EXCLUDED_BRANCH = "000"          # API gốc: bỏ CN 000 khỏi treemap chi nhánh
 BRANCH_MIN_OVERDUE_USD = 10_000   # API gốc: chỉ CN có dư nợ quá hạn > 10.000 USD
+
+
 
 
 def overdue_sql(catalog: str) -> dict[str, str]:
@@ -184,6 +189,7 @@ def _with_kpi_cards(sql: dict[str, str]) -> dict[str, str]:
 
 def overdue_dashboard(catalog: str) -> dict:
     d = Dash("overdue", "Card Overdue Tracking")
+    d.glossy_style()   # phong cách chung (core.Dash.glossy_style)
     d.param("report_date", "Report date", "DATE", "now/d")
     d.param("branch", "Branch", "STRING", "all")
     sql = _with_kpi_cards(overdue_sql(catalog))
@@ -201,14 +207,16 @@ def overdue_dashboard(catalog: str) -> dict:
 
     c = OVD_COLORS
     d.text("# RETAIL LOAN OVERDUE TRACKING", 0, 0, 3, 2)
-    d.counter(ds["ovd_kpi"], "fx_vnd_usd", "FX (VND/USD)", 3, 0, w=1, h=2, color=c["fx"],
-              fmt="num")
+    d.custom_viz(ds["ovd_kpi"], "", vega.stat_tile("fx_vnd_usd", "FX (VND/USD)", c["fx"]),
+                 3, 0, 1, 2)
     # Thẻ KPI (Custom Viz): giá trị + 3 dòng so sánh D-1 / M-1 / Y-1 xanh / đỏ (thay ô + bảng)
     for i, (kpi, key, bad) in enumerate([("overdue_ratio", "ratio", True),
                                          ("overdue_usd", "overdue", True),
                                          ("ending_usd", "ending", False)]):
         d.custom_viz(ds["ovd_kpi_cards"], "", vega.kpi_card(kpi, c["ticker"][key],
-                                                            lower_is_better=bad),
+                                                            lower_is_better=bad,
+                                                            stacked=True, notes=False,
+                                                            center_head=True, compact=True),
                      2 * i, 2, 2, 4)
     # Custom Viz: cột (trục trái) + đường tỷ lệ (trục phải) có nhãn, 2 biểu đồ rộng bằng nhau
     trends = [("ovd_daily_trend", "Overdue Trend (Last 5 Days)", "day"),
@@ -216,23 +224,27 @@ def overdue_dashboard(catalog: str) -> dict:
     for i, (name, title, cat) in enumerate(trends):
         d.custom_viz(ds[name], title, vega.dual_axis_combo(
             cat, "overdue_k_usd", "overdue_ratio", "Overdue Amount (1000 USD)",
-            "Overdue Ratio (%)", c["amount"], c["ratio"]), 3 * i, 6, 3, 7)
+            "Overdue Ratio (%)", c["amount"], c["ratio"], glossy=True), 3 * i, 6, 3, 7)
     d.custom_viz(ds["ovd_debt_groups"], "Overdue Amount by Debt Groups", vega.bars(
         "month", "overdue_k_usd", "del_grp", DEBT_COLORS, layout="stack",
-        y_title="Overdue Amount (1000 USD)"), 0, 13, 6, 7)
+        y_title="Overdue Amount (1000 USD)", glossy=True), 0, 13, 6, 7)
     # product-groups-grid 1fr 1fr
     d.custom_viz(ds["ovd_product"], "Overdue Amount by Product Groups", vega.donut(
-        "product_group", "overdue_k_usd"), 0, 20, 3, 7)
+        "product_group", "overdue_k_usd", palette=c["products"], glossy=True, big=True),
+        0, 20, 3, 7)
     d.custom_viz(ds["ovd_product_top5"], "Overdue Ratio by Product Groups", vega.bars(
-        "product_group", "overdue_ratio", color=c["amount"], horizontal=True, labels=True,
-        fmt=".2f", sort_desc=True, y_title="Overdue Ratio (%)"), 3, 20, 3, 7)
+        "product_group", "overdue_ratio", color=c["ratio_bar"], horizontal=True, labels=True,
+        fmt=".2f", sort_desc=True, y_title="Overdue Ratio (%)", glossy=True, big=True),
+        3, 20, 3, 7)
     # Treemap gốc -> bar ngang Top 5 (Lakeview: giữ nguyên quy tắc nghiệp vụ, xem overdue_sql)
     d.custom_viz(ds["ovd_branch_top5"], "Top 5 Branches by Overdue Ratio", vega.bars(
-        "branch", "overdue_ratio", color=c["ratio"], horizontal=True, labels=True, fmt=".2f",
-        sort_desc=True, y_title="Overdue Ratio (%)"), 0, 27, 3, 7)
+        "branch", "overdue_ratio", color=c["amount"], horizontal=True, labels=True, fmt=".2f",
+        sort_desc=True, y_title="Overdue Ratio (%)", glossy=True, big=True),
+        0, 27, 3, 7)
     d.custom_viz(ds["ovd_branch_top5"], "Top 5 Branches - Overdue Amount", vega.bars(
         "branch", "overdue_k_usd", color=c["amount"], horizontal=True, labels=True,
-        sort_desc=True, y_title="Overdue Amount (1000 USD)"), 3, 27, 3, 7)
+        sort_desc=True, y_title="Overdue Amount (1000 USD)", glossy=True, big=True),
+        3, 27, 3, 7)
     d.param_filter("report_date", "Report date", "filter-date-picker", 4, 0)
     d.param_filter("branch", "Branch", "filter-single-select", 5, 0,
                    options_ds=ds_br, options_col="branch")

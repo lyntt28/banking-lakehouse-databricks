@@ -7,53 +7,71 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Calibri, 'Segoe UI', Arial, sans-serif",
+    "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
-      "labelFontSize": 10,
-      "labelColor": "#666",
-      "titleFontSize": 10,
-      "titleColor": "#888",
+      "labelFontSize": 11,
+      "labelColor": "#4a5568",
+      "titleFontSize": 11,
+      "titleColor": "#718096",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#f0f0f0",
-      "labelPadding": 6
+      "gridColor": "#e2e6ea",
+      "labelPadding": 8,
+      "labelFontWeight": 600
     },
     "axisX": {
-      "grid": false
+      "grid": false,
+      "labelColor": "#1a202c",
+      "labelFontSize": 12,
+      "labelFontWeight": 600,
+      "domain": true,
+      "domainColor": "#cbd2d9"
     },
     "legend": {
       "orient": "bottom",
       "direction": "horizontal",
       "title": null,
-      "labelFontSize": 10,
-      "labelColor": "#555",
+      "labelFontSize": 11,
+      "labelColor": "#1a202c",
       "symbolType": "square",
       "symbolSize": 70,
-      "columnPadding": 14
+      "columnPadding": 14,
+      "layout": {
+        "bottom": {
+          "anchor": "middle"
+        }
+      }
     },
     "bar": {
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Calibri, 'Segoe UI', Arial, sans-serif"
+      "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
     }
   },
   "layer": [
     {
       "mark": {
         "type": "bar",
-        "tooltip": true
+        "tooltip": false,
+        "cornerRadiusEnd": 6,
+        "color": "#1a202c",
+        "opacity": 0.13,
+        "xOffset": 2,
+        "yOffset": 3
       },
       "encoding": {
         "x": {
           "field": "month",
           "type": "ordinal",
           "title": null,
-          "sort": null,
+          "sort": "ascending",
           "axis": {
             "labelAngle": 0,
             "labelLimit": 140
@@ -64,7 +82,42 @@
           "type": "quantitative",
           "aggregate": "sum",
           "title": null,
-          "stack": null
+          "stack": null,
+          "axis": {
+            "tickCount": 5
+          }
+        },
+        "xOffset": {
+          "field": "series"
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "bar",
+        "tooltip": true,
+        "cornerRadiusEnd": 6
+      },
+      "encoding": {
+        "x": {
+          "field": "month",
+          "type": "ordinal",
+          "title": null,
+          "sort": "ascending",
+          "axis": {
+            "labelAngle": 0,
+            "labelLimit": 140
+          }
+        },
+        "y": {
+          "field": "cards",
+          "type": "quantitative",
+          "aggregate": "sum",
+          "title": null,
+          "stack": null,
+          "axis": {
+            "tickCount": 5
+          }
         },
         "color": {
           "field": "series",
@@ -76,8 +129,8 @@
               "Termination"
             ],
             "range": [
-              "#4472c4",
-              "#9e9e9e"
+              "#27ae60",
+              "#a7b4c2"
             ]
           }
         },
@@ -89,8 +142,9 @@
     {
       "mark": {
         "type": "text",
-        "fontSize": 10,
-        "color": "#444",
+        "fontSize": 11,
+        "color": "#2d3748",
+        "fontWeight": "bold",
         "baseline": "bottom",
         "dy": -3
       },
@@ -99,7 +153,7 @@
           "field": "month",
           "type": "ordinal",
           "title": null,
-          "sort": null,
+          "sort": "ascending",
           "axis": {
             "labelAngle": 0,
             "labelLimit": 140
@@ -110,7 +164,10 @@
           "type": "quantitative",
           "aggregate": "sum",
           "title": null,
-          "stack": null
+          "stack": null,
+          "axis": {
+            "tickCount": 5
+          }
         },
         "xOffset": {
           "field": "series"
@@ -122,5 +179,13 @@
         }
       }
     }
-  ]
+  ],
+  "title": {
+    "text": "In & Out",
+    "fontSize": 22,
+    "fontWeight": 700,
+    "color": "#1a202c",
+    "anchor": "middle",
+    "offset": 12
+  }
 }

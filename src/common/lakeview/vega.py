@@ -15,6 +15,8 @@ Mọi spec không có "data": dữ liệu do dashboard truyền từ dataset."""
 
 from __future__ import annotations
 
+import json
+
 SCHEMA = "https://vega.github.io/schema/vega-lite/v5.json"
 GREEN, RED, GREY = "#16a34a", "#dc2626", "#9e9e9e"
 # bảng màu chung (= core.SERIES, tông Card gốc)
@@ -33,14 +35,50 @@ STYLE = {
     "axisX": {"grid": False},
     "legend": {"orient": "bottom", "direction": "horizontal", "title": None,
                "labelFontSize": 10, "labelColor": "#555", "symbolType": "square",
-               "symbolSize": 70, "columnPadding": 14},
+               "symbolSize": 70, "columnPadding": 14,
+               "layout": {"bottom": {"anchor": "middle"}}},   # legend dưới, căn giữa chart
     "bar": {"cornerRadiusEnd": 2},
     "text": {"font": FONT},
 }
 
 
+def _shade(hex_: str, f: float) -> str:
+    """f > 0: pha trắng (sáng hơn), f < 0: pha đen (tối hơn)."""
+    rgb = [int(hex_.lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)]
+    t = 255 if f > 0 else 0
+    return "#" + "".join(f"{round(c + (t - c) * abs(f)):02x}" for c in rgb)
+
+
+def glossy_fill(color: str, horizontal: bool = False) -> dict:
+    """Gradient bóng cho cột: đậm ở chân, sáng ở đầu cột."""
+    end = {"x1": 0, "y1": 0, "x2": 1, "y2": 0} if horizontal else {"x1": 0, "y1": 1,
+                                                                    "x2": 0, "y2": 0}
+    return {"gradient": "linear", **end,
+            "stops": [{"offset": 0, "color": _shade(color, -0.18)},
+                      {"offset": 0.85, "color": _shade(color, 0.12)},
+                      {"offset": 1, "color": _shade(color, 0.35)}]}
+
+
+# Kiểu "glossy": cột bo tròn, gradient, bóng đổ giả (cột mờ lệch xuống dưới)
+GLOSSY_RADIUS = 6
+SHADOW = {"color": "#1a202c", "opacity": 0.13, "xOffset": 2, "yOffset": 3}
+
+
+BIG_TEXT = {"axis": {"labelFontSize": 14, "titleFontSize": 13},
+            "axisX": {"labelFontSize": 14}, "axisY": {"labelFontSize": 14},
+            "legend": {"labelFontSize": 14, "symbolSize": 120}}   # chữ to (big=True)
+
+
+def _deep_merge(a: dict, b: dict) -> dict:
+    out = dict(a)
+    for k, v in b.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k),
+                                                                              dict) else v
+    return out
+
+
 def _base(config: dict | None = None, **kw) -> dict:
-    cfg = {**STYLE, **(config or {})}
+    cfg = _deep_merge(STYLE, config or {})
     return {"$schema": SCHEMA, "width": "container", "height": "container",
             "autosize": {"type": "fit", "contains": "padding"}, "config": cfg, **kw}
 
@@ -57,16 +95,21 @@ KPI_FIELDS = ["kpi", "title", "value", "value_fmt", "cmp1", "cmp1_label", "cmp2"
 
 
 def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
-             n_cmp: int = 3) -> dict:
+             n_cmp: int = 3, stacked: bool = False, notes: bool = True,
+             center_head: bool = False, compact: bool = False, label_prefix: str = "",
+             center_notes: bool = False) -> dict:
     """Thẻ KPI như HTML gốc: tiêu đề in hoa xám, số lớn có màu, dòng so sánh ▲▼ xanh / đỏ,
     2 dòng ghi chú nhỏ. n_cmp = 2: so sánh 1 bên trái, so sánh 2 căn phải (MoM | YoY như bản
-    gốc); n_cmp = 3: 3 cột đều nhau.
+    gốc); n_cmp = 3: 3 cột đều nhau. stacked: mỗi so sánh 1 dòng, nhãn trái / số phải (kiểu
+    thẻ của bản gốc Overdue).
 
     Dataset dạng dài *_kpi_cards (1 dòng / KPI, cột = KPI_FIELDS); spec lọc dòng `kpi`.
     value_fmt / cmp_fmt: định dạng d3; cmp_unit: '%', ' pp' hoặc ''. So sánh NULL -> 'N/A'
-    xám. `lower_is_better` (tỷ lệ quá hạn, nợ xấu): tăng -> đỏ."""
+    xám. `lower_is_better` (tỷ lệ quá hạn, nợ xấu): tăng -> đỏ. notes=False: bỏ 2 dòng ghi
+    chú. center_head: tiêu đề + số lớn căn giữa cả khung, cỡ chữ +5. compact (với stacked):
+    3 dòng so sánh gom vào khối giữa thẻ (nhãn và số gần nhau), chữ to hơn."""
     up, down = (RED, GREEN) if lower_is_better else (GREEN, RED)
-    size = 11 if n_cmp == 3 else 11.5
+    size = 13 if compact else 11 if n_cmp == 3 else 11.5
 
     def cmp_text(n: int, x: str, align: str) -> dict:
         f = f"datum.cmp{n}"
@@ -86,24 +129,170 @@ def kpi_card(kpi: str, color: str = "#2f5597", lower_is_better: bool = False,
             [cmp_text(1, "6", "left"), cmp_text(2, "width * 0.36", "left"),
              cmp_text(3, "width * 0.68", "left")])
 
+    def cmp_row(n: int, y: int) -> list[dict]:
+        row = cmp_text(n, "width / 2 + 95" if compact else "width - 6", "right")
+        f = f"datum.cmp{n}"
+        signed = (f"(isValid({f}) ? (({f}) > 0 ? '▲ ' : ({f}) < 0 ? '▼ ' : '▪ ') + "
+                  f"format(abs({f}), datum.cmp_fmt) + datum.cmp_unit : 'N/A')")
+        show = f"isValid(datum.cmp{n}_label) && datum.cmp{n}_label != ''"
+        row["mark"]["y"] = y
+        row["encoding"]["text"] = {"value": {"expr": f"{show} ? {signed} : ''"}}
+        label = {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": size,
+                          "color": "#4a5568",
+                          "x": {"expr": "width / 2 - 95"} if compact else 6, "y": y},
+                 "encoding": {"text": {"value": {
+                     "expr": f"{show} ? '{label_prefix}' + datum.cmp{n}_label : ''"}}}}
+        return [label, row]
+
+    notes_y = (126, 140) if stacked else (94, 109)
+    if stacked:
+        y0, dy = (82, 19) if center_head else (66, 18)
+        cmps = [*cmp_row(1, y0), *cmp_row(2, y0 + dy), *cmp_row(3, y0 + 2 * dy)]
+    hx, ha, hd = ({"expr": "width / 2"}, "center", 5) if center_head else (6, "left", 0)
+
     def note(field: str, y: int) -> dict:
-        return {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 10,
-                         "color": "#888", "x": 6, "y": y},
+        return {"mark": {"type": "text", "align": "center" if center_notes else "left",
+                         "baseline": "top", "fontSize": 10, "color": "#888",
+                         "x": {"expr": "width / 2"} if center_notes else 6, "y": y},
                 "encoding": {"text": {"field": field}}}
 
     return _base(
         transform=[{"filter": f"datum.kpi == '{kpi}'"}],
         layer=[
-            {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 11,
-                      "fontWeight": "bold", "color": "#666", "x": 6, "y": 4},
+            {"mark": {"type": "text", "align": ha, "baseline": "top", "fontSize": 11 + hd,
+                      "fontWeight": "bold", "color": "#666", "x": hx, "y": 4},
              "encoding": {"text": {"value": {"expr": "upper(datum.title)"}}}},
-            {"mark": {"type": "text", "align": "left", "baseline": "top", "fontSize": 30,
-                      "fontWeight": "bold", "color": color, "x": 6, "y": 24},
+            {"mark": {"type": "text", "align": ha, "baseline": "top", "fontSize": 30 + hd,
+                      "fontWeight": "bold", "color": color, "x": hx, "y": 24 + hd},
              "encoding": {"text": {"value": {"expr": "isValid(datum.value) ? "
                                                      "format(datum.value, datum.value_fmt) "
                                                      ": 'N/A'"}}}},
-            *cmps, note("note1", 94), note("note2", 109),
+            *cmps, *([note("note1", notes_y[0]), note("note2", notes_y[1])] if notes else []),
         ])
+
+
+def kpi_row(cards: list[dict], gap: int = 10) -> dict:
+    """Ghép nhiều thẻ kpi_card vào 1 widget chia đều bề ngang (lưới Lakeview chỉ 6 cột ->
+    5 thẻ không chia đều được). Mỗi thẻ: nền trắng bo góc, viền mảnh như widget."""
+    import re
+    n = len(cards)
+    layers = []
+    for i, card in enumerate(cards):
+        x0, cw = f"(width * {i} / {n})", f"(width / {n})"
+        layers.append({"mark": {"type": "rect", "color": "white", "stroke": "#e2e5ea",
+                                "cornerRadius": 8, "x": {"expr": f"{x0} + {gap / 2}"},
+                                "x2": {"expr": f"{x0} + {cw} - {gap / 2}"},
+                                "y": 0, "y2": {"expr": "height"}},
+                       "data": {"values": [{}]}})
+        for lay in card["layer"]:
+            m = dict(lay["mark"])
+            x = m.get("x", 0)
+            if isinstance(x, dict):
+                e = re.sub(r"\bwidth\b", f"({cw} - {gap})", x["expr"])
+                m["x"] = {"expr": f"{x0} + {gap / 2} + {e}"}
+            else:
+                m["x"] = {"expr": f"{x0} + {gap / 2} + {x}"}
+            m["y"] = {"expr": f"{m.get('y', 0)} + 14"}
+            layers.append({"transform": card["transform"], "mark": m,
+                           "encoding": lay["encoding"]})
+    return _base(layer=layers, config={"view": {"fill": None, "stroke": None}})
+
+
+def stat_tile(field: str, title: str, color: str, fmt: str = ",.0f",
+              sub: str | None = None) -> dict:
+    """Ô 1 số (vd FX) cùng kiểu thẻ KPI center_head: tiêu đề in hoa xám, số lớn đậm căn
+    giữa, dòng phụ nhỏ."""
+    return _base(layer=[
+        {"mark": {"type": "text", "align": "center", "baseline": "top", "fontSize": 14,
+                  "fontWeight": "bold", "color": "#666", "x": {"expr": "width / 2"}, "y": 2},
+         "encoding": {"text": {"value": title.upper()}}},
+        {"mark": {"type": "text", "align": "center", "baseline": "top", "fontSize": 28,
+                  "fontWeight": "bold", "color": color, "x": {"expr": "width / 2"}, "y": 24},
+         "encoding": {"text": {"value": {"expr": f"isValid(datum.{field}) ? "
+                                                 f"format(datum.{field}, '{fmt}') : 'N/A'"}}}},
+        *([{"mark": {"type": "text", "align": "center", "baseline": "top", "fontSize": 12,
+                     "color": "#718096", "x": {"expr": "width / 2"}, "y": 74},
+            "encoding": {"text": {"value": sub}}}] if sub else []),
+    ])
+
+
+def product_table(label: str, level: str, cols: list[tuple[str, str, str]],
+                  rename: dict[str, str] | None = None, accent: str = "#27ae60") -> dict:
+    """Bảng phân cấp (Deposit Balance by Product) vẽ bằng Vega-Lite để chỉnh được font / màu:
+    dòng nhóm (level 1) chữ to đậm màu `accent` trên nền nhạt, dòng con thụt lề, dòng tổng
+    (level 0) đậm. cols: (cột, tiêu đề, định dạng d3); tiêu đề bắt đầu '+/-' -> số có dấu
+    xanh / đỏ. `rename`: đổi tên hiển thị nhóm (chỉ hiển thị, không đổi dữ liệu)."""
+    rename = rename or {}
+    name = "trim(datum." + label + ")"
+    for k, v in rename.items():
+        name = f"({name} == '{k}' ? '{v}' : {name})"
+    row_h, head_h = 30, 34
+    y = f"{head_h} + (datum._r - 1) * {row_h}"
+    xs = [0.34 + 0.66 * i / len(cols) for i in range(1, len(cols) + 1)]   # mép phải từng cột
+
+    def cell(col: str, fmt: str, xr: float, signed: bool) -> dict:
+        f = f"datum.{col}"
+        txt = (f"isValid({f}) ? ({f} > 0 ? '+' : '') + format({f}, '{fmt}') : '–'" if signed
+               else f"isValid({f}) ? format({f}, '{fmt}') : '–'")
+        color = ({"condition": [{"test": f"{f} > 0", "value": GREEN},
+                                {"test": f"{f} < 0", "value": RED}], "value": GREY}
+                 if signed else {"condition": {"test": f"datum.{level} == 1", "value": accent},
+                                 "value": "#1a202c"})
+        return {"mark": {"type": "text", "align": "right", "baseline": "middle",
+                         "x": {"expr": f"width * {xr} - 10"},
+                         "y": {"expr": f"{y} + {row_h / 2}"}},
+                "encoding": {"text": {"value": {"expr": txt}}, "color": color,
+                             "size": {"condition": {"test": f"datum.{level} <= 1",
+                                                    "value": 15}, "value": 13},
+                             "fontWeight": {"condition": {"test": f"datum.{level} <= 1",
+                                                          "value": "bold"}, "value": "normal"}}}
+
+    def split(layer: dict) -> list[dict]:
+        """fontWeight / size không encode được -> tách lớp: dòng nhóm/tổng đậm 15, dòng con 13."""
+        out = []
+        for test, size, weight in ((f"datum.{level} <= 1", 15, "bold"),
+                                   (f"datum.{level} == 2", 13, "normal")):
+            enc = {k: v for k, v in layer["encoding"].items() if k not in ("size", "fontWeight")}
+            out.append({"transform": [{"filter": test}],
+                        "mark": {**layer["mark"], "fontSize": size, "fontWeight": weight},
+                        "encoding": enc})
+        return out
+
+    heads = [{"mark": {"type": "text", "align": "left" if i == 0 else "right",
+                       "baseline": "middle", "fontSize": 13, "fontWeight": "bold",
+                       "color": "#4a5568", "y": head_h / 2,
+                       "x": {"expr": "10" if i == 0 else f"width * {xs[i - 1]} - 10"}},
+              "encoding": {"text": {"value": t}}}
+             for i, t in enumerate(["Product"] + [c[1] for c in cols])]
+    return _base(
+        transform=[{"window": [{"op": "row_number", "as": "_r"}]},
+                   {"calculate": name, "as": "_name"}],
+        layer=[
+            {"data": {"values": [{}]},   # nền hàng tiêu đề
+             "mark": {"type": "rect", "color": "#eef2f5", "cornerRadius": 6, "x": 0,
+                      "x2": {"expr": "width"}, "y": 0, "y2": head_h}},
+            {"mark": {"type": "rect", "x": 0, "x2": {"expr": "width"},
+                      "y": {"expr": y}, "y2": {"expr": f"{y} + {row_h}"}},
+             "encoding": {"color": {"condition": [
+                 {"test": f"datum.{level} == 1", "value": "#e8f6ee"},
+                 {"test": f"datum.{level} == 0", "value": "#eef2f5"}], "value": "white"},
+                 "stroke": {"value": "#e6e9ee"}, "strokeWidth": {"value": 0.6}}},
+            *heads,
+            *split({"mark": {"type": "text", "align": "left", "baseline": "middle",
+                             "x": {"expr": f"datum.{level} == 2 ? 30 : 10"},
+                             "y": {"expr": f"{y} + {row_h / 2}"}},
+             "encoding": {
+                 "text": {"field": "_name"},
+                 "color": {"condition": {"test": f"datum.{level} == 1", "value": accent},
+                           "value": "#1a202c"},
+                 "size": {"condition": {"test": f"datum.{level} <= 1", "value": 15},
+                          "value": 13},
+                 "fontWeight": {"condition": {"test": f"datum.{level} <= 1",
+                                              "value": "bold"}, "value": "normal"}}}),
+            *[x for i, (c, t, f) in enumerate(cols)
+              for x in split(cell(c, f, xs[i], t.startswith("+/-")))],
+        ],
+        config={"view": {"fill": None, "stroke": None}})
 
 
 # ---------------------------------------------------------------- gauge (Deposit)
@@ -134,17 +323,23 @@ def gauge(color: str, field: str = "pct") -> dict:
 
 # ---------------------------------------------------------------- combo 2 trục
 def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str,
-                    bar_color: str, line_color: str, x_sort: str | None = None,
-                    bar_fmt: str = ",.0f", line_fmt: str = ".2f") -> dict:
+                    bar_color: str, line_color: str, x_sort: str | None = "ascending",
+                    bar_fmt: str = ",.0f", line_fmt: str = ".2f", glossy: bool = False) -> dict:
     """Cột (trục trái) + đường có điểm (trục phải), nhãn số trên cột và trên điểm.
     Native combo có 'Enable dual axis' -> chỉ dùng spec này khi cần nhãn / kiểu như gốc."""
     xe = {"field": x, "type": "ordinal", "title": None, "sort": x_sort,
           "axis": {"labelAngle": 0}}
     return _base(
         encoding={"x": xe},
-        layer=[
+        layer=([
             {"layer": [
-                {"mark": {"type": "bar", "color": bar_color, "cornerRadiusEnd": 2,
+                *([{"mark": {"type": "bar", "cornerRadiusEnd": GLOSSY_RADIUS,
+                             "width": {"band": 0.6}, **SHADOW},
+                    "encoding": {"y": {"field": bar, "type": "quantitative"}}}]
+                  if glossy else []),
+                {"mark": {"type": "bar",
+                          "color": glossy_fill(bar_color) if glossy else bar_color,
+                          "cornerRadiusEnd": GLOSSY_RADIUS if glossy else 2,
                           "width": {"band": 0.6}, "tooltip": True},
                  "encoding": {"y": {"field": bar, "type": "quantitative", "title": bar_title,
                                     "axis": {"titleColor": bar_color}}}},
@@ -160,15 +355,54 @@ def dual_axis_combo(x: str, bar: str, line: str, bar_title: str, line_title: str
                  "encoding": {"y": {"field": line, "type": "quantitative", "title": line_title,
                                     "scale": {"zero": False, "padding": 30},
                                     "axis": {"orient": "right", "titleColor": line_color}}}},
-                {"mark": {"type": "text", "dy": -12, "fontSize": 10, "fontWeight": "bold",
-                          "color": line_color},
-                 "encoding": {"y": {"field": line, "type": "quantitative",
-                                    "scale": {"zero": False, "padding": 30},
-                                    "axis": {"orient": "right"}},
-                              "text": {"field": line, "format": line_fmt}}}]},
-        ],
+                # nhãn của đường có viền trắng (lớp chữ trắng dày bên dưới) -> đọc được trên cột
+                *[{"mark": {"type": "text", "dy": -12, "fontSize": 10, "fontWeight": "bold",
+                            **style},
+                   "encoding": {"y": {"field": line, "type": "quantitative",
+                                      "scale": {"zero": False, "padding": 30},
+                                      "axis": {"orient": "right"}},
+                                "text": {"field": line, "format": line_fmt}}}
+                  for style in ({"color": "white", "stroke": "white", "strokeWidth": 4,
+                                 "strokeJoin": "round"}, {"color": line_color})]]},
+        ] if not glossy else _glossy_combo_layers(bar, line, bar_title, line_title, bar_color,
+                                                  line_color, bar_fmt, line_fmt)),
         resolve={"scale": {"y": "independent"}},
         )
+
+
+def _glossy_combo_layers(bar: str, line: str, bar_title: str, line_title: str,
+                         bar_color: str, line_color: str, bar_fmt: str,
+                         line_fmt: str) -> list[dict]:
+    """Kiểu ảnh mẫu 'Hourly count': cột gradient bo tròn + bóng, số đen đậm trên đầu cột,
+    đường nét đứt vàng-xanh dạng bậc, số của đường màu đỏ."""
+    ys = {"field": line, "type": "quantitative", "title": line_title,
+          "scale": {"zero": False, "padding": 30},
+          "axis": {"orient": "right", "titleColor": "#718096", "grid": False}}
+    yb = {"field": bar, "type": "quantitative", "title": bar_title,
+          "scale": {"zero": True, "padding": 22}, "axis": {"tickCount": 4}}
+    return [
+        {"layer": [
+            {"mark": {"type": "bar", "cornerRadiusEnd": GLOSSY_RADIUS, "width": {"band": 0.42},
+                      **SHADOW}, "encoding": {"y": yb}},
+            {"mark": {"type": "bar", "color": glossy_fill(bar_color),
+                      "cornerRadiusEnd": GLOSSY_RADIUS, "width": {"band": 0.42},
+                      "stroke": _shade(bar_color, -0.15), "strokeWidth": 0.6, "tooltip": True},
+             "encoding": {"y": yb}},
+            {"mark": {"type": "text", "baseline": "bottom", "dy": -5, "fontSize": 12,
+                      "fontWeight": 700, "color": "#1a202c"},
+             "encoding": {"y": yb, "text": {"field": bar, "format": bar_fmt}}}]},
+        {"layer": [
+            {"mark": {"type": "line", "color": line_color, "strokeWidth": 3,
+                      "strokeDash": [7, 5], "strokeCap": "round", "interpolate": "step",
+                      "tooltip": True},
+             "encoding": {"y": ys}},
+            *[{"mark": {"type": "text", "dy": 13, "fontSize": 11, "fontWeight": 700,
+                        **style},
+               "encoding": {"y": ys, "text": {"field": line,
+                                                                "format": line_fmt}}}
+              for style in ({"color": "white", "stroke": "white", "strokeWidth": 4,
+                             "strokeJoin": "round"}, {"color": "#e53e3e"})]]},
+    ]
 
 
 # ---------------------------------------------------------------- stacked + total line
@@ -233,14 +467,18 @@ def grouped_stacked_years(month: str, year: str, stack: str, value: str,
 def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] | None = None,
          color: str = "#4472c4", layout: str = "group", horizontal: bool = False,
          labels: bool = False, fmt: str = ",.0f", sort_desc: bool = False,
-         x_title: str | None = None, y_title: str | None = None) -> dict:
+         x_title: str | None = None, y_title: str | None = None,
+         glossy: bool = False, big: bool = False) -> dict:
     """Cột thường / nhóm (xOffset) / xếp chồng theo `series`, tuỳ chọn ngang + nhãn số.
     Thay widget bar native để cùng style (Calibri, lưới nhạt, legend dưới)."""
     cat = {"field": x, "type": "ordinal", "title": x_title,
-           "sort": "-y" if sort_desc and not horizontal else ("-x" if sort_desc else None),
+           "sort": "-y" if sort_desc and not horizontal else ("-x" if sort_desc else "ascending"),
            "axis": {"labelAngle": 0, "labelLimit": 140}}
     val = {"field": value, "type": "quantitative", "aggregate": "sum", "title": y_title,
            "stack": "zero" if layout == "stack" else None}
+    if glossy:
+        val["axis"] = {"tickCount": 5, **({"labelFontSize": 14, "titleFontSize": 13}
+                                          if big else {})}
     enc = {"y": cat, "x": val} if horizontal else {"x": cat, "y": val}
     mark = {"type": "bar", "tooltip": True}
     if series:
@@ -250,15 +488,34 @@ def bars(x: str, value: str, series: str | None = None, colors: dict[str, str] |
         if layout == "group":
             enc["yOffset" if horizontal else "xOffset"] = {"field": series}
     else:
-        mark["color"] = color
+        mark["color"] = glossy_fill(color, horizontal) if glossy else color
     layers = [{"mark": mark, "encoding": enc}]
+    if glossy:
+        mark.update({"cornerRadiusEnd": GLOSSY_RADIUS})
+        if not series or layout != "group":
+            mark["width" if not horizontal else "height"] = {"band": 0.42 if series else
+                                                             0.55 if horizontal else 0.62}
+        if series and layout == "stack":   # đoạn xếp chồng: viền trắng mảnh cho nhã
+            mark.update({"stroke": "#ffffff", "strokeWidth": 1, "cornerRadiusEnd": 3})
+            if colors:   # thứ tự chồng theo domain: nhóm cuối (nặng nhất) nằm dưới đáy
+                enc["order"] = {"field": "_ord", "type": "quantitative", "sort": "descending"}
+        shadow = {**mark, **SHADOW, "tooltip": False}
+        layers.insert(0, {"mark": shadow, "encoding": {k: v for k, v in enc.items()
+                                                       if k not in ("color",)}})
     if labels and (not series or layout == "group"):
-        lab = {"type": "text", "fontSize": 10, "color": "#444"}
+        lab = {"type": "text", "fontSize": 15 if big else 11 if glossy else 10,
+               "color": "#2d3748",
+               "fontWeight": "bold" if glossy else "normal"}
         lab.update({"align": "left", "dx": 3} if horizontal else {"baseline": "bottom", "dy": -3})
         lenc = {k: v for k, v in enc.items() if k != "color"}
         lenc["text"] = {"field": value, "aggregate": "sum", "format": fmt}
         layers.append({"mark": lab, "encoding": lenc})
-    return _base(layer=layers)
+    if "order" in enc:
+        return _base(config=BIG_TEXT if big else None,
+                     transform=[{"calculate": f"indexof({json.dumps(list(colors))}, "
+                                              f"datum.{series})", "as": "_ord"}],
+                     layer=layers)
+    return _base(config=BIG_TEXT if big else None, layer=layers)
 
 
 def line(x: str, value: str, color: str = "#4472c4", y_title: str | None = None,
@@ -278,7 +535,8 @@ def line(x: str, value: str, color: str = "#4472c4", y_title: str | None = None,
 
 # ---------------------------------------------------------------- donut
 def donut(category: str, value: str, colors: dict[str, str] | None = None,
-          center: str | None = None) -> dict:
+          center: str | None = None, palette: list[str] | None = None,
+          glossy: bool = False, big: bool = False) -> dict:
     """Donut có % ở giữa = tỷ trọng lát `center` (mặc định lát đầu tiên trong `colors`).
     Không truyền `colors` -> bảng màu chung SERIES, % giữa là lát lớn nhất."""
     if colors:
@@ -286,26 +544,38 @@ def donut(category: str, value: str, colors: dict[str, str] | None = None,
         sc = {"domain": list(colors), "range": list(colors.values())}
         pick = [{"filter": f"datum.{category} == '{first}'"}]
     else:
-        first, sc = None, {"range": SERIES}
+        first, sc = None, {"range": palette or SERIES}
         pick = [{"window": [{"op": "row_number", "as": "_rk"}],
                  "sort": [{"field": value, "order": "descending"}]},
                 {"filter": "datum._rk == 1"}]
     return _base(
+        config=BIG_TEXT if big else None,
         transform=[{"joinaggregate": [{"op": "sum", "field": value, "as": "_tot"}]},
                    {"calculate": f"datum.{value} / datum._tot", "as": "_share"}],
         layer=[
-            {"mark": {"type": "arc", "innerRadius": {"expr": "min(width, height) * 0.30"},
-                      "outerRadius": {"expr": "min(width, height) * 0.42"}, "tooltip": True},
+            {"mark": {"type": "arc",
+                      "innerRadius": {"expr": f"min(width, height) * {0.33 if big else 0.30}"},
+                      "outerRadius": {"expr": "min(width, height) * 0.42"}, "tooltip": True,
+                      **({"padAngle": 0.015, "cornerRadius": 4, "stroke": "white",
+                          "strokeWidth": 1.5} if glossy else {})},
              "encoding": {"theta": {"field": value, "type": "quantitative", "stack": True},
                           "color": {"field": category, "type": "nominal", "title": None,
                                     "scale": sc,
                                     "legend": {"orient": "bottom", "columns": 2,
-                                               "labelLimit": 120}},
+                                               "labelLimit": 160,
+                                               **({"labelFontSize": 14, "symbolSize": 120}
+                                                  if big else {})}},
                           "order": {"field": category, "sort": "ascending"}}},
             {"transform": pick,
-             "mark": {"type": "text", "fontSize": 16, "fontWeight": "bold",
-                      "color": colors[first] if colors else "#333"},
+             "mark": {"type": "text", "fontSize": 28 if big else 22 if glossy else 16,
+                      "fontWeight": "bold",
+                      "color": colors[first] if colors else ("#1a202c" if glossy else "#333"),
+                      **({"dy": -9 if big else -6} if glossy else {})},
              "encoding": {"text": {"field": "_share", "format": ".1%"}}},
+            *([{"transform": pick,
+                "mark": {"type": "text", "fontSize": 15 if big else 11, "fontWeight": 600,
+                         "color": "#718096", "dy": 22 if big else 14},
+                "encoding": {"text": {"field": category}}}] if glossy else []),
         ],
         )
 

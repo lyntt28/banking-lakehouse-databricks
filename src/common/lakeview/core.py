@@ -12,6 +12,18 @@ _FIELD_ID = 0
 LEGEND = {"position": "bottom"}
 
 
+def _merge(base: dict, over: dict) -> dict:
+    """Gộp dict lồng nhau: `over` ghi đè từng khoá con của `base`."""
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+FILTER_ICONS = {"report_date": "📅", "branch": "🏦", "region": "🗺️", "product": "📦",
+                "currency": "💱", "nationality": "🌐", "customer_type": "👤"}
+
+
 class Dash:
     def __init__(self, name: str, title: str):
         self.name, self.title = name, title
@@ -20,6 +32,31 @@ class Dash:
         self.layout: list[dict] = []
         self.params: dict[str, dict] = {}   # keyword -> định nghĩa tham số
         self._n = 0
+        # kiểu riêng của dashboard (font, màu chữ trục...) gộp vào config mọi spec Custom Viz
+        self.viz_theme: dict = {}
+        self.ui_theme: dict = {}     # uiSettings.theme bổ sung (nền canvas / widget...)
+        # cỡ tiêu đề Custom Viz mặc định cho cả dashboard
+        self.title_size: int | None = None
+        self.big_filter_labels = False   # nhãn bộ lọc to + icon (xem param_filter)
+
+    def glossy_style(self) -> None:
+        """Phong cách chung đã duyệt trên Overdue: font Inter, chữ trục đậm, vùng vẽ xám nhạt
+        bo góc, nền canvas xám nhạt + widget trắng, tiêu đề chart vẽ trong spec cỡ 22."""
+        font = "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+        self.viz_theme = {
+            "font": font, "text": {"font": font},
+            "axis": {"labelColor": "#4a5568", "titleColor": "#718096", "labelFontSize": 11,
+                     "labelFontWeight": 600, "titleFontSize": 11, "gridColor": "#e2e6ea",
+                     "labelPadding": 8},
+            "axisX": {"labelColor": "#1a202c", "labelFontSize": 12, "labelFontWeight": 600,
+                      "domain": True, "domainColor": "#cbd2d9"},
+            "legend": {"labelColor": "#1a202c", "labelFontSize": 11},
+            "view": {"fill": "#f4f5f7", "stroke": "#e6e8ec", "cornerRadius": 10}}
+        self.title_size = 22
+        self.big_filter_labels = True
+        self.ui_theme = {"canvasBackgroundColor": {"light": "#eef0f3", "dark": "#1f2328"},
+                         "widgetBackgroundColor": {"light": "#ffffff", "dark": "#2a2f36"},
+                         "widgetBorderColor": {"light": "#e2e5ea", "dark": "#3a4049"}}
 
     # ---------------- dataset
     def dataset(self, name: str, title: str, sql: str, params: list[str]) -> str:
@@ -139,19 +176,26 @@ class Dash:
                     "spec": spec}, x, y, w, h)
 
     def custom_viz(self, ds: str, title: str, spec: dict, x: int, y: int, w: int, h: int,
-                   fields: list[str] | None = None) -> None:
-        """Widget Custom Viz (Vega-Lite, Public Preview). Định dạng lấy từ widget tạo trong UI
+                   fields: list[str] | None = None, title_size: int | None = None) -> None:
+        """title_size: vẽ tiêu đề trong spec (cỡ chữ tuỳ ý) và ẩn tiêu đề khung Lakeview
+        (khung không chỉnh được cỡ chữ).
+        Widget Custom Viz (Vega-Lite, Public Preview). Định dạng lấy từ widget tạo trong UI
         rồi đọc lại qua API (widgetType custom-vega-viz, spec dạng chuỗi, dữ liệu tên
         `databricks_query`, field khai báo ở encodings.fields). `fields` mặc định = mọi cột spec
         đọc (custom_viz.spec_fields)."""
         from common.lakeview.custom_viz import spec_fields
 
-        spec = {**spec, "data": {"name": "databricks_query"}}
+        spec = {**spec, "data": {"name": "databricks_query"},
+                "config": _merge(spec.get("config", {}), self.viz_theme)}
+        title_size = title_size or self.title_size
+        if title and title_size:
+            spec["title"] = {"text": title, "fontSize": title_size, "fontWeight": 700,
+                             "color": "#1a202c", "anchor": "middle", "offset": 12}
         fields = fields or spec_fields(spec)
         self.place({"name": self._wid("viz"),
                     "queries": self._query(ds, [(f, f"`{f}`") for f in fields], agg=False),
                     "spec": {"version": 1, "widgetType": "custom-vega-viz",
-                             "frame": {"showTitle": bool(title),
+                             "frame": {"showTitle": bool(title) and not title_size,
                                        "title": {"value": title, "fields": []}},
                              "jsonSpec": {"type": "vega-lite",
                                           "spec": json.dumps(spec, indent=1)},
@@ -197,17 +241,22 @@ class Dash:
                     "parameters": [{"name": keyword, "keyword": keyword}],
                     "disaggregated": False}})
                 fields.append({"parameterName": keyword, "queryName": qn})
+        big = self.big_filter_labels and h >= 2
+        if big:   # nhãn to + icon (text widget) ở hàng trên, ô lọc không tiêu đề ở dưới
+            icon = FILTER_ICONS.get(keyword, "🔎")
+            self.text(f"#### {icon} {title}", x, y, w, 1)
+            y, h = y + 1, h - 1
         self.place({"name": self._wid("filter"), "queries": queries,
                     "spec": {"version": 2, "widgetType": kind,
                              "encodings": {"fields": fields},
-                             "frame": {"showTitle": True, "title": title}}}, x, y, w, h)
+                             "frame": {"showTitle": not big, "title": title}}}, x, y, w, h)
 
     def to_json(self) -> dict:
         pages = self.pages or [{"name": self.name, "displayName": self.title,
                                 "layout": self.layout}]
         return {"datasets": self.datasets,
                 "pages": [{**pg, "pageType": "PAGE_TYPE_CANVAS"} for pg in pages],
-                "uiSettings": {"theme": {"widgetHeaderAlignment": "CENTER"}}}
+                "uiSettings": {"theme": {"widgetHeaderAlignment": "CENTER", **self.ui_theme}}}
 
 
 def _cat_scale(colors: dict | None) -> dict:
@@ -282,6 +331,13 @@ def lit(s: str) -> str:
 # màu ΔE >= 8, phân biệt mắt thường ΔE >= 15). Gán theo THỨ TỰ cố định, màu đi theo thực thể
 # (CASA luôn là S1...), không theo thứ hạng. Màu chữ / số KPI dùng màu chữ, không dùng màu series.
 S1, S2, S3, S4, S5, S6 = "#4472c4", "#bf9000", "#2f5597", "#70ad47", "#c55a11", "#5b9bd5"
+# Hệ màu thống nhất cả 3 dashboard (phong cách Overdue đã duyệt)
+GREEN, GREEN_D, LIME = "#27ae60", "#1e8449", "#a4b82c"
+ORANGE, ORANGE_D, ORANGE_L = "#f5a031", "#e2771f", "#fbd29c"
+BLUE, BLUE_D, BLUE_L, BLUE_DL = "#2d9fe0", "#1f6fae", "#a9d6f2", "#a9c3dc"
+LEAF, GREY, INK = "#7cc35a", "#a7b4c2", "#2d3748"
+MULTI = [ORANGE, BLUE, LEAF, BLUE_D, ORANGE_D, GREY]   # nhiều nhóm (donut, nhóm nợ...)
+
 SERIES = [S1, S2, S3, S4, S5, S6]   # tông Card gốc: xanh, vàng đồng, navy, xanh lá...
 NEUTRAL = "#9e9e9e"          # "Khác", phân khúc phụ (vd Dormant)
 TEXT = "#000000"             # số trên thẻ KPI

@@ -912,7 +912,7 @@
           },
           "position": {
             "x": 0,
-            "y": 2,
+            "y": 4,
             "width": 3,
             "height": 1
           }
@@ -963,14 +963,6 @@
                       "expression": "`kpi`"
                     },
                     {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
                       "name": "title",
                       "expression": "`title`"
                     },
@@ -999,7 +991,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'ending_balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": 6,\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 30,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2f5597\",\n    \"x\": 6,\n    \"y\": 24\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.36\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.68\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp3_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'ending_balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#27ae60\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? 'vs ' + datum.cmp1_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? 'vs ' + datum.cmp2_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? 'vs ' + datum.cmp3_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1029,12 +1021,6 @@
                   },
                   {
                     "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
                   },
                   {
                     "fieldName": "title"
@@ -1105,14 +1091,6 @@
                       "expression": "`kpi`"
                     },
                     {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
                       "name": "title",
                       "expression": "`title`"
                     },
@@ -1141,7 +1119,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'monthly_avg_balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": 6,\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 30,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4472c4\",\n    \"x\": 6,\n    \"y\": 24\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.36\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.68\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp3_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'monthly_avg_balance'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2d9fe0\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? 'vs ' + datum.cmp1_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? 'vs ' + datum.cmp2_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? 'vs ' + datum.cmp3_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1171,12 +1149,6 @@
                   },
                   {
                     "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
                   },
                   {
                     "fieldName": "title"
@@ -1247,14 +1219,6 @@
                       "expression": "`kpi`"
                     },
                     {
-                      "name": "note1",
-                      "expression": "`note1`"
-                    },
-                    {
-                      "name": "note2",
-                      "expression": "`note2`"
-                    },
-                    {
                       "name": "title",
                       "expression": "`title`"
                     },
@@ -1283,7 +1247,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'retail_customers'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": 6,\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 30,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#bf9000\",\n    \"x\": 6,\n    \"y\": 24\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"6\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.36\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 11,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width * 0.68\"\n    },\n    \"y\": 70\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp3_label : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 94\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note1\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 10,\n    \"color\": \"#888\",\n    \"x\": 6,\n    \"y\": 109\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"note2\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"filter\": \"datum.kpi == 'retail_customers'\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#666\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 4\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"upper(datum.title)\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"center\",\n    \"baseline\": \"top\",\n    \"fontSize\": 35,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#f5a031\",\n    \"x\": {\n     \"expr\": \"width / 2\"\n    },\n    \"y\": 29\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? 'vs ' + datum.cmp1_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 82\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '\\u25b2 ' : (datum.cmp1) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp1) && datum.cmp1 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? 'vs ' + datum.cmp2_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 101\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '\\u25b2 ' : (datum.cmp2) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp2) && datum.cmp2 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"color\": \"#4a5568\",\n    \"x\": {\n     \"expr\": \"width / 2 - 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? 'vs ' + datum.cmp3_label : ''\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"top\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"x\": {\n     \"expr\": \"width / 2 + 95\"\n    },\n    \"y\": 120\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.cmp3_label) && datum.cmp3_label != '' ? (isValid(datum.cmp3) ? ((datum.cmp3) > 0 ? '\\u25b2 ' : (datum.cmp3) < 0 ? '\\u25bc ' : '\\u25aa ') + format(abs(datum.cmp3), datum.cmp_fmt) + datum.cmp_unit : 'N/A') : ''\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"isValid(datum.cmp3) && datum.cmp3 < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1313,12 +1277,6 @@
                   },
                   {
                     "fieldName": "kpi"
-                  },
-                  {
-                    "fieldName": "note1"
-                  },
-                  {
-                    "fieldName": "note2"
                   },
                   {
                     "fieldName": "title"
@@ -1381,7 +1339,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "All Products Target (%)",
                   "fields": []
@@ -1389,7 +1347,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"PI / 2\"\n    },\n    \"color\": \"#eceff3\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"-PI / 2 + PI * clamp(isValid(datum.all_pct) ? datum.all_pct : 0, 0, 120) / 120\"\n    },\n    \"color\": \"#4472c4\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4472c4\",\n    \"baseline\": \"alphabetic\",\n    \"fontSize\": {\n     \"expr\": \"max(14, min(width / 2 - 10, height - 34) * 0.34)\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22 - 4\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.all_pct) ? format(datum.all_pct, '.1f') + '%' : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 - min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"0%\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 + min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"120%\"\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"PI / 2\"\n    },\n    \"color\": \"#eceff3\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"-PI / 2 + PI * clamp(isValid(datum.all_pct) ? datum.all_pct : 0, 0, 120) / 120\"\n    },\n    \"color\": \"#27ae60\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontWeight\": \"bold\",\n    \"color\": \"#27ae60\",\n    \"baseline\": \"alphabetic\",\n    \"fontSize\": {\n     \"expr\": \"max(14, min(width / 2 - 10, height - 34) * 0.34)\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22 - 4\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.all_pct) ? format(datum.all_pct, '.1f') + '%' : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 - min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"0%\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 + min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"120%\"\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"All Products Target (%)\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1432,7 +1390,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "CASA Target (%)",
                   "fields": []
@@ -1440,7 +1398,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"PI / 2\"\n    },\n    \"color\": \"#eceff3\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"-PI / 2 + PI * clamp(isValid(datum.casa_pct) ? datum.casa_pct : 0, 0, 120) / 120\"\n    },\n    \"color\": \"#4472c4\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4472c4\",\n    \"baseline\": \"alphabetic\",\n    \"fontSize\": {\n     \"expr\": \"max(14, min(width / 2 - 10, height - 34) * 0.34)\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22 - 4\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.casa_pct) ? format(datum.casa_pct, '.1f') + '%' : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 - min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"0%\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 + min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"120%\"\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"PI / 2\"\n    },\n    \"color\": \"#eceff3\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"-PI / 2 + PI * clamp(isValid(datum.casa_pct) ? datum.casa_pct : 0, 0, 120) / 120\"\n    },\n    \"color\": \"#2d9fe0\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontWeight\": \"bold\",\n    \"color\": \"#2d9fe0\",\n    \"baseline\": \"alphabetic\",\n    \"fontSize\": {\n     \"expr\": \"max(14, min(width / 2 - 10, height - 34) * 0.34)\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22 - 4\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.casa_pct) ? format(datum.casa_pct, '.1f') + '%' : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 - min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"0%\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 + min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"120%\"\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"CASA Target (%)\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1483,7 +1441,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "TDA/ISA Target (%)",
                   "fields": []
@@ -1491,7 +1449,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"PI / 2\"\n    },\n    \"color\": \"#eceff3\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"-PI / 2 + PI * clamp(isValid(datum.tda_pct) ? datum.tda_pct : 0, 0, 120) / 120\"\n    },\n    \"color\": \"#bf9000\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontWeight\": \"bold\",\n    \"color\": \"#bf9000\",\n    \"baseline\": \"alphabetic\",\n    \"fontSize\": {\n     \"expr\": \"max(14, min(width / 2 - 10, height - 34) * 0.34)\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22 - 4\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.tda_pct) ? format(datum.tda_pct, '.1f') + '%' : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 - min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"0%\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 + min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"120%\"\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"PI / 2\"\n    },\n    \"color\": \"#eceff3\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34) * 0.70\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width / 2 - 10, height - 34)\"\n    },\n    \"theta\": {\n     \"expr\": \"-PI / 2\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22\"\n    },\n    \"cornerRadius\": 3,\n    \"theta2\": {\n     \"expr\": \"-PI / 2 + PI * clamp(isValid(datum.tda_pct) ? datum.tda_pct : 0, 0, 120) / 120\"\n    },\n    \"color\": \"#f5a031\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontWeight\": \"bold\",\n    \"color\": \"#f5a031\",\n    \"baseline\": \"alphabetic\",\n    \"fontSize\": {\n     \"expr\": \"max(14, min(width / 2 - 10, height - 34) * 0.34)\"\n    },\n    \"y\": {\n     \"expr\": \"height - 22 - 4\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.tda_pct) ? format(datum.tda_pct, '.1f') + '%' : 'N/A'\"\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 - min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"0%\"\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#999\",\n    \"baseline\": \"top\",\n    \"y\": {\n     \"expr\": \"height - 22 + 6\"\n    },\n    \"x\": {\n     \"expr\": \"width / 2 + min(width / 2 - 10, height - 34) * 0.85\"\n    },\n    \"text\": \"120%\"\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"TDA/ISA Target (%)\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1554,7 +1512,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "Ending Balance - Last 30 Days",
                   "fields": []
@@ -1562,7 +1520,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"bar\",\n    \"tooltip\": true,\n    \"color\": \"#4472c4\"\n   },\n   \"encoding\": {\n    \"x\": {\n     \"field\": \"day\",\n     \"type\": \"ordinal\",\n     \"title\": null,\n     \"sort\": null,\n     \"axis\": {\n      \"labelAngle\": 0,\n      \"labelLimit\": 140\n     }\n    },\n    \"y\": {\n     \"field\": \"balance\",\n     \"type\": \"quantitative\",\n     \"aggregate\": \"sum\",\n     \"title\": \"Balance (K USD)\",\n     \"stack\": null\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"bar\",\n    \"tooltip\": false,\n    \"color\": \"#1a202c\",\n    \"cornerRadiusEnd\": 6,\n    \"width\": {\n     \"band\": 0.62\n    },\n    \"opacity\": 0.13,\n    \"xOffset\": 2,\n    \"yOffset\": 3\n   },\n   \"encoding\": {\n    \"x\": {\n     \"field\": \"day\",\n     \"type\": \"ordinal\",\n     \"title\": null,\n     \"sort\": \"ascending\",\n     \"axis\": {\n      \"labelAngle\": 0,\n      \"labelLimit\": 140\n     }\n    },\n    \"y\": {\n     \"field\": \"balance\",\n     \"type\": \"quantitative\",\n     \"aggregate\": \"sum\",\n     \"title\": \"Balance (K USD)\",\n     \"stack\": null,\n     \"axis\": {\n      \"tickCount\": 5\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"bar\",\n    \"tooltip\": true,\n    \"color\": {\n     \"gradient\": \"linear\",\n     \"x1\": 0,\n     \"y1\": 1,\n     \"x2\": 0,\n     \"y2\": 0,\n     \"stops\": [\n      {\n       \"offset\": 0,\n       \"color\": \"#208f4f\"\n      },\n      {\n       \"offset\": 0.85,\n       \"color\": \"#41b873\"\n      },\n      {\n       \"offset\": 1,\n       \"color\": \"#73ca98\"\n      }\n     ]\n    },\n    \"cornerRadiusEnd\": 6,\n    \"width\": {\n     \"band\": 0.62\n    }\n   },\n   \"encoding\": {\n    \"x\": {\n     \"field\": \"day\",\n     \"type\": \"ordinal\",\n     \"title\": null,\n     \"sort\": \"ascending\",\n     \"axis\": {\n      \"labelAngle\": 0,\n      \"labelLimit\": 140\n     }\n    },\n    \"y\": {\n     \"field\": \"balance\",\n     \"type\": \"quantitative\",\n     \"aggregate\": \"sum\",\n     \"title\": \"Balance (K USD)\",\n     \"stack\": null,\n     \"axis\": {\n      \"tickCount\": 5\n     }\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"Ending Balance - Last 30 Days\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1616,7 +1574,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "Monthly Ending Balance - Year Comparison",
                   "fields": []
@@ -1624,7 +1582,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"calculate\": \"split(datum.series, ' ')[0]\",\n   \"as\": \"_class\"\n  },\n  {\n   \"calculate\": \"indexof(datum.series, 'this year') >= 0 ? 'This year' : 'Last year'\",\n   \"as\": \"_year\"\n  }\n ],\n \"mark\": {\n  \"type\": \"bar\",\n  \"tooltip\": true\n },\n \"encoding\": {\n  \"x\": {\n   \"field\": \"month\",\n   \"type\": \"ordinal\",\n   \"sort\": [\n    \"Jan\",\n    \"Feb\",\n    \"Mar\",\n    \"Apr\",\n    \"May\",\n    \"Jun\",\n    \"Jul\",\n    \"Aug\",\n    \"Sep\",\n    \"Oct\",\n    \"Nov\",\n    \"Dec\"\n   ],\n   \"title\": null,\n   \"axis\": {\n    \"labelAngle\": 0\n   }\n  },\n  \"xOffset\": {\n   \"field\": \"_year\",\n   \"type\": \"ordinal\",\n   \"sort\": \"ascending\"\n  },\n  \"y\": {\n   \"field\": \"ending_balance\",\n   \"type\": \"quantitative\",\n   \"aggregate\": \"sum\",\n   \"stack\": \"zero\",\n   \"title\": \"Ending Balance (K USD)\"\n  },\n  \"color\": {\n   \"field\": \"_class\",\n   \"type\": \"nominal\",\n   \"title\": null,\n   \"scale\": {\n    \"domain\": [\n     \"1-CASA\",\n     \"2-TD\",\n     \"3-ISA\"\n    ],\n    \"range\": [\n     \"#4472c4\",\n     \"#bf9000\",\n     \"#2f5597\"\n    ]\n   }\n  },\n  \"opacity\": {\n   \"field\": \"_year\",\n   \"type\": \"ordinal\",\n   \"title\": \"Year\",\n   \"scale\": {\n    \"range\": [\n     0.45,\n     1.0\n    ]\n   }\n  }\n },\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"calculate\": \"split(datum.series, ' ')[0]\",\n   \"as\": \"_class\"\n  },\n  {\n   \"calculate\": \"indexof(datum.series, 'this year') >= 0 ? 'This year' : 'Last year'\",\n   \"as\": \"_year\"\n  }\n ],\n \"mark\": {\n  \"type\": \"bar\",\n  \"tooltip\": true\n },\n \"encoding\": {\n  \"x\": {\n   \"field\": \"month\",\n   \"type\": \"ordinal\",\n   \"sort\": [\n    \"Jan\",\n    \"Feb\",\n    \"Mar\",\n    \"Apr\",\n    \"May\",\n    \"Jun\",\n    \"Jul\",\n    \"Aug\",\n    \"Sep\",\n    \"Oct\",\n    \"Nov\",\n    \"Dec\"\n   ],\n   \"title\": null,\n   \"axis\": {\n    \"labelAngle\": 0\n   }\n  },\n  \"xOffset\": {\n   \"field\": \"_year\",\n   \"type\": \"ordinal\",\n   \"sort\": \"ascending\"\n  },\n  \"y\": {\n   \"field\": \"ending_balance\",\n   \"type\": \"quantitative\",\n   \"aggregate\": \"sum\",\n   \"stack\": \"zero\",\n   \"title\": \"Ending Balance (K USD)\"\n  },\n  \"color\": {\n   \"field\": \"_class\",\n   \"type\": \"nominal\",\n   \"title\": null,\n   \"scale\": {\n    \"domain\": [\n     \"1-CASA\",\n     \"2-TD\",\n     \"3-ISA\"\n    ],\n    \"range\": [\n     \"#f5a031\",\n     \"#2d9fe0\",\n     \"#1f6fae\"\n    ]\n   }\n  },\n  \"opacity\": {\n   \"field\": \"_year\",\n   \"type\": \"ordinal\",\n   \"title\": \"Year\",\n   \"scale\": {\n    \"range\": [\n     0.45,\n     1.0\n    ]\n   }\n  }\n },\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"Monthly Ending Balance - Year Comparison\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1693,7 +1651,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "Regional Deposit Distribution",
                   "fields": []
@@ -1701,7 +1659,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"joinaggregate\": [\n    {\n     \"op\": \"sum\",\n     \"field\": \"balance\",\n     \"as\": \"_tot\"\n    }\n   ]\n  },\n  {\n   \"calculate\": \"datum.balance / datum._tot\",\n   \"as\": \"_share\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width, height) * 0.30\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width, height) * 0.42\"\n    },\n    \"tooltip\": true\n   },\n   \"encoding\": {\n    \"theta\": {\n     \"field\": \"balance\",\n     \"type\": \"quantitative\",\n     \"stack\": true\n    },\n    \"color\": {\n     \"field\": \"region\",\n     \"type\": \"nominal\",\n     \"title\": null,\n     \"scale\": {\n      \"domain\": [\n       \"North\",\n       \"Central\",\n       \"South 1\",\n       \"South 2\",\n       \"South 3\",\n       \"North 1\",\n       \"North 2\",\n       \"Others\"\n      ],\n      \"range\": [\n       \"#4472c4\",\n       \"#bf9000\",\n       \"#2f5597\",\n       \"#70ad47\",\n       \"#c55a11\",\n       \"#4472c4\",\n       \"#5b9bd5\",\n       \"#9e9e9e\"\n      ]\n     },\n     \"legend\": {\n      \"orient\": \"bottom\",\n      \"columns\": 2,\n      \"labelLimit\": 120\n     }\n    },\n    \"order\": {\n     \"field\": \"region\",\n     \"sort\": \"ascending\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.region == 'North'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4472c4\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"_share\",\n     \"format\": \".1%\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelFontSize\": 12,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 120,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  },\n  \"axisY\": {\n   \"labelFontSize\": 14\n  }\n },\n \"transform\": [\n  {\n   \"joinaggregate\": [\n    {\n     \"op\": \"sum\",\n     \"field\": \"balance\",\n     \"as\": \"_tot\"\n    }\n   ]\n  },\n  {\n   \"calculate\": \"datum.balance / datum._tot\",\n   \"as\": \"_share\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width, height) * 0.33\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width, height) * 0.42\"\n    },\n    \"tooltip\": true,\n    \"padAngle\": 0.015,\n    \"cornerRadius\": 4,\n    \"stroke\": \"white\",\n    \"strokeWidth\": 1.5\n   },\n   \"encoding\": {\n    \"theta\": {\n     \"field\": \"balance\",\n     \"type\": \"quantitative\",\n     \"stack\": true\n    },\n    \"color\": {\n     \"field\": \"region\",\n     \"type\": \"nominal\",\n     \"title\": null,\n     \"scale\": {\n      \"domain\": [\n       \"North\",\n       \"Central\",\n       \"South 1\",\n       \"South 2\",\n       \"South 3\",\n       \"North 1\",\n       \"North 2\",\n       \"Others\"\n      ],\n      \"range\": [\n       \"#1f6fae\",\n       \"#2d9fe0\",\n       \"#f5a031\",\n       \"#fbd29c\",\n       \"#7cc35a\",\n       \"#1e8449\",\n       \"#27ae60\",\n       \"#a7b4c2\"\n      ]\n     },\n     \"legend\": {\n      \"orient\": \"bottom\",\n      \"columns\": 2,\n      \"labelLimit\": 160,\n      \"labelFontSize\": 14,\n      \"symbolSize\": 120\n     }\n    },\n    \"order\": {\n     \"field\": \"region\",\n     \"sort\": \"ascending\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.region == 'North'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 28,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#1f6fae\",\n    \"dy\": -9\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"_share\",\n     \"format\": \".1%\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.region == 'North'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 15,\n    \"fontWeight\": 600,\n    \"color\": \"#718096\",\n    \"dy\": 22\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"region\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"Regional Deposit Distribution\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1755,7 +1713,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "Deposit by Term and IR (in Month)",
                   "fields": []
@@ -1763,7 +1721,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"encoding\": {\n  \"x\": {\n   \"field\": \"tenor\",\n   \"type\": \"ordinal\",\n   \"title\": null,\n   \"sort\": null,\n   \"axis\": {\n    \"labelAngle\": 0\n   }\n  }\n },\n \"layer\": [\n  {\n   \"layer\": [\n    {\n     \"mark\": {\n      \"type\": \"bar\",\n      \"color\": \"#4472c4\",\n      \"cornerRadiusEnd\": 2,\n      \"width\": {\n       \"band\": 0.6\n      },\n      \"tooltip\": true\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"balance\",\n       \"type\": \"quantitative\",\n       \"title\": \"Balance (K USD)\",\n       \"axis\": {\n        \"titleColor\": \"#4472c4\"\n       }\n      }\n     }\n    },\n    {\n     \"mark\": {\n      \"type\": \"text\",\n      \"baseline\": \"bottom\",\n      \"dy\": -6,\n      \"fontSize\": 10,\n      \"color\": \"white\",\n      \"fontWeight\": \"bold\"\n     },\n     \"encoding\": {\n      \"y\": {\n       \"datum\": 0,\n       \"type\": \"quantitative\"\n      },\n      \"text\": {\n       \"field\": \"balance\",\n       \"format\": \",.0f\"\n      }\n     }\n    }\n   ]\n  },\n  {\n   \"layer\": [\n    {\n     \"mark\": {\n      \"type\": \"line\",\n      \"color\": \"#bf9000\",\n      \"strokeWidth\": 2.5,\n      \"point\": {\n       \"filled\": true,\n       \"size\": 50,\n       \"color\": \"#bf9000\"\n      },\n      \"tooltip\": true\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"avg_interest\",\n       \"type\": \"quantitative\",\n       \"title\": \"Avg Interest (%)\",\n       \"scale\": {\n        \"zero\": false,\n        \"padding\": 30\n       },\n       \"axis\": {\n        \"orient\": \"right\",\n        \"titleColor\": \"#bf9000\"\n       }\n      }\n     }\n    },\n    {\n     \"mark\": {\n      \"type\": \"text\",\n      \"dy\": -12,\n      \"fontSize\": 10,\n      \"fontWeight\": \"bold\",\n      \"color\": \"#bf9000\"\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"avg_interest\",\n       \"type\": \"quantitative\",\n       \"scale\": {\n        \"zero\": false,\n        \"padding\": 30\n       },\n       \"axis\": {\n        \"orient\": \"right\"\n       }\n      },\n      \"text\": {\n       \"field\": \"avg_interest\",\n       \"format\": \".2f\"\n      }\n     }\n    }\n   ]\n  }\n ],\n \"resolve\": {\n  \"scale\": {\n   \"y\": \"independent\"\n  }\n },\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"encoding\": {\n  \"x\": {\n   \"field\": \"tenor\",\n   \"type\": \"ordinal\",\n   \"title\": null,\n   \"sort\": null,\n   \"axis\": {\n    \"labelAngle\": 0\n   }\n  }\n },\n \"layer\": [\n  {\n   \"layer\": [\n    {\n     \"mark\": {\n      \"type\": \"bar\",\n      \"cornerRadiusEnd\": 6,\n      \"width\": {\n       \"band\": 0.42\n      },\n      \"color\": \"#1a202c\",\n      \"opacity\": 0.13,\n      \"xOffset\": 2,\n      \"yOffset\": 3\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"balance\",\n       \"type\": \"quantitative\",\n       \"title\": \"Balance (K USD)\",\n       \"scale\": {\n        \"zero\": true,\n        \"padding\": 22\n       },\n       \"axis\": {\n        \"tickCount\": 4\n       }\n      }\n     }\n    },\n    {\n     \"mark\": {\n      \"type\": \"bar\",\n      \"color\": {\n       \"gradient\": \"linear\",\n       \"x1\": 0,\n       \"y1\": 1,\n       \"x2\": 0,\n       \"y2\": 0,\n       \"stops\": [\n        {\n         \"offset\": 0,\n         \"color\": \"#208f4f\"\n        },\n        {\n         \"offset\": 0.85,\n         \"color\": \"#41b873\"\n        },\n        {\n         \"offset\": 1,\n         \"color\": \"#73ca98\"\n        }\n       ]\n      },\n      \"cornerRadiusEnd\": 6,\n      \"width\": {\n       \"band\": 0.42\n      },\n      \"stroke\": \"#219452\",\n      \"strokeWidth\": 0.6,\n      \"tooltip\": true\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"balance\",\n       \"type\": \"quantitative\",\n       \"title\": \"Balance (K USD)\",\n       \"scale\": {\n        \"zero\": true,\n        \"padding\": 22\n       },\n       \"axis\": {\n        \"tickCount\": 4\n       }\n      }\n     }\n    },\n    {\n     \"mark\": {\n      \"type\": \"text\",\n      \"baseline\": \"bottom\",\n      \"dy\": -5,\n      \"fontSize\": 12,\n      \"fontWeight\": 700,\n      \"color\": \"#1a202c\"\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"balance\",\n       \"type\": \"quantitative\",\n       \"title\": \"Balance (K USD)\",\n       \"scale\": {\n        \"zero\": true,\n        \"padding\": 22\n       },\n       \"axis\": {\n        \"tickCount\": 4\n       }\n      },\n      \"text\": {\n       \"field\": \"balance\",\n       \"format\": \",.0f\"\n      }\n     }\n    }\n   ]\n  },\n  {\n   \"layer\": [\n    {\n     \"mark\": {\n      \"type\": \"line\",\n      \"color\": \"#a4b82c\",\n      \"strokeWidth\": 3,\n      \"strokeDash\": [\n       7,\n       5\n      ],\n      \"strokeCap\": \"round\",\n      \"interpolate\": \"step\",\n      \"tooltip\": true\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"avg_interest\",\n       \"type\": \"quantitative\",\n       \"title\": \"Avg Interest (%)\",\n       \"scale\": {\n        \"zero\": false,\n        \"padding\": 30\n       },\n       \"axis\": {\n        \"orient\": \"right\",\n        \"titleColor\": \"#718096\",\n        \"grid\": false\n       }\n      }\n     }\n    },\n    {\n     \"mark\": {\n      \"type\": \"text\",\n      \"dy\": 13,\n      \"fontSize\": 11,\n      \"fontWeight\": 700,\n      \"color\": \"white\",\n      \"stroke\": \"white\",\n      \"strokeWidth\": 4,\n      \"strokeJoin\": \"round\"\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"avg_interest\",\n       \"type\": \"quantitative\",\n       \"title\": \"Avg Interest (%)\",\n       \"scale\": {\n        \"zero\": false,\n        \"padding\": 30\n       },\n       \"axis\": {\n        \"orient\": \"right\",\n        \"titleColor\": \"#718096\",\n        \"grid\": false\n       }\n      },\n      \"text\": {\n       \"field\": \"avg_interest\",\n       \"format\": \".2f\"\n      }\n     }\n    },\n    {\n     \"mark\": {\n      \"type\": \"text\",\n      \"dy\": 13,\n      \"fontSize\": 11,\n      \"fontWeight\": 700,\n      \"color\": \"#e53e3e\"\n     },\n     \"encoding\": {\n      \"y\": {\n       \"field\": \"avg_interest\",\n       \"type\": \"quantitative\",\n       \"title\": \"Avg Interest (%)\",\n       \"scale\": {\n        \"zero\": false,\n        \"padding\": 30\n       },\n       \"axis\": {\n        \"orient\": \"right\",\n        \"titleColor\": \"#718096\",\n        \"grid\": false\n       }\n      },\n      \"text\": {\n       \"field\": \"avg_interest\",\n       \"format\": \".2f\"\n      }\n     }\n    }\n   ]\n  }\n ],\n \"resolve\": {\n  \"scale\": {\n   \"y\": \"independent\"\n  }\n },\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"Deposit by Term and IR (in Month)\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1832,7 +1790,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "CASA Customer Distribution",
                   "fields": []
@@ -1840,7 +1798,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"joinaggregate\": [\n    {\n     \"op\": \"sum\",\n     \"field\": \"customers\",\n     \"as\": \"_tot\"\n    }\n   ]\n  },\n  {\n   \"calculate\": \"datum.customers / datum._tot\",\n   \"as\": \"_share\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width, height) * 0.30\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width, height) * 0.42\"\n    },\n    \"tooltip\": true\n   },\n   \"encoding\": {\n    \"theta\": {\n     \"field\": \"customers\",\n     \"type\": \"quantitative\",\n     \"stack\": true\n    },\n    \"color\": {\n     \"field\": \"segment\",\n     \"type\": \"nominal\",\n     \"title\": null,\n     \"scale\": {\n      \"domain\": [\n       \"Active\",\n       \"Non-CASA\",\n       \"Dormant\"\n      ],\n      \"range\": [\n       \"#4472c4\",\n       \"#bf9000\",\n       \"#9e9e9e\"\n      ]\n     },\n     \"legend\": {\n      \"orient\": \"bottom\",\n      \"columns\": 2,\n      \"labelLimit\": 120\n     }\n    },\n    \"order\": {\n     \"field\": \"segment\",\n     \"sort\": \"ascending\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.segment == 'Active'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 16,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4472c4\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"_share\",\n     \"format\": \".1%\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelFontSize\": 12,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 120,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  },\n  \"axisY\": {\n   \"labelFontSize\": 14\n  }\n },\n \"transform\": [\n  {\n   \"joinaggregate\": [\n    {\n     \"op\": \"sum\",\n     \"field\": \"customers\",\n     \"as\": \"_tot\"\n    }\n   ]\n  },\n  {\n   \"calculate\": \"datum.customers / datum._tot\",\n   \"as\": \"_share\"\n  }\n ],\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"arc\",\n    \"innerRadius\": {\n     \"expr\": \"min(width, height) * 0.33\"\n    },\n    \"outerRadius\": {\n     \"expr\": \"min(width, height) * 0.42\"\n    },\n    \"tooltip\": true,\n    \"padAngle\": 0.015,\n    \"cornerRadius\": 4,\n    \"stroke\": \"white\",\n    \"strokeWidth\": 1.5\n   },\n   \"encoding\": {\n    \"theta\": {\n     \"field\": \"customers\",\n     \"type\": \"quantitative\",\n     \"stack\": true\n    },\n    \"color\": {\n     \"field\": \"segment\",\n     \"type\": \"nominal\",\n     \"title\": null,\n     \"scale\": {\n      \"domain\": [\n       \"Active\",\n       \"Non-CASA\",\n       \"Dormant\"\n      ],\n      \"range\": [\n       \"#27ae60\",\n       \"#f5a031\",\n       \"#a7b4c2\"\n      ]\n     },\n     \"legend\": {\n      \"orient\": \"bottom\",\n      \"columns\": 2,\n      \"labelLimit\": 160,\n      \"labelFontSize\": 14,\n      \"symbolSize\": 120\n     }\n    },\n    \"order\": {\n     \"field\": \"segment\",\n     \"sort\": \"ascending\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.segment == 'Active'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 28,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#27ae60\",\n    \"dy\": -9\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"_share\",\n     \"format\": \".1%\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.segment == 'Active'\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 15,\n    \"fontWeight\": 600,\n    \"color\": \"#718096\",\n    \"dy\": 22\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"segment\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"CASA Customer Distribution\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1890,7 +1848,7 @@
               "version": 1,
               "widgetType": "custom-vega-viz",
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": {
                   "value": "Study Saving New open Account_ Accumulate by Month",
                   "fields": []
@@ -1898,7 +1856,7 @@
               },
               "jsonSpec": {
                 "type": "vega-lite",
-                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": null\n  },\n  \"axis\": {\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#666\",\n   \"titleFontSize\": 10,\n   \"titleColor\": \"#888\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#f0f0f0\",\n   \"labelPadding\": 6\n  },\n  \"axisX\": {\n   \"grid\": false\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 10,\n   \"labelColor\": \"#555\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Calibri, 'Segoe UI', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"bar\",\n    \"tooltip\": true,\n    \"color\": \"#4472c4\"\n   },\n   \"encoding\": {\n    \"x\": {\n     \"field\": \"month\",\n     \"type\": \"ordinal\",\n     \"title\": null,\n     \"sort\": null,\n     \"axis\": {\n      \"labelAngle\": 0,\n      \"labelLimit\": 140\n     }\n    },\n    \"y\": {\n     \"field\": \"cumulative_accounts\",\n     \"type\": \"quantitative\",\n     \"aggregate\": \"sum\",\n     \"title\": \"Accounts\",\n     \"stack\": null\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 10,\n    \"color\": \"#444\",\n    \"baseline\": \"bottom\",\n    \"dy\": -3\n   },\n   \"encoding\": {\n    \"x\": {\n     \"field\": \"month\",\n     \"type\": \"ordinal\",\n     \"title\": null,\n     \"sort\": null,\n     \"axis\": {\n      \"labelAngle\": 0,\n      \"labelLimit\": 140\n     }\n    },\n    \"y\": {\n     \"field\": \"cumulative_accounts\",\n     \"type\": \"quantitative\",\n     \"aggregate\": \"sum\",\n     \"title\": \"Accounts\",\n     \"stack\": null\n    },\n    \"text\": {\n     \"field\": \"cumulative_accounts\",\n     \"aggregate\": \"sum\",\n     \"format\": \",.0f\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n }\n}"
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"layer\": [\n  {\n   \"mark\": {\n    \"type\": \"bar\",\n    \"tooltip\": false,\n    \"color\": \"#1a202c\",\n    \"cornerRadiusEnd\": 6,\n    \"width\": {\n     \"band\": 0.62\n    },\n    \"opacity\": 0.13,\n    \"xOffset\": 2,\n    \"yOffset\": 3\n   },\n   \"encoding\": {\n    \"x\": {\n     \"field\": \"month\",\n     \"type\": \"ordinal\",\n     \"title\": null,\n     \"sort\": \"ascending\",\n     \"axis\": {\n      \"labelAngle\": 0,\n      \"labelLimit\": 140\n     }\n    },\n    \"y\": {\n     \"field\": \"cumulative_accounts\",\n     \"type\": \"quantitative\",\n     \"aggregate\": \"sum\",\n     \"title\": \"Accounts\",\n     \"stack\": null,\n     \"axis\": {\n      \"tickCount\": 5\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"bar\",\n    \"tooltip\": true,\n    \"color\": {\n     \"gradient\": \"linear\",\n     \"x1\": 0,\n     \"y1\": 1,\n     \"x2\": 0,\n     \"y2\": 0,\n     \"stops\": [\n      {\n       \"offset\": 0,\n       \"color\": \"#c98328\"\n      },\n      {\n       \"offset\": 0.85,\n       \"color\": \"#f6ab4a\"\n      },\n      {\n       \"offset\": 1,\n       \"color\": \"#f8c179\"\n      }\n     ]\n    },\n    \"cornerRadiusEnd\": 6,\n    \"width\": {\n     \"band\": 0.62\n    }\n   },\n   \"encoding\": {\n    \"x\": {\n     \"field\": \"month\",\n     \"type\": \"ordinal\",\n     \"title\": null,\n     \"sort\": \"ascending\",\n     \"axis\": {\n      \"labelAngle\": 0,\n      \"labelLimit\": 140\n     }\n    },\n    \"y\": {\n     \"field\": \"cumulative_accounts\",\n     \"type\": \"quantitative\",\n     \"aggregate\": \"sum\",\n     \"title\": \"Accounts\",\n     \"stack\": null,\n     \"axis\": {\n      \"tickCount\": 5\n     }\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"fontSize\": 11,\n    \"color\": \"#2d3748\",\n    \"fontWeight\": \"bold\",\n    \"baseline\": \"bottom\",\n    \"dy\": -3\n   },\n   \"encoding\": {\n    \"x\": {\n     \"field\": \"month\",\n     \"type\": \"ordinal\",\n     \"title\": null,\n     \"sort\": \"ascending\",\n     \"axis\": {\n      \"labelAngle\": 0,\n      \"labelLimit\": 140\n     }\n    },\n    \"y\": {\n     \"field\": \"cumulative_accounts\",\n     \"type\": \"quantitative\",\n     \"aggregate\": \"sum\",\n     \"title\": \"Accounts\",\n     \"stack\": null,\n     \"axis\": {\n      \"tickCount\": 5\n     }\n    },\n    \"text\": {\n     \"field\": \"cumulative_accounts\",\n     \"aggregate\": \"sum\",\n     \"format\": \",.0f\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"Study Saving New open Account_ Accumulate by Month\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
               },
               "encodings": {
                 "fields": [
@@ -1924,25 +1882,13 @@
         },
         {
           "widget": {
-            "name": "table_18",
+            "name": "viz_18",
             "queries": [
               {
                 "name": "main_query",
                 "query": {
                   "datasetName": "dep_by_product",
                   "fields": [
-                    {
-                      "name": "product",
-                      "expression": "`product`"
-                    },
-                    {
-                      "name": "ending_balance",
-                      "expression": "`ending_balance`"
-                    },
-                    {
-                      "name": "portion",
-                      "expression": "`portion`"
-                    },
                     {
                       "name": "diff_last_day",
                       "expression": "`diff_last_day`"
@@ -1954,6 +1900,22 @@
                     {
                       "name": "diff_last_year",
                       "expression": "`diff_last_year`"
+                    },
+                    {
+                      "name": "ending_balance",
+                      "expression": "`ending_balance`"
+                    },
+                    {
+                      "name": "level",
+                      "expression": "`level`"
+                    },
+                    {
+                      "name": "portion",
+                      "expression": "`portion`"
+                    },
+                    {
+                      "name": "product",
+                      "expression": "`product`"
                     }
                   ],
                   "disaggregated": true
@@ -1961,39 +1923,46 @@
               }
             ],
             "spec": {
-              "version": 2,
-              "widgetType": "table",
+              "version": 1,
+              "widgetType": "custom-vega-viz",
+              "frame": {
+                "showTitle": false,
+                "title": {
+                  "value": "Deposit Balance by Product (K USD)",
+                  "fields": []
+                }
+              },
+              "jsonSpec": {
+                "type": "vega-lite",
+                "spec": "{\n \"$schema\": \"https://vega.github.io/schema/vega-lite/v5.json\",\n \"width\": \"container\",\n \"height\": \"container\",\n \"autosize\": {\n  \"type\": \"fit\",\n  \"contains\": \"padding\"\n },\n \"config\": {\n  \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\",\n  \"view\": {\n   \"stroke\": \"#e6e8ec\",\n   \"fill\": \"#f4f5f7\",\n   \"cornerRadius\": 10\n  },\n  \"axis\": {\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#4a5568\",\n   \"titleFontSize\": 11,\n   \"titleColor\": \"#718096\",\n   \"titleFontWeight\": \"normal\",\n   \"domain\": false,\n   \"ticks\": false,\n   \"gridColor\": \"#e2e6ea\",\n   \"labelPadding\": 8,\n   \"labelFontWeight\": 600\n  },\n  \"axisX\": {\n   \"grid\": false,\n   \"labelColor\": \"#1a202c\",\n   \"labelFontSize\": 12,\n   \"labelFontWeight\": 600,\n   \"domain\": true,\n   \"domainColor\": \"#cbd2d9\"\n  },\n  \"legend\": {\n   \"orient\": \"bottom\",\n   \"direction\": \"horizontal\",\n   \"title\": null,\n   \"labelFontSize\": 11,\n   \"labelColor\": \"#1a202c\",\n   \"symbolType\": \"square\",\n   \"symbolSize\": 70,\n   \"columnPadding\": 14,\n   \"layout\": {\n    \"bottom\": {\n     \"anchor\": \"middle\"\n    }\n   }\n  },\n  \"bar\": {\n   \"cornerRadiusEnd\": 2\n  },\n  \"text\": {\n   \"font\": \"Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif\"\n  }\n },\n \"transform\": [\n  {\n   \"window\": [\n    {\n     \"op\": \"row_number\",\n     \"as\": \"_r\"\n    }\n   ]\n  },\n  {\n   \"calculate\": \"((((trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)) == '2-TD' ? '2 - Time Deposit' : (trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product))) == '3-ISA' ? '3 - Individual Savings' : ((trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)) == '2-TD' ? '2 - Time Deposit' : (trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)))) == 'GRAND TOTAL' ? 'Grand Total' : (((trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)) == '2-TD' ? '2 - Time Deposit' : (trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product))) == '3-ISA' ? '3 - Individual Savings' : ((trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)) == '2-TD' ? '2 - Time Deposit' : (trim(datum.product) == '1-CASA' ? '1 - CASA' : trim(datum.product)))))\",\n   \"as\": \"_name\"\n  }\n ],\n \"layer\": [\n  {\n   \"data\": {\n    \"values\": [\n     {}\n    ]\n   },\n   \"mark\": {\n    \"type\": \"rect\",\n    \"color\": \"#eef2f5\",\n    \"cornerRadius\": 6,\n    \"x\": 0,\n    \"x2\": {\n     \"expr\": \"width\"\n    },\n    \"y\": 0,\n    \"y2\": 34\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"rect\",\n    \"x\": 0,\n    \"x2\": {\n     \"expr\": \"width\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30\"\n    },\n    \"y2\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 30\"\n    }\n   },\n   \"encoding\": {\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.level == 1\",\n       \"value\": \"#e8f6ee\"\n      },\n      {\n       \"test\": \"datum.level == 0\",\n       \"value\": \"#eef2f5\"\n      }\n     ],\n     \"value\": \"white\"\n    },\n    \"stroke\": {\n     \"value\": \"#e6e9ee\"\n    },\n    \"strokeWidth\": {\n     \"value\": 0.6\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"Product\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 0.47200000000000003 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"Ending Balance\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 0.6040000000000001 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"Portion (%)\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 0.736 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"+/- Last Day\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 0.8680000000000001 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"+/- Last Month\"\n    }\n   }\n  },\n  {\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"fontSize\": 13,\n    \"fontWeight\": \"bold\",\n    \"color\": \"#4a5568\",\n    \"y\": 17.0,\n    \"x\": {\n     \"expr\": \"width * 1.0 - 10\"\n    }\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": \"+/- Last Year\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"datum.level == 2 ? 30 : 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"_name\"\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"left\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"datum.level == 2 ? 30 : 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"field\": \"_name\"\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.47200000000000003 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.ending_balance) ? format(datum.ending_balance, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.47200000000000003 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.ending_balance) ? format(datum.ending_balance, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.6040000000000001 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.portion) ? format(datum.portion, '.1f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.6040000000000001 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.portion) ? format(datum.portion, '.1f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": {\n      \"test\": \"datum.level == 1\",\n      \"value\": \"#27ae60\"\n     },\n     \"value\": \"#1a202c\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.736 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_day) ? (datum.diff_last_day > 0 ? '+' : '') + format(datum.diff_last_day, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_day > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_day < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.736 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_day) ? (datum.diff_last_day > 0 ? '+' : '') + format(datum.diff_last_day, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_day > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_day < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.8680000000000001 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_month) ? (datum.diff_last_month > 0 ? '+' : '') + format(datum.diff_last_month, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_month > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_month < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 0.8680000000000001 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_month) ? (datum.diff_last_month > 0 ? '+' : '') + format(datum.diff_last_month, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_month > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_month < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level <= 1\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 1.0 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 15,\n    \"fontWeight\": \"bold\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_year) ? (datum.diff_last_year > 0 ? '+' : '') + format(datum.diff_last_year, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_year > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_year < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  },\n  {\n   \"transform\": [\n    {\n     \"filter\": \"datum.level == 2\"\n    }\n   ],\n   \"mark\": {\n    \"type\": \"text\",\n    \"align\": \"right\",\n    \"baseline\": \"middle\",\n    \"x\": {\n     \"expr\": \"width * 1.0 - 10\"\n    },\n    \"y\": {\n     \"expr\": \"34 + (datum._r - 1) * 30 + 15.0\"\n    },\n    \"fontSize\": 13,\n    \"fontWeight\": \"normal\"\n   },\n   \"encoding\": {\n    \"text\": {\n     \"value\": {\n      \"expr\": \"isValid(datum.diff_last_year) ? (datum.diff_last_year > 0 ? '+' : '') + format(datum.diff_last_year, ',.0f') : '\\u2013'\"\n     }\n    },\n    \"color\": {\n     \"condition\": [\n      {\n       \"test\": \"datum.diff_last_year > 0\",\n       \"value\": \"#16a34a\"\n      },\n      {\n       \"test\": \"datum.diff_last_year < 0\",\n       \"value\": \"#dc2626\"\n      }\n     ],\n     \"value\": \"#9e9e9e\"\n    }\n   }\n  }\n ],\n \"data\": {\n  \"name\": \"databricks_query\"\n },\n \"title\": {\n  \"text\": \"Deposit Balance by Product (K USD)\",\n  \"fontSize\": 22,\n  \"fontWeight\": 700,\n  \"color\": \"#1a202c\",\n  \"anchor\": \"middle\",\n  \"offset\": 12\n }\n}"
+              },
               "encodings": {
-                "columns": [
+                "fields": [
                   {
-                    "fieldName": "product",
-                    "displayName": "Balance by Product"
+                    "fieldName": "diff_last_day"
                   },
                   {
-                    "fieldName": "ending_balance",
-                    "displayName": "Ending Balance"
+                    "fieldName": "diff_last_month"
                   },
                   {
-                    "fieldName": "portion",
-                    "displayName": "Portion (%)"
+                    "fieldName": "diff_last_year"
                   },
                   {
-                    "fieldName": "diff_last_day",
-                    "displayName": "+/- Last Day"
+                    "fieldName": "ending_balance"
                   },
                   {
-                    "fieldName": "diff_last_month",
-                    "displayName": "+/- Last Month"
+                    "fieldName": "level"
                   },
                   {
-                    "fieldName": "diff_last_year",
-                    "displayName": "+/- Last Year"
+                    "fieldName": "portion"
+                  },
+                  {
+                    "fieldName": "product"
                   }
                 ]
               },
-              "frame": {
-                "showTitle": true,
-                "title": "Balance by Product (K USD)"
+              "data": {
+                "queryName": "main_query"
               }
             }
           },
@@ -2016,13 +1985,29 @@
           "position": {
             "x": 0,
             "y": 0,
-            "width": 3,
+            "width": 6,
             "height": 2
           }
         },
         {
           "widget": {
-            "name": "filter_20",
+            "name": "text_20",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 📅 Report date"
+              ]
+            }
+          },
+          "position": {
+            "x": 0,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_21",
             "queries": [
               {
                 "name": "param_dep_tickers_report_date",
@@ -2220,21 +2205,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Report date"
               }
             }
           },
           "position": {
-            "x": 3,
-            "y": 0,
+            "x": 0,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_21",
+            "name": "text_22",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 🗺️ Region"
+              ]
+            }
+          },
+          "position": {
+            "x": 1,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_23",
             "queries": [
               {
                 "name": "options",
@@ -2450,21 +2451,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Region"
               }
             }
           },
           "position": {
-            "x": 4,
-            "y": 0,
+            "x": 1,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_22",
+            "name": "text_24",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 🏦 Branch"
+              ]
+            }
+          },
+          "position": {
+            "x": 2,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_25",
             "queries": [
               {
                 "name": "options",
@@ -2680,21 +2697,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Branch"
               }
             }
           },
           "position": {
-            "x": 5,
-            "y": 0,
+            "x": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_23",
+            "name": "text_26",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 📦 Product"
+              ]
+            }
+          },
+          "position": {
+            "x": 3,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_27",
             "queries": [
               {
                 "name": "options",
@@ -2757,21 +2790,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Product"
               }
             }
           },
           "position": {
             "x": 3,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_24",
+            "name": "text_28",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 💱 Currency"
+              ]
+            }
+          },
+          "position": {
+            "x": 4,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_29",
             "queries": [
               {
                 "name": "options",
@@ -2817,21 +2866,37 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Currency"
               }
             }
           },
           "position": {
             "x": 4,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         },
         {
           "widget": {
-            "name": "filter_25",
+            "name": "text_30",
+            "multilineTextboxSpec": {
+              "lines": [
+                "#### 🌐 Nationality"
+              ]
+            }
+          },
+          "position": {
+            "x": 5,
+            "y": 2,
+            "width": 1,
+            "height": 1
+          }
+        },
+        {
+          "widget": {
+            "name": "filter_31",
             "queries": [
               {
                 "name": "options",
@@ -2877,16 +2942,16 @@
                 ]
               },
               "frame": {
-                "showTitle": true,
+                "showTitle": false,
                 "title": "Nationality"
               }
             }
           },
           "position": {
             "x": 5,
-            "y": 2,
+            "y": 3,
             "width": 1,
-            "height": 2
+            "height": 1
           }
         }
       ],
@@ -2895,7 +2960,19 @@
   ],
   "uiSettings": {
     "theme": {
-      "widgetHeaderAlignment": "CENTER"
+      "widgetHeaderAlignment": "CENTER",
+      "canvasBackgroundColor": {
+        "light": "#eef0f3",
+        "dark": "#1f2328"
+      },
+      "widgetBackgroundColor": {
+        "light": "#ffffff",
+        "dark": "#2a2f36"
+      },
+      "widgetBorderColor": {
+        "light": "#e2e5ea",
+        "dark": "#3a4049"
+      }
     }
   }
 }

@@ -4,16 +4,17 @@ from __future__ import annotations
 
 from common.lakeview import vega
 from common.lakeview.core import (
-    NEUTRAL,
-    S1,
-    S1_LIGHT,
-    S2,
-    S2_LIGHT,
-    S3,
-    S3_LIGHT,
-    S4,
-    S5,
-    S6,
+    BLUE,
+    BLUE_D,
+    BLUE_DL,
+    BLUE_L,
+    GREEN,
+    GREEN_D,
+    GREY,
+    LEAF,
+    LIME,
+    ORANGE,
+    ORANGE_L,
     Dash,
     _q,
     kpi_cards_sql,
@@ -21,23 +22,25 @@ from common.lakeview.core import (
 )
 
 # ============================================================ 3. RETAIL DEPOSIT (DEPOSIT)
-DEP_COLORS = {   # bảng màu chung (core.SERIES): CASA = S1, TD = S2, ISA = S3 ở mọi biểu đồ
-    "gauge": {"all": S1, "casa": S1, "tda": S2},
-    "ticker": {"bal": S3, "mavg": S1, "cust": S2},
-    "daily": S1,
-    "mom": {"1-CASA last year": S1_LIGHT, "1-CASA this year": S1,
-            "2-TD last year": S2_LIGHT, "2-TD this year": S2,
-            "3-ISA last year": S3_LIGHT, "3-ISA this year": S3},
-    "region": {"North": S1, "Central": S2, "South 1": S3, "South 2": S4, "South 3": S5,
-               "North 1": S1, "North 2": S6, "Others": NEUTRAL},
-    "term_bar": S1, "term_line": S2,
-    "casa": {"Active": S1, "Non-CASA": S2, "Dormant": NEUTRAL},
-    "studysave": S1,
+DEP_COLORS = {   # hệ màu thống nhất (core); năm trước = sắc nhạt cùng màu
+    "gauge": {"all": GREEN, "casa": BLUE, "tda": ORANGE},
+    "ticker": {"bal": GREEN, "mavg": BLUE, "cust": ORANGE},
+    "daily": GREEN,
+    "mom": {"1-CASA last year": ORANGE_L, "1-CASA this year": ORANGE,
+            "2-TD last year": BLUE_L, "2-TD this year": BLUE,
+            "3-ISA last year": BLUE_DL, "3-ISA this year": BLUE_D},
+    "region": {"North": BLUE_D, "Central": BLUE, "South 1": ORANGE, "South 2": ORANGE_L,
+               "South 3": LEAF, "North 1": GREEN_D, "North 2": GREEN, "Others": GREY},
+    "term_bar": GREEN, "term_line": LIME,
+    "casa": {"Active": GREEN, "Non-CASA": ORANGE, "Dormant": GREY},
+    "studysave": ORANGE,
 }
 
 
 NATIONALITIES = ["VIETNAMESE", "FOREIGN", "OTHER"]
 MONTHLY_TITLE = "Monthly Ending Balance - Year Comparison"   # API gốc: SUM(bal) cuối tháng
+
+
 
 
 def deposit_sql(catalog: str) -> dict[str, str]:
@@ -226,6 +229,7 @@ def deposit_dashboard(catalog: str) -> dict:
     Bộ lọc áp dụng theo grain từng visual (như dashboard gốc), không ép mọi filter cho mọi
     visual: Product -> Daily / Regional; Currency + Nationality -> Balance by Product."""
     d = Dash("retail_deposit", "Retail Deposit Performance")
+    d.glossy_style()   # cùng phong cách Overdue (core.Dash.glossy_style)
     d.param("report_date", "Report date", "DATE", "now/d")
     for p in ("region", "branch", "product", "currency", "nationality"):
         d.param(p, p.capitalize(), "STRING", "all")
@@ -255,20 +259,23 @@ def deposit_dashboard(catalog: str) -> dict:
     def header_and_filters(page_filters: tuple[str, ...]) -> None:
         """Header + bộ lọc. Mỗi bộ lọc tự gắn vào đúng các dataset có tham số đó (Product chỉ
         Daily / Regional; Currency + Nationality chỉ Balance by Product)."""
-        d.text("# Retail Deposit Performance\nUnit: USD 1,000", 0, 0, 3, 2)
-        d.param_filter("report_date", "Report date", "filter-date-picker", 3, 0)
+        # tiêu đề 1 hàng riêng, 6 bộ lọc nằm gọn trên 1 hàng ngay dưới
+        d.text("# Retail Deposit Performance\nUnit: USD 1,000", 0, 0, 6, 2)
+        d.param_filter("report_date", "Report date", "filter-date-picker", 0, 2)
         for i, n in enumerate(page_filters):
-            x, y = (4 + i, 0) if i < 2 else (3 + i - 2, 2)
+            x, y = 1 + i, 2
             d.param_filter(n, n.capitalize(), "filter-single-select", x, y,
                            options_ds=opt[n], options_col=n)
 
     # 1 trang: Overview & Performance rồi Customer & Product Insights (2 tab của bản gốc gộp lại)
-    Y = 2   # chừa 1 hàng cho bộ lọc
-    d.text("### Overview", 0, 2, 3)
+    Y = 2   # tiêu đề (hàng 0-1) + bộ lọc (hàng 2-3); Overview ở hàng 4
+    d.text("### Overview", 0, 4, 3)
     # Thẻ KPI (Custom Viz): giá trị + chênh lệch Last Day / Month / Year (thay ô + bảng)
     for i, (kpi, key) in enumerate([("ending_balance", "bal"), ("monthly_avg_balance", "mavg"),
                                     ("retail_customers", "cust")]):
-        d.custom_viz(ds["dep_kpi_cards"], "", vega.kpi_card(kpi, c["ticker"][key]),
+        d.custom_viz(ds["dep_kpi_cards"], "", vega.kpi_card(
+            kpi, c["ticker"][key], stacked=True, notes=False, center_head=True, compact=True,
+            label_prefix="vs "),
                      2 * i, 3 + Y, 2, 4)
     d.text("### Target Achievement", 0, 7 + Y)
     # Gauge bán nguyệt (Custom Viz) như bản gốc
@@ -279,27 +286,32 @@ def deposit_dashboard(catalog: str) -> dict:
                      2 * i, 8 + Y, 2, 4)
     d.text("### Balance Trend", 0, 12 + Y)
     d.custom_viz(ds["dep_daily30"], "Ending Balance - Last 30 Days", vega.bars(
-        "day", "balance", color=c["daily"], y_title="Balance (K USD)"), 0, 13 + Y, 6, 7)
+        "day", "balance", color=c["daily"], y_title="Balance (K USD)", glossy=True),
+        0, 13 + Y, 6, 7)
     d.custom_viz(ds["dep_monthly"], MONTHLY_TITLE, vega.grouped_stacked_years(
         "month", "_year", "_class", "ending_balance",
         {"1-CASA": c["mom"]["1-CASA this year"], "2-TD": c["mom"]["2-TD this year"],
          "3-ISA": c["mom"]["3-ISA this year"]}, series="series"), 0, 20 + Y, 6, 8)
     d.text("### Deposit Mix", 0, 28 + Y)
     d.custom_viz(ds["dep_region"], "Regional Deposit Distribution", vega.donut(
-        "region", "balance", c["region"]), 0, 29 + Y, 2, 7)
+        "region", "balance", c["region"], glossy=True, big=True), 0, 29 + Y, 2, 7)
     d.custom_viz(ds["dep_term"], "Deposit by Term and IR (in Month)", vega.dual_axis_combo(
         "tenor", "balance", "avg_interest", "Balance (K USD)", "Avg Interest (%)",
-        c["term_bar"], c["term_line"], x_sort=None, line_fmt=".2f"), 2, 29 + Y, 4, 7)
+        c["term_bar"], c["term_line"], x_sort=None, line_fmt=".2f", glossy=True), 2, 29 + Y, 4, 7)
     d.text("### Customer & Product Insights", 0, 36 + Y)
     d.custom_viz(ds["dep_casa_customer"], "CASA Customer Distribution", vega.donut(
-        "segment", "customers", c["casa"]), 0, 37 + Y, 2, 7)
+        "segment", "customers", c["casa"], glossy=True, big=True), 0, 37 + Y, 2, 7)
     d.custom_viz(ds["dep_studysave"], "Study Saving New open Account_ Accumulate by Month",
                  vega.bars("month", "cumulative_accounts", color=c["studysave"], labels=True,
-                           y_title="Accounts"), 2, 37 + Y, 4, 7)
-    d.table(ds["dep_by_product"], "Balance by Product (K USD)", [
-        ("product", "Balance by Product", "text"), ("ending_balance", "Ending Balance", "num"),
-        ("portion", "Portion (%)", "num"), ("diff_last_day", "+/- Last Day", "num"),
-        ("diff_last_month", "+/- Last Month", "num"),
-        ("diff_last_year", "+/- Last Year", "num")], 0, 44 + Y, 6, 9)
+                           y_title="Accounts", glossy=True), 2, 37 + Y, 4, 7)
+    # Bảng Custom Viz (chỉnh được font / màu): dòng nhóm to, xanh; tên nhóm hiển thị rõ nghĩa
+    d.custom_viz(ds["dep_by_product"], "Deposit Balance by Product (K USD)", vega.product_table(
+        "product", "level",
+        [("ending_balance", "Ending Balance", ",.0f"), ("portion", "Portion (%)", ".1f"),
+         ("diff_last_day", "+/- Last Day", ",.0f"), ("diff_last_month", "+/- Last Month", ",.0f"),
+         ("diff_last_year", "+/- Last Year", ",.0f")],
+        rename={"1-CASA": "1 - CASA", "2-TD": "2 - Time Deposit",
+                "3-ISA": "3 - Individual Savings", "GRAND TOTAL": "Grand Total"},
+        accent=c["daily"]), 0, 44 + Y, 6, 9)
     header_and_filters(("region", "branch", "product", "currency", "nationality"))
     return d.to_json()
