@@ -181,15 +181,41 @@ def test_concurrent_reader_sees_old_or_new_batch_never_mixed_or_empty(spark, cle
 
 
 def test_view_sql_kinds():
-    daily = sv.serving_view_sql("c", "dep_mart_daily", ["as_of_date", "batch_id"])
+    daily = sv.serving_view_body("c", "dep_mart_daily", ["as_of_date", "batch_id"])
     assert "max_by(p.run_id, p.published_at)" in daily
     # chỉ chọn batch có mặt trong snapshot bảng đang đọc (đọc đồng thời không ra rỗng)
     assert "SELECT DISTINCT as_of_date, batch_id FROM c.gold.dep_mart_daily" in daily
-    sql = sv.serving_view_sql("c", "core_fact_transaction", ["txn_id", "batch_id"])
+    sql = sv.serving_view_body("c", "core_fact_transaction", ["txn_id", "batch_id"])
     assert "IN (SELECT run_id FROM c.ops.published_batches)" in sql
     assert "`batch_id`" not in sql
-    from lakehouse.pipelines.gold import PUBLISHED_TABLES
-    assert set(PUBLISHED_TABLES) == set(sv.TABLE_KIND)
+
+
+def test_views_recreated_only_when_definition_changes(spark, clean):
+    t = "dep_mart_daily"
+    sv.write_batch(_mart(spark, D1, 1.0), "", t, "b1", day_s=D1)
+    _activate(spark, D1, "b1", f"{D1} 07:00:00")
+    first = sv.create_serving_views(spark, "")
+    assert t in first.present and t in first.changed
+    again = sv.create_serving_views(spark, "")
+    assert t in again.present and t not in again.changed      # cùng định nghĩa -> bỏ qua
+    spark.sql(f"ALTER TABLE gold.{t} ADD COLUMNS (new_col STRING)")
+    assert t in sv.create_serving_views(spark, "").changed    # cột mới -> tạo lại view
+    assert "new_col" in spark.table(f"gold_serving.{t}").columns
+
+
+def test_cleanup_after_activation_skips_daily_tables_without_stale_batches(spark, clean):
+    t = "dep_mart_daily"
+    sv.write_batch(_mart(spark, D1, 1.0), "", t, "b1", day_s=D1)
+    _activate(spark, D1, "b1", f"{D1} 07:00:00")
+    cleaned = sv.cleanup_after_activation(spark, "", D1, "b1")
+    assert t not in cleaned                                  # publish lần đầu: không DELETE
+    sv.write_batch(_mart(spark, D1, 2.0), "", t, "b2", day_s=D1)
+    _activate(spark, D1, "b2", f"{D1} 08:00:00")
+    sv.write_batch(_mart(spark, D1, 3.0), "", t, "b3", day_s=D1)
+    _activate(spark, D1, "b3", f"{D1} 09:00:00")
+    assert t in sv.cleanup_after_activation(spark, "", D1, "b3")
+    batches = {r[0] for r in spark.table(f"gold.{t}").select("batch_id").distinct().collect()}
+    assert batches == {"b2", "b3"}                           # giữ batch đang dùng + batch trước
 
 
 def test_overdue_calendar_only_published_dates(spark, clean):

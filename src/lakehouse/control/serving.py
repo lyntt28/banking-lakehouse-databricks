@@ -13,7 +13,7 @@ Cách làm:
     3. Người đọc (dashboard, view, ML) đọc schema `gold_serving`: view lọc đúng batch đang dùng.
     4. Sau khi kích hoạt mới dọn: xoá batch lỗi + batch cũ hơn batch đang dùng ngay trước. Giữ
        batch ngay trước để truy vấn đang chạy với con trỏ cũ vẫn đọc đủ (Delta không chụp
-       snapshot nhiều bảng cùng lúc, xem serving_view_sql).
+       snapshot nhiều bảng cùng lúc, xem serving_view_body).
 
 Batch lỗi giữa chừng: chưa kích hoạt -> vô hình với người đọc; rollback (RESTORE) vẫn dọn nó.
 
@@ -23,10 +23,15 @@ hoạt có thể lấy batch mới của bảng này + batch trước của bả
 
 from __future__ import annotations
 
+import hashlib
+from dataclasses import dataclass
+
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
+from lakehouse.common.dates import check_date
 from lakehouse.common.names import fq
+from lakehouse.control.gold_tables import TABLE_KIND
 
 BATCH_COL = "batch_id"
 # Dòng đánh dấu "batch này đã ghi vào bảng" (bảng daily / snapshot), ghi CÙNG commit với dữ liệu.
@@ -36,20 +41,7 @@ MARKER_COL = "_batch_marker"
 HIDDEN_COLS = {BATCH_COL, MARKER_COL}
 LEGACY_BATCH = "legacy"
 
-# daily   : 1 snapshot / ngày (as_of_date). Batch đang dùng của ngày = batch mới nhất ngày đó.
-# snapshot: cả bảng tính lại mỗi batch. Batch đang dùng = batch mới nhất toàn bảng.
-# append  : fact bất biến (MERGE insert-only). Thấy mọi dòng thuộc batch đã kích hoạt.
-TABLE_KIND = {
-    "dim_date": "snapshot", "dim_branch": "snapshot", "dim_product": "snapshot",
-    "dim_customer": "snapshot", "loan_fact_daily": "daily", "core_fact_transaction": "append",
-    "loan_mart_overdue_daily": "daily", "loan_mart_npl_daily": "snapshot",
-    "dep_mart_daily": "daily", "cust_mart_360": "snapshot", "card_mart_kpi_daily": "daily",
-    "card_mart_spend_mix": "daily", "card_mart_kpi_monthly": "daily", "dep_mart_trend": "daily",
-    "dep_mart_by_tenor": "daily", "dep_mart_casa_customer": "daily",
-    "dep_mart_new_accounts": "daily", "card_mart_overdue_daily": "daily",
-    "dep_mart_monthly": "daily", "dim_card": "snapshot", "fact_deposit_daily": "daily",
-    "fact_card_daily": "daily", "fact_card_transaction": "append",
-}
+# Loại batch của từng bảng: control/gold_tables.py (snapshot | daily | append).
 
 
 def _pointer(catalog: str) -> str:
@@ -66,8 +58,8 @@ def latest_batch_sql(catalog: str) -> str:
     return f"(SELECT max_by(run_id, published_at) FROM {_pointer(catalog)})"
 
 
-def serving_view_sql(catalog: str, table: str, columns: list[str]) -> str:
-    """View đọc batch đang dùng của bảng Gold (bỏ cột batch_id).
+def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
+    """SELECT của view đọc batch đang dùng của bảng Gold (bỏ cột batch_id).
 
     Đọc đồng thời: 1 truy vấn đọc 2 bảng Delta (bảng Gold + con trỏ) nhưng Delta KHÔNG chụp 2
     bảng cùng thời điểm. Nếu chỉ join "batch mới nhất trong con trỏ" thì có thể ra RỖNG:
@@ -75,7 +67,6 @@ def serving_view_sql(catalog: str, table: str, columns: list[str]) -> str:
     dọn). Vì vậy view chọn batch kích hoạt mới nhất CÓ MẶT trong chính snapshot bảng Gold đang
     đọc, và `cleanup_superseded` giữ lại batch đang dùng ngay trước -> luôn thấy trọn 1 batch."""
     src = fq(catalog, "gold", table)
-    view = fq(catalog, "gold_serving", table)
     ptr = _pointer(catalog)
     cols = ", ".join(f"s.`{c}`" for c in columns if c not in HIDDEN_COLS)
     data_only = (f" AND NOT coalesce(s.{MARKER_COL}, false)" if MARKER_COL in columns else "")
@@ -94,22 +85,58 @@ def serving_view_sql(catalog: str, table: str, columns: list[str]) -> str:
     else:
         body = (f"SELECT {cols} FROM {src} s WHERE s.{BATCH_COL} IN "
                 f"(SELECT run_id FROM {_pointer(catalog)})")
-    return f"CREATE OR REPLACE VIEW {view} AS {body}"
+    return body
 
 
-def create_serving_views(spark, catalog: str) -> list[str]:
-    """Tạo / cập nhật mọi view gold_serving.* (chạy sau publish: bảng mới có thể thêm cột)."""
+# Hash câu SQL lưu trong TBLPROPERTIES của view -> chỉ CREATE lại khi định nghĩa đổi (cột mới,
+# code đổi). Mỗi ngày publish không phải tạo lại ~25 view + truy vấn kiểm tra từng view.
+VIEW_HASH_PROP = "lakehouse.sql_hash"
+
+
+def _sql_hash(sql: str) -> str:
+    return hashlib.sha256(sql.encode()).hexdigest()[:16]
+
+
+def _view_hash(spark, view: str) -> str | None:
+    if not spark.catalog.tableExists(view):
+        return None
+    props = {r[0]: r[1] for r in spark.sql(f"SHOW TBLPROPERTIES {view}").collect()}
+    return props.get(VIEW_HASH_PROP)
+
+
+def ensure_view(spark, view: str, body: str) -> bool:
+    """CREATE OR REPLACE VIEW khi định nghĩa khác bản đang có. Trả về True nếu đã tạo lại."""
+    digest = _sql_hash(body)
+    if _view_hash(spark, view) == digest:
+        return False
+    spark.sql(f"CREATE OR REPLACE VIEW {view} "
+              f"TBLPROPERTIES ('{VIEW_HASH_PROP}' = '{digest}') AS {body}")
+    return True
+
+
+@dataclass(frozen=True)
+class ViewRefresh:
+    present: list[str]   # bảng Gold đã có view gold_serving
+    changed: list[str]   # view vừa được tạo / thay (cần kiểm tra lại)
+
+
+def create_serving_views(spark, catalog: str) -> ViewRefresh:
+    """Tạo / cập nhật view gold_serving.* có định nghĩa đổi (chạy sau publish: bảng mới có thể
+    thêm cột) + view lịch báo cáo của từng dashboard."""
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {fq(catalog, 'gold_serving')}")
-    done = []
+    present, changed = [], []
     for t in TABLE_KIND:
         src = fq(catalog, "gold", t)
         if spark.catalog.tableExists(src):
-            spark.sql(serving_view_sql(catalog, t, spark.table(src).columns))
-            done.append(t)
+            body = serving_view_body(catalog, t, spark.table(src).columns)
+            if ensure_view(spark, fq(catalog, "gold_serving", t), body):
+                changed.append(t)
+            present.append(t)
     for name, table in CALENDARS.items():
-        if table in done:
-            spark.sql(calendar_view_sql(catalog, name))
-    return done
+        if table in present and ensure_view(spark, fq(catalog, "gold_serving", name),
+                                            calendar_view_body(catalog, name)):
+            changed.append(name)
+    return ViewRefresh(present, changed)
 
 
 def ensure_batch_column(spark, catalog: str, table: str) -> None:
@@ -202,26 +229,61 @@ def is_activated(spark, catalog: str, batch_id: str) -> bool:
 KEEP_BATCHES = 2   # batch đang dùng + batch đang dùng ngay trước (cho truy vấn đang chạy)
 
 
-def cleanup_superseded(spark, catalog: str, table: str, day_s: str, batch_id: str) -> None:
+def kept_batches(spark, catalog: str, batch_id: str, day_s: str | None = None) -> set[str]:
+    """Batch được giữ: KEEP_BATCHES batch kích hoạt mới nhất (của ngày `day_s`, hoặc toàn bảng
+    nếu None) + batch vừa kích hoạt."""
+    where = f"WHERE as_of_date = DATE'{check_date(day_s)}' " if day_s else ""
+    rows = spark.sql(f"SELECT run_id FROM {_pointer(catalog)} {where}"
+                     f"ORDER BY published_at DESC LIMIT {KEEP_BATCHES}").collect()
+    return {r.run_id for r in rows} | {batch_id}
+
+
+def stale_batches_of_day(spark, catalog: str, day_s: str, keep: set[str]) -> set[str]:
+    """Batch của ngày `day_s` có thể còn dòng trong bảng daily mà không được giữ: mọi lần chạy
+    Gold của ngày đó (kể cả lỗi) + batch từng kích hoạt (kể cả 'legacy'), trừ `keep`.
+    Rỗng (ngày publish lần đầu, không lỗi) -> bảng daily không có gì để dọn."""
+    day = check_date(day_s)
+    runs = fq(catalog, "ops", "pipeline_runs")
+    sql = f"SELECT run_id FROM {_pointer(catalog)} WHERE as_of_date = DATE'{day}'"
+    if spark.catalog.tableExists(runs):
+        sql += f" UNION SELECT run_id FROM {runs} WHERE layer = 'gold' AND as_of_date = DATE'{day}'"
+    return {r.run_id for r in spark.sql(sql).collect()} - keep
+
+
+def cleanup_superseded(spark, catalog: str, table: str, day_s: str, batch_id: str,
+                       keep: set[str] | None = None) -> None:
     """Sau khi kích hoạt: xoá batch lỗi (chưa từng kích hoạt) và batch cũ hơn batch đang dùng
     ngay trước. Giữ batch ngay trước: truy vấn đang chạy có thể vẫn đọc con trỏ cũ (xem
-    serving_view_sql); lần publish sau của ngày đó sẽ dọn nó. `batch_id` (batch vừa kích hoạt)
-    luôn nằm trong số được giữ."""
+    serving_view_body); lần publish sau sẽ dọn nó. `batch_id` (batch vừa kích hoạt) luôn được
+    giữ. `keep` tính sẵn (cleanup_after_activation) để không truy vấn con trỏ cho từng bảng."""
     target = fq(catalog, "gold", table)
-    if not spark.catalog.tableExists(target):
-        return
-    ptr = _pointer(catalog)
     kind = TABLE_KIND[table]
-    if kind == "append":   # fact bất biến, dòng của batch cũ vẫn là dữ liệu đúng -> giữ
-        return
-    where = f"WHERE as_of_date = DATE'{day_s}' " if kind == "daily" else ""
-    # Delta không cho subquery trong DELETE -> đọc danh sách batch cần giữ trước
-    keep = {r.run_id for r in spark.sql(f"SELECT run_id FROM {ptr} {where}"
-                                        f"ORDER BY published_at DESC LIMIT {KEEP_BATCHES}")
-            .collect()} | {batch_id}
+    if kind == "append" or not spark.catalog.tableExists(target):
+        return   # append: fact bất biến, dòng của batch cũ vẫn là dữ liệu đúng -> giữ
+    if keep is None:
+        keep = kept_batches(spark, catalog, batch_id, day_s if kind == "daily" else None)
     keep_sql = ", ".join(f"'{b}'" for b in sorted(keep))
-    scope = f"as_of_date = DATE'{day_s}' AND " if kind == "daily" else ""
+    scope = f"as_of_date = DATE'{check_date(day_s)}' AND " if kind == "daily" else ""
     spark.sql(f"DELETE FROM {target} WHERE {scope}{BATCH_COL} NOT IN ({keep_sql})")
+
+
+def cleanup_after_activation(spark, catalog: str, day_s: str, batch_id: str) -> list[str]:
+    """Dọn batch cũ của mọi bảng Gold sau khi kích hoạt. Trả về các bảng đã chạy DELETE.
+
+    - snapshot: batch mới thay cả bảng -> luôn dọn batch cũ.
+    - daily: chỉ dọn khi ngày đó có batch cũ / batch lỗi (`stale_batches_of_day`); ngày publish
+      lần đầu (trường hợp hằng ngày) không phải chạy DELETE nào.
+    - append: không dọn."""
+    keep_all = kept_batches(spark, catalog, batch_id)
+    keep_day = kept_batches(spark, catalog, batch_id, day_s)
+    daily_stale = bool(stale_batches_of_day(spark, catalog, day_s, keep_day))
+    cleaned = []
+    for t, kind in TABLE_KIND.items():
+        if kind == "snapshot" or (kind == "daily" and daily_stale):
+            cleanup_superseded(spark, catalog, t, day_s, batch_id,
+                               keep_all if kind == "snapshot" else keep_day)
+            cleaned.append(t)
+    return cleaned
 
 
 # ---------------------------------------------------------------- reporting calendar (Overdue)
@@ -235,7 +297,7 @@ CALENDARS = {OVERDUE_CALENDAR: "card_mart_overdue_daily", DEPOSIT_CALENDAR: "dep
 
 def published_dates_sql(catalog: str, table: str) -> str:
     """Ngày có batch ĐÃ KÍCH HOẠT và có mặt trong snapshot bảng Gold (cùng điều kiện với
-    `serving_view_sql` daily) -> chỉ ngày publish thành công, không phải mọi ngày ở landing /
+    `serving_view_body` daily) -> chỉ ngày publish thành công, không phải mọi ngày ở landing /
     Bronze. Chỉ đọc 2 cột (as_of_date, batch_id) của bảng Gold + con trỏ (nhỏ)."""
     src = fq(catalog, "gold", table)
     return (f"SELECT DISTINCT p.as_of_date FROM {_pointer(catalog)} p "
@@ -270,11 +332,5 @@ FROM d c JOIN d p ON p.as_of_date <= c.as_of_date
 GROUP BY c.as_of_date""".strip()
 
 
-def calendar_view_sql(catalog: str, name: str) -> str:
-    view = fq(catalog, "gold_serving", name)
-    body = report_calendar_body(published_dates_sql(catalog, CALENDARS[name]))
-    return f"CREATE OR REPLACE VIEW {view} AS {body}"
-
-
-def overdue_calendar_view_sql(catalog: str) -> str:
-    return calendar_view_sql(catalog, OVERDUE_CALENDAR)
+def calendar_view_body(catalog: str, name: str) -> str:
+    return report_calendar_body(published_dates_sql(catalog, CALENDARS[name]))

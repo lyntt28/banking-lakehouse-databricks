@@ -13,9 +13,9 @@ Nhóm (tạo ở Account Console / SCIM, code chỉ GRANT):
                       nhạy cảm (cấp theo view, không cấp SELECT cả schema)
 
 Người đọc KHÔNG đọc bảng `gold` trực tiếp: bảng gold chứa cả dòng của batch đang ghi / batch cũ
-chưa dọn (lakehouse/control/serving.py). Chỉ view gold_serving lọc đúng batch đã kích hoạt. View Unity
-Catalog chạy bằng quyền chủ view, còn row filter / column mask trên bảng gốc vẫn tính theo
-người đang truy vấn -> lọc chi nhánh + che PII vẫn áp dụng khi đọc qua view.
+chưa dọn (lakehouse/control/serving.py). Chỉ view gold_serving lọc đúng batch đã kích hoạt.
+View Unity Catalog chạy bằng quyền chủ view, còn row filter / column mask trên bảng gốc vẫn tính
+theo người đang truy vấn -> lọc chi nhánh + che PII vẫn áp dụng khi đọc qua view.
 
 Least privilege: SELECT cấp theo BẢNG ở TABLE_GRANTS, schema chỉ cấp USE SCHEMA cho nhóm
 đọc giới hạn. Bảng mới thêm vào gold/ops mặc định KHÔNG lộ cho branch_users / risk_analysts.

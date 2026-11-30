@@ -498,7 +498,8 @@ def test_5d_serving_view_failure_marks_run_failed(spark, published, monkeypatch)
     from lakehouse.pipelines.gold import GoldConfig, ServingViewsInvalid
     from lakehouse.pipelines.gold import run as gold_run
 
-    monkeypatch.setattr(pg.sv, "create_serving_views", lambda spark, catalog: [])
+    monkeypatch.setattr(pg.sv, "create_serving_views",
+                        lambda spark, catalog: pg.sv.ViewRefresh([], []))
     with pytest.raises(ServingViewsInvalid):
         gold_run(spark, GoldConfig(catalog="", as_of_date=D2))
     last = spark.sql("SELECT status, message FROM ops.pipeline_runs WHERE layer = 'gold' "
