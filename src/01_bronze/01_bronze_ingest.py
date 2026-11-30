@@ -65,7 +65,8 @@ for src in SOURCES:
     # theo lịch sử -> mỗi lần đếm là 1 lần quét toàn bảng)
     n = rows_ingested(q.recentProgress)
     results.append((src.table, n))
-    print(f"{target:<45} {n:>10,} new rows")
+    shown = "?" if n is None else f"{n:,}"     # None: stream không báo số dòng
+    print(f"{target:<45} {shown:>10} new rows")
 
 # COMMAND ----------
 

@@ -9,6 +9,7 @@ Nguyên tắc Bronze:
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
 
 from pyspark.sql import Column, DataFrame
@@ -72,8 +73,23 @@ def add_bronze_metadata(df: DataFrame, path: Column) -> DataFrame:
     )
 
 
-def rows_ingested(progress: list) -> int:
+def _input_rows(p) -> int | None:
+    """numInputRows của 1 progress: dict (Spark cổ điển), object có thuộc tính hoặc chỉ có
+    `.json` (Spark Connect / serverless, thuộc tính có thể là None). Không đọc được -> None."""
+    getters = (lambda: p["numInputRows"], lambda: p.numInputRows,
+               lambda: json.loads(p.json)["numInputRows"])
+    for get in getters:
+        try:
+            v = get()
+        except (KeyError, AttributeError, TypeError, ValueError):
+            continue
+        if v is not None:
+            return int(v)
+    return None
+
+
+def rows_ingested(progress: list) -> int | None:
     """Tổng số dòng vừa nạp từ `StreamingQuery.recentProgress` (thay cho count() cả bảng Bronze).
-    Spark cổ điển trả list dict; Spark Connect (serverless) trả object có thuộc tính."""
-    return sum(int(p["numInputRows"] if isinstance(p, dict) else p.numInputRows)
-               for p in progress)
+    Chỉ để hiển thị: 1 progress không đọc được số dòng -> None (không làm hỏng task Bronze)."""
+    counts = [_input_rows(p) for p in progress]
+    return None if None in counts else sum(counts)
