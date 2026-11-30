@@ -10,6 +10,7 @@ name: CD
 #   DATABRICKS_HOST       workspace URL
 #   DATABRICKS_CLIENT_ID  application ID của service principal DEPLOY (OIDC)
 #   DATABRICKS_RUN_AS_SP  application ID của service principal CHẠY job (runtime, khác deploy)
+#   ALERT_EMAIL           email nhận cảnh báo job lỗi (thiếu -> FAIL, không deploy với email mặc định)
 # Chỉ dùng OIDC (không PAT): federation policy trên SP deploy với
 #   issuer  https://token.actions.githubusercontent.com
 #   subject repo:<owner>/<repo>:environment:test   (và ...:environment:prod)
@@ -71,13 +72,15 @@ jobs:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       RUN_AS_SP: ${{ secrets.DATABRICKS_RUN_AS_SP }}
+      # Email cảnh báo: truyền vào bundle qua biến môi trường (không chèn thẳng vào lệnh)
+      BUNDLE_VAR_notification_email: ${{ secrets.ALERT_EMAIL }}
       WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@v1.28.0
       - name: Require OIDC config (fail, không skip)
         run: |
-          for v in DATABRICKS_HOST DATABRICKS_CLIENT_ID RUN_AS_SP; do
+          for v in DATABRICKS_HOST DATABRICKS_CLIENT_ID RUN_AS_SP BUNDLE_VAR_notification_email; do
             [ -n "${!v}" ] || { echo "::error::environment 'test' thiếu $v"; exit 1; }
           done
           echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"
@@ -109,19 +112,21 @@ jobs:
     runs-on: ubuntu-latest
     environment: prod            # Required reviewers -> chờ người duyệt
     permissions:
-      contents: read
+      contents: write   # tạo tag release prod-* (điểm để rollback, xem rollback.yml)
       id-token: write
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       RUN_AS_SP: ${{ secrets.DATABRICKS_RUN_AS_SP }}
+      # Email cảnh báo: truyền vào bundle qua biến môi trường (không chèn thẳng vào lệnh)
+      BUNDLE_VAR_notification_email: ${{ secrets.ALERT_EMAIL }}
       WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@v1.28.0
       - name: Require OIDC config (fail, không skip)
         run: |
-          for v in DATABRICKS_HOST DATABRICKS_CLIENT_ID RUN_AS_SP; do
+          for v in DATABRICKS_HOST DATABRICKS_CLIENT_ID RUN_AS_SP BUNDLE_VAR_notification_email; do
             [ -n "${!v}" ] || { echo "::error::environment 'prod' thiếu $v"; exit 1; }
           done
           echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"
@@ -132,7 +137,15 @@ jobs:
         run: |
           databricks bundle validate -t prod --var run_as_sp="$RUN_AS_SP"
           databricks bundle deploy -t prod --var run_as_sp="$RUN_AS_SP"
+      - name: Tag release (prod-YYYYMMDD-HHMM-<sha>)
+        id: tag
+        run: |
+          tag="prod-$(TZ=Asia/Ho_Chi_Minh date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          git tag "$tag" "$GITHUB_SHA"
+          git push origin "$tag"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Summary
         run: |
           echo "## Deployed to prod" >> "$GITHUB_STEP_SUMMARY"
-          echo "Commit \`${GITHUB_SHA::7}\`, smoke test passed on test. Job runs on its schedule." >> "$GITHUB_STEP_SUMMARY"
+          echo "Commit \`${GITHUB_SHA::7}\`, tag \`${{ steps.tag.outputs.tag }}\`, smoke test passed on test. Job runs on its schedule." >> "$GITHUB_STEP_SUMMARY"
+          echo "Rollback: Actions -> Rollback prod -> chọn tag prod-* trước đó." >> "$GITHUB_STEP_SUMMARY"
