@@ -188,10 +188,17 @@ ngày, khoảng `[valid_from, valid_to]` không chồng lấn → as-of join ra 
   (không có account group) – chưa được enforce thật.
 
 ## Quan sát
-- `ops.task_runs`: từng bước (file_manifest, silver:<bảng>, gold:build_stage, gold:gate,
-  gold:publish) với thời gian, số dòng, lỗi. `ops.file_manifest`: file về / thiếu / gửi nhiều lần.
+- `ops.task_runs`: từng bước (file_manifest, silver:<bảng>, silver:record_dq, silver:gate,
+  silver:publish, gold:build_stage, gold:gate, gold:publish, gold:cleanup, gold:serving_views)
+  với thời gian, số dòng, lỗi. `ops.file_manifest`: file về / thiếu / gửi nhiều lần.
 - Log driver: mỗi dòng là JSON (`event`, `run_id`, `as_of_date`, ...) – lọc theo `run_id`.
 - Dashboard **Lakehouse Operations Monitor** (`dashboards/ops_monitor.lvdash.json`).
+- Job **`banking_monitor_daily`** (`src/00_setup/06_monitor.py`, prod 11:15 giờ VN), độc lập
+  với job daily, chỉ đọc `ops.*`; có vấn đề -> FAILED -> email:
+  - `freshness`: batch Gold mới nhất cũ hơn `max_gold_age_days` (prod 1) -> job daily lỗi / trễ /
+    không chạy. Xem `ops.pipeline_runs` của ngày thiếu.
+  - `dq_spike`: tỷ lệ lỗi 1 rule mới nhất >= 0.5% và > 2x trung vị 7 lần trước -> nguồn có thể
+    đang hỏng dần dù chưa vượt ngưỡng dừng. Xem `ops.dq_results` / `ops.dq_quarantine` của rule.
 - Xử lý sự cố: `docs/incident_runbook.md`.
 
 ## Trạng thái kiểm chứng

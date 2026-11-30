@@ -105,3 +105,18 @@ resources:
           notebook_task:
             notebook_path: ../src/04_ml/01_insurance_cross_sell.py
           # thư viện cài bằng %pip ở đầu notebook (serverless notebook task)
+
+    # Giám sát độc lập job daily: Gold cũ / DQ tăng đột biến -> FAILED -> email (test/prod)
+    banking_monitor_daily:
+      name: banking_monitor_daily
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: max_gold_age_days
+          default: ${var.max_gold_age_days}
+      tasks:
+        - task_key: monitor
+          notebook_task:
+            notebook_path: ../src/00_setup/06_monitor.py
+          max_retries: 0

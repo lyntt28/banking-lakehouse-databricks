@@ -147,8 +147,11 @@ Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD 
 - **CI/CD** — ruff + pytest on every PR; bundle validation; dev → test → prod deploy.
 
 ## CI/CD
-- **CI** (`.github/workflows/ci.yml`, every PR): ruff, unit + integration pytest on local Spark,
-  Vega-Lite compile; `bundle validate` only once `CD_ENABLED=true` (shows as skipped before).
+- **CI** (`.github/workflows/ci.yml`, every PR): gitleaks secret scan over the full git history,
+  ruff, unit + integration pytest on local Spark, Vega-Lite compile; `bundle validate` only once
+  `CD_ENABLED=true` (shows as skipped before).
+- **Monitoring**: job `banking_monitor_daily`, independent of the daily job, fails (→ email) when
+  Gold is stale or a DQ rule's failure rate spikes against its own history (`docs/runbook.md`).
 - **CD** (`.github/workflows/cd.yml`, push to `main`): tests → deploy bundle to `test` and run the daily job there (DQ gate and reconciliation failures stop the pipeline) → wait for approval → deploy to `prod`. Only `prod` has a schedule (06:30 Asia/Ho_Chi_Minh).
 - One-time setup in GitHub → Settings → Environments: create `ci`, `test` and `prod`; add secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` (deploy service principal, **OIDC only**, federation policy for `repo:<owner>/<repo>:environment:<env>`) and, for `test`/`prod`, `DATABRICKS_RUN_AS_SP` (separate runtime service principal used as `run_as`); add *Required reviewers* to `prod`. Then set repo variable `CD_ENABLED=true`.
 - `CD_ENABLED` unset → deploy jobs show as **skipped** (demo mode, nothing deployed). Set → missing config **fails** the run; prod only deploys after the smoke test on `test` succeeded.
@@ -209,6 +212,7 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 | CD test → approval → prod | Code only — not yet run against a workspace |
 | Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits) |
 | MLflow cross-sell model | Code + unit tests — no tracked run yet |
+| Monitoring job (Gold freshness, DQ spikes) | Code + tests; scheduled in prod only, not yet run on a workspace |
 | Liquid clustering / OPTIMIZE | Code only — no before/after numbers yet |
 | Parallel Silver checks + Gold publish | Code, off by default (job parameter `parallel=false`) — to measure on Databricks |
 | Azure ADLS + Terraform, Streaming AML | Planned |
