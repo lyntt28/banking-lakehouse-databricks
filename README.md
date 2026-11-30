@@ -200,16 +200,16 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 ## Status (honest)
 | Area | Status |
 |---|---|
-| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), 40 business dates loaded (2025-11-30 → 2026-11-28) |
+| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), rebuilt from scratch with the current code on 2026-11-30: 40 business dates (2025-11-30 → 2026-11-28) |
 | 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Running** on the dev workspace, deployed by the bundle |
-| Dashboard query cost | **Measured** — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)); cold first runs are warehouse start-up / cache, not SQL |
+| Dashboard query cost | **Measured** — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)). SQL only: before / after query sets differ (31 vs 34 datasets) and browser page load was not measured |
 | CI (ruff, pytest, Vega-Lite compile) | **Running** on GitHub Actions; `bundle validate` skipped until `CD_ENABLED=true` |
 | CD test → approval → prod | Code only — not yet run against a workspace |
 | Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits) |
-| MLflow cross-sell model | Code + unit tests — no tracked run yet |
-| Monitoring job (Gold freshness, DQ spikes) | Code + tests; scheduled in prod only, not yet run on a workspace |
+| MLflow cross-sell model | **Ran** on dev (2026-11-30): ROC AUC 0.76, PR AUC 0.24 at a 7.3% base rate, lift 3.7× in the top 10% (random split). Out-of-time score needs feature snapshots ≥ 90 days old — not available yet |
+| Monitoring job (Gold freshness, DQ spikes) | **Ran** on dev: failed as intended while Gold was 16 days old, passed once the daily runs caught up; scheduled in prod only |
 | Liquid clustering / OPTIMIZE | Code only — no before/after numbers yet |
-| Parallel Silver checks + Gold publish | Code, off by default (job parameter `parallel=false`) — to measure on Databricks |
+| Parallel Silver checks + Gold publish | **Measured** on dev: ~12% less time per date than `parallel=false` (14 dates, no failures), see [ETL benchmark](docs/benchmark_etl.md); still off by default |
 | Azure ADLS + Terraform, Streaming AML | Planned |
 
 **Known limit:** atomic publish is atomic per table: a reader sees the whole old or the
@@ -227,7 +227,7 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Gold card marts (daily, spend mix, monthly MoM/YoY + % target) and reconciliation with source summary files (card KPI, deposit_summary)
 - [x] Deposit marts (trend D-1/M-1/Y-1, tenor, CASA customers, Study Saving new accounts) + 13-month history generation and backfill notebook
 - [x] 3 business AI/BI dashboards (Card Business, Card Overdue Tracking, Retail Deposit) + Operations Monitor generated as code, opened on the dev workspace; redesigned with one shared style and palette (`Dash.glossy_style`, `vega.py`)
-- [x] Gold ML feature table + insurance cross-sell propensity model (MLflow, UC registry, scored list) — run on Databricks pending
+- [x] Gold ML feature table + insurance cross-sell propensity model (MLflow, UC registry, scored list) — ✅ ran on Databricks
 - [x] CD: main → test (deploy + smoke test that must reprocess the latest day through both gates and Gold publish) → manual approval → prod, OIDC auth only (needs GitHub environments + secrets; optional `DATABRICKS_WAREHOUSE_ID` variable for non-Free-Edition workspaces) — not yet run against a workspace
 - [x] Unity Catalog governance as code: RBAC grants (readers only see `gold_serving` views), PII column masks + tags, branch row filter (dry-run on Free Edition)
 - [x] Atomic Gold publish: batch IDs + activation pointer (`ops.published_batches`), serving views, rollback only before activation, shared writer lock across jobs (ADR-012) — integration-tested on local Delta, ✅ ran on Databricks
@@ -235,6 +235,6 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Dashboard refactor (Overdue, Deposit, Card): reporting calendars, point-in-time date logic, stock vs flow + completeness flags, incremental monthly marts, Overdue Silver↔Gold recon, targets by customer type / growth targets (ADR-013..015)
 - [x] Star schema for deposit and card (dim_card, 3 new facts; marts read facts) (ADR-016)
 - [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI and emitted as Custom Viz widgets by the generator (ADR-017)
-- [x] Code organisation: layered `lakehouse` package with enforced import direction, Gold table registry + one function per step, Silver DQ outputs written once per day, measured post-activation steps (ADR-018..020) — integration-tested locally, Databricks run pending
+- [x] Code organisation: layered `lakehouse` package with enforced import direction, Gold table registry + one function per step, Silver DQ outputs written once per day, measured post-activation steps (ADR-018..020) — ✅ ran on Databricks, −27% per date ([ETL benchmark](docs/benchmark_etl.md))
 - [ ] Azure Databricks deployment (ADLS Gen2, Terraform, service principal)
 - [ ] Streaming AML alerts
