@@ -117,3 +117,80 @@ def test_gold_gap_detected():
     assert_no_gold_gap(["2026-11-03"], "2026-11-03")   # chỉ nợ ngày mới nhất: OK
     with pytest.raises(GoldGap, match="2026-11-02"):
         assert_no_gold_gap(["2026-11-02", "2026-11-03"], "2026-11-03")
+
+
+def _daily_with_state(monkeypatch, *, silver_wm, corrections, gold_missing):
+    """daily._run với trạng thái giả (không cần Spark): ghi lại các ngày Silver / Gold chạy."""
+    from lakehouse.pipelines import daily
+
+    calls = []
+    monkeypatch.setattr(daily.silver, "ensure_tables", lambda spark, cfg: None)
+    monkeypatch.setattr(daily, "watermark", lambda spark, catalog, layer: silver_wm)
+    monkeypatch.setattr(daily, "_plan", lambda spark, cfg, wm: [])
+    monkeypatch.setattr(daily, "find_corrections", lambda spark, cfg: corrections)
+    monkeypatch.setattr(daily, "gold_missing_days", lambda spark, catalog: gold_missing)
+    monkeypatch.setattr(daily.silver, "run",
+                        lambda spark, cfg: calls.append(("silver", cfg.as_of_date)) or [1])
+    monkeypatch.setattr(daily, "_gold",
+                        lambda spark, cfg, d: calls.append(("gold", d)) or [d])
+    return daily, calls
+
+
+def test_gold_gap_blocks_correction_run(monkeypatch):
+    """Regression: correction cho ngày Silver mới nhất trong khi Gold thiếu 1 ngày cũ hơn ở
+    GIỮA -> phải dừng GoldGap, không chạy correction rồi âm thầm bỏ qua ngày thiếu."""
+    from lakehouse.pipelines.silver import SilverConfig
+
+    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03",
+                                     corrections=["2026-11-03"], gold_missing=["2026-11-01"])
+    with pytest.raises(daily.GoldGap, match="2026-11-01"):
+        daily._run(None, SilverConfig(catalog="c"))
+    assert calls == []          # dừng trước khi ghi gì
+
+
+def test_gold_gap_blocks_recovery_run(monkeypatch):
+    from lakehouse.pipelines.silver import SilverConfig
+
+    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03", corrections=[],
+                                     gold_missing=["2026-11-02", "2026-11-03"])
+    with pytest.raises(daily.GoldGap, match="2026-11-02"):
+        daily._run(None, SilverConfig(catalog="c"))
+    assert calls == []
+
+
+def test_recovery_rebuilds_only_latest_missing_day(monkeypatch):
+    from lakehouse.pipelines.silver import SilverConfig
+
+    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03", corrections=[],
+                                     gold_missing=["2026-11-03"])
+    assert daily._run(None, SilverConfig(catalog="c")) == ["2026-11-03"]
+    assert calls == [("gold", "2026-11-03")]
+
+
+def test_correction_reruns_silver_then_gold(monkeypatch):
+    from lakehouse.pipelines.silver import SilverConfig
+
+    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03",
+                                     corrections=["2026-11-03"], gold_missing=[])
+    assert daily._run(None, SilverConfig(catalog="c")) == ["2026-11-03"]
+    assert calls == [("silver", "2026-11-03"), ("gold", "2026-11-03")]
+
+
+def test_gold_missing_days_finds_gap_between_published_days(spark):
+    """Gold SUCCESS ngày 1 và 3, thiếu ngày 2: watermark Gold (= ngày 3) không thấy, anti-join
+    theo từng ngày phải thấy."""
+    from lakehouse.control.runs import gold_missing_days
+
+    spark.sql("DROP SCHEMA IF EXISTS ops CASCADE")
+    spark.sql("CREATE SCHEMA ops")
+    rows = [(d, layer, f"{layer}-{d}", "SUCCESS")
+            for d in ("2026-11-01", "2026-11-02", "2026-11-03") for layer in ("silver", "gold")
+            if not (layer == "gold" and d == "2026-11-02")]
+    rows.append(("2026-11-02", "gold", "gold-failed", "FAILED"))
+    (spark.createDataFrame(rows, "as_of_date string, layer string, run_id string, status string")
+     .selectExpr("CAST(as_of_date AS DATE) AS as_of_date", "layer", "run_id", "status")
+     .write.format("delta").saveAsTable("ops.pipeline_runs"))
+    try:
+        assert gold_missing_days(spark, "") == ["2026-11-02"]
+    finally:
+        spark.sql("DROP SCHEMA IF EXISTS ops CASCADE")

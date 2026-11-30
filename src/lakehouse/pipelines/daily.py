@@ -10,6 +10,8 @@ Mỗi lần chạy (`_run`), theo thứ tự:
     2. correction       - nguồn gửi lại file cho ngày = watermark Silver: chạy lại Silver rồi Gold
                           ngày đó. Ngày < watermark: dừng với CorrectionNeedsReplay (runbook)
     3. gold catch-up    - Silver đã xong mà Gold chưa (Gold lỗi gate / hạ tầng lần trước)
+Trước bước 2 và 3: Gold thiếu ngày nào CŨ HƠN watermark Silver (so từng ngày, không chỉ
+watermark) -> dừng với GoldGap, kể cả khi đang có correction.
     4. ngày mới         - mỗi ngày: Silver rồi Gold; Silver WAITING (file chưa về) -> dừng
 """
 
@@ -23,7 +25,7 @@ from pyspark.sql import functions as F
 from lakehouse.common.ops_log import log
 from lakehouse.control.calendar import corrected_days, pending_dates
 from lakehouse.control.lock import writer_lock
-from lakehouse.control.runs import watermark
+from lakehouse.control.runs import gold_missing_days, watermark
 from lakehouse.pipelines import gold, silver
 from lakehouse.transforms.silver import ORDER, TABLES
 
@@ -124,16 +126,17 @@ def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
         days = _plan(spark, cfg, silver_wm)
         corrections = find_corrections(spark, cfg)
         assert_correction_replayable(corrections, silver_wm)
-        gold_wm = watermark(spark, cfg.catalog, "gold")
+        gold_missing = gold_missing_days(spark, cfg.catalog)
+        if silver_wm:
+            # trước correction lẫn recovery: ngày Gold thiếu cũ hơn watermark không tự bù được
+            assert_no_gold_gap(gold_missing, silver_wm)
         if silver_wm in corrections:
             # file sửa cho ngày mới nhất: xử lý lại Silver trước, rồi mới dựng Gold
             log("daily_correction", catalog=cfg.catalog, as_of_date=silver_wm)
             silver.run(spark, replace(cfg, as_of_date=silver_wm))
             done += _gold(spark, cfg, silver_wm)
-        elif silver_wm and (gold_wm is None or gold_wm < silver_wm):
+        elif silver_wm in gold_missing:
             # Gold còn nợ ngày mà Silver đã xong và không có file mới -> dựng lại từ Silver
-            assert_no_gold_gap(gold.pending_days(spark, gold.GoldConfig(catalog=cfg.catalog)),
-                               silver_wm)
             done += _gold(spark, cfg, silver_wm)
     log("daily_pending", catalog=cfg.catalog, days=days)
     for d in days:

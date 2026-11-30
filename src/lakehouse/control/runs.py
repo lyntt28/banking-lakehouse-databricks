@@ -114,6 +114,21 @@ BOOTSTRAP = {"silver": ("silver.loan_snapshots", "as_of_date"),
              "gold": ("gold.loan_mart_overdue_daily", "as_of_date")}
 
 
+def gold_missing_days(spark, catalog: str) -> list[str]:
+    """Ngày Silver SUCCESS mà Gold CHƯA từng SUCCESS (anti-join trên ops.pipeline_runs).
+
+    So từng ngày chứ không so watermark: watermark Gold lớn nhất không thấy được ngày thiếu nằm
+    GIỮA các ngày đã publish (vd chạy tay notebook Gold cho ngày sau khi ngày trước lỗi)."""
+    t = fq(catalog, "ops", "pipeline_runs")
+    if not spark.catalog.tableExists(t):
+        return []
+    return [str(r[0]) for r in spark.sql(
+        f"SELECT DISTINCT s.as_of_date FROM {t} s LEFT ANTI JOIN "
+        f"(SELECT as_of_date FROM {t} WHERE layer = 'gold' AND status = 'SUCCESS') g "
+        "ON s.as_of_date = g.as_of_date "
+        "WHERE s.layer = 'silver' AND s.status = 'SUCCESS' ORDER BY s.as_of_date").collect()]
+
+
 def watermark(spark, catalog: str, layer: str) -> str | None:
     if layer not in BOOTSTRAP:
         raise ValueError(f"layer không hợp lệ: {layer}")
