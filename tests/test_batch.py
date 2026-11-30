@@ -113,3 +113,13 @@ def test_expected_processing_date_and_sla():
     assert missing_status("2026-11-26", datetime(2026, 11, 27, 6, 30), 1, 9) == "WAITING"
     assert missing_status("2026-11-26", datetime(2026, 11, 27, 9, 30), 1, 9) == "LATE"
     assert missing_status("2026-11-20", datetime(2026, 11, 27, 6, 30), 1, 9) == "LATE"
+
+
+def test_gold_gap_detected():
+    import pytest
+
+    from pipelines.daily import GoldGap, assert_no_gold_gap
+
+    assert_no_gold_gap(["2026-11-03"], "2026-11-03")   # chỉ nợ ngày mới nhất: OK
+    with pytest.raises(GoldGap, match="2026-11-02"):
+        assert_no_gold_gap(["2026-11-02", "2026-11-03"], "2026-11-03")

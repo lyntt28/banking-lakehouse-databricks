@@ -269,15 +269,16 @@ def test_3b_failure_midway_leaves_silver_untouched_then_rerun_recovers(spark, pu
     import pipelines.silver as ps
     from pipelines.silver import DQGateFailed, SilverConfig, run
 
-    real = ps.should_stop
-    monkeypatch.setattr(ps, "should_stop", lambda summary, pct: (
-        summary.first()["table_name"] == "card_transactions_hist" or real(summary, pct)))
+    real = ps.breached_rules
+    monkeypatch.setattr(ps, "breached_rules", lambda summary, rules, pct: (
+        ["giả lập lỗi"] if summary.first()["table_name"] == "card_transactions_hist"
+        else real(summary, rules, pct)))
     with pytest.raises(DQGateFailed, match="card_transactions_hist"):
         run(spark, SilverConfig(catalog="", as_of_date=D2))
     assert _silver_fingerprint(spark) == published["silver_ok"]
     assert _runs(spark, "silver")[-1] == (D2, "FAILED")
 
-    monkeypatch.setattr(ps, "should_stop", real)
+    monkeypatch.setattr(ps, "breached_rules", real)
     run(spark, SilverConfig(catalog="", as_of_date=D2))          # sửa xong -> chạy lại
     assert _silver_fingerprint(spark) == published["silver_ok"]
     assert _runs(spark, "silver")[-1] == (D2, "SUCCESS")
@@ -423,6 +424,75 @@ def test_5c_failure_after_activation_does_not_rollback(spark, published, monkeyp
     _assert_integrity(spark)
 
 
+def test_5c2_activation_committed_but_client_saw_error_does_not_rollback(spark, published,
+                                                                          monkeypatch):
+    """Commit kích hoạt đã thành công nhưng client nhận lỗi TRƯỚC khi kịp ghi nhận
+    (state.activated vẫn False): job phải hỏi lại con trỏ và KHÔNG RESTORE Gold."""
+    import pipelines.gold as pg
+    from pipelines.gold import GoldConfig
+    from pipelines.gold import run as gold_run
+
+    n_pub = spark.table("ops.published_batches").count()
+    real = pg.build_and_publish
+
+    def commit_then_lose_ack(spark_, cfg, day, rec, state=None):
+        real(spark_, cfg, day, rec, pg.PublishState())   # state của job KHÔNG được cập nhật
+        raise OSError("mất kết nối đúng lúc commit kích hoạt (giả lập)")
+
+    monkeypatch.setattr(pg, "build_and_publish", commit_then_lose_ack)
+    with pytest.raises(OSError):
+        gold_run(spark, GoldConfig(catalog="", as_of_date=D2))
+    assert spark.table("ops.published_batches").count() == n_pub + 1
+    last = spark.sql("SELECT status, message FROM ops.pipeline_runs WHERE layer = 'gold' "
+                     "ORDER BY started_at DESC, status LIMIT 1").first()
+    assert last.status == "FAILED" and "không rollback" in last.message
+    assert _gold_fingerprint(spark) == published["gold_ok"]   # không trỏ vào batch rỗng
+
+
+def test_5c3_lock_lost_then_failure_does_not_restore_other_jobs_data(spark, published,
+                                                                     monkeypatch):
+    """Khoá hết hạn giữa lúc publish, job khác lấy khoá, rồi job cũ gặp lỗi: job cũ KHÔNG được
+    RESTORE (sẽ xoá dữ liệu job mới ghi). Batch dở của job cũ chưa kích hoạt -> vô hình."""
+    import pipelines.gold as pg
+    from common import lock
+    from pipelines.gold import GoldConfig
+    from pipelines.gold import run as gold_run
+
+    n_pub = spark.table("ops.published_batches").count()
+    real = pg.sv.write_batch
+    versions = {}
+
+    def steal_then_fail(df, catalog, table, *a, **k):
+        if table == "card_mart_kpi_daily":
+            spark.sql("UPDATE ops.writer_lock "
+                      "SET expires_at = current_timestamp() - INTERVAL 1 HOURS")
+            lock.acquire(spark, "", "maintenance")            # job khác tiếp quản khoá
+            for t in ("loan_fact_daily", "dim_branch"):        # bảng đã ghi trước lỗi
+                versions[t] = spark.sql(f"DESCRIBE HISTORY gold.{t} LIMIT 1").first().version
+            raise OSError("storage timeout (giả lập)")
+        return real(df, catalog, table, *a, **k)
+
+    monkeypatch.setattr(pg.sv, "write_batch", steal_then_fail)
+    try:
+        with pytest.raises(OSError):
+            gold_run(spark, GoldConfig(catalog="", as_of_date=D2))
+        # không có RESTORE nào: version các bảng không đổi sau lỗi
+        for t, v in versions.items():
+            assert spark.sql(f"DESCRIBE HISTORY gold.{t} LIMIT 1").first().version == v
+        assert spark.table("ops.published_batches").count() == n_pub
+        last = spark.sql("SELECT status, message FROM ops.pipeline_runs WHERE layer = 'gold' "
+                         "ORDER BY started_at DESC, status LIMIT 1").first()
+        assert last.status == "FAILED" and "mất khoá" in last.message
+        assert _gold_fingerprint(spark) == published["gold_ok"]
+        assert spark.table("ops.writer_lock").first().job == "maintenance"
+    finally:
+        spark.sql("DELETE FROM ops.writer_lock")
+    monkeypatch.setattr(pg.sv, "write_batch", real)
+    gold_run(spark, GoldConfig(catalog="", as_of_date=D2))      # lần sau dọn batch dở
+    assert _gold_fingerprint(spark) == published["gold_ok"]
+    _assert_integrity(spark)
+
+
 def test_5d_serving_view_failure_marks_run_failed(spark, published, monkeypatch):
     import pipelines.gold as pg
     from pipelines.gold import GoldConfig, ServingViewsInvalid
@@ -449,6 +519,20 @@ def test_6_out_of_order_rerun_rejected_without_damage(spark, published):
     assert _gold_fingerprint(spark) == before
 
 
+def test_6a2_gold_alone_for_day_silver_has_not_processed_is_rejected(spark, published):
+    """Chạy riêng notebook Gold cho ngày Silver chưa SUCCESS (vd ngày mai): Silver vẫn đang
+    giữ snapshot của ngày trước -> phải fail trước publish, Gold và con trỏ không đổi."""
+    from pipelines.gold import GoldConfig, NotReproducible
+    from pipelines.gold import run as gold_run
+
+    before = _gold_fingerprint(spark)
+    batches = spark.table("ops.published_batches").count()
+    with pytest.raises(NotReproducible):
+        gold_run(spark, GoldConfig(catalog="", as_of_date="2099-01-01"))
+    assert _gold_fingerprint(spark) == before
+    assert spark.table("ops.published_batches").count() == batches
+
+
 def _resend(spark, table, day):
     """Nguồn gửi lại file của `day` SAU khi Silver ngày đó đã SUCCESS (file correction)."""
     from pyspark.sql import functions as F
@@ -465,7 +549,8 @@ def test_6b_correction_reprocesses_silver_before_gold(spark, published):
 
     n_silver = len(_runs(spark, "silver"))
     _resend(spark, "loans", D2)
-    assert daily.run(spark, SilverConfig(catalog="")) == []        # không có ngày mới
+    # không có ngày mới, nhưng ngày sửa D2 đã được dựng lại -> phải được báo
+    assert daily.run(spark, SilverConfig(catalog="")) == [D2]
     # Silver D2 được xử lý lại TRƯỚC Gold D2 (không dựng Gold từ Silver cũ)
     new_runs = _runs(spark, "silver")[n_silver:]
     assert new_runs == [(D2, "RUNNING"), (D2, "SUCCESS")]
@@ -479,6 +564,19 @@ def test_6b_correction_reprocesses_silver_before_gold(spark, published):
     assert _gold_fingerprint(spark) == published["gold_ok"]
     assert daily.run(spark, SilverConfig(catalog="")) == []        # đã xử lý: không lặp lại
     assert len(_runs(spark, "silver")) == n_silver + 2
+
+
+def test_6c2_recovery_only_run_reports_the_rebuilt_day(spark, published):
+    """Silver D2 SUCCESS nhưng Gold D2 FAILED (vd gate lỗi hôm qua, đã sửa): lần chạy daily
+    sau chỉ dựng lại Gold D2 -> phải báo [D2], smoke test không được báo NoProgress sai."""
+    from pipelines import daily
+    from pipelines.silver import SilverConfig
+
+    spark.sql(f"UPDATE ops.pipeline_runs SET status = 'FAILED' WHERE layer = 'gold' "
+              f"AND as_of_date = '{D2}' AND status = 'SUCCESS'")
+    assert daily.run(spark, SilverConfig(catalog="")) == [D2]
+    assert _runs(spark, "gold")[-1] == (D2, "SUCCESS")
+    assert _gold_fingerprint(spark) == published["gold_ok"]
 
 
 def test_6d_correction_with_changed_values_replaces_the_day(spark, published):
@@ -500,7 +598,7 @@ def test_6d_correction_with_changed_values_replaces_the_day(spark, published):
      .withColumn("_load_ts", F.current_timestamp())
      .write.format("delta").mode("append").saveAsTable("bronze.loans"))
 
-    assert daily.run(spark, SilverConfig(catalog="")) == []
+    assert daily.run(spark, SilverConfig(catalog="")) == [D2]
     silver_d2 = spark.table("silver.loan_snapshots").filter(F.col("as_of_date") == day)
     assert silver_d2.filter(F.col("acctnbr") == removed).count() == 0
     assert float(silver_d2.filter(F.col("acctnbr") == changed).first().thulai) == 777.0

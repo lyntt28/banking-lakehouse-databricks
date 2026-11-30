@@ -5,6 +5,9 @@
 - severity = "FAIL": bản ghi vi phạm bị đưa vào quarantine, không đi tiếp.
 - severity = "WARN": bản ghi vẫn đi tiếp, chỉ ghi log để theo dõi.
 - Bản ghi lỗi không bị xóa: giữ lại kèm danh sách rule vi phạm.
+- Ngưỡng dừng pipeline theo TỪNG rule FAIL (`max_fail_pct`): rule nghiêm trọng (khoá chính,
+  schema nguồn đổi) = 0% -> 1 dòng vi phạm cũng dừng; rule khác dùng ngưỡng mặc định của
+  pipeline. Lỗi dưới ngưỡng: bản ghi vào quarantine, pipeline chạy tiếp.
 """
 
 from dataclasses import dataclass
@@ -12,12 +15,31 @@ from dataclasses import dataclass
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
+SEVERITIES = ("FAIL", "WARN")
+
 
 @dataclass(frozen=True)
 class Rule:
     name: str
     condition: str          # SQL boolean expression, TRUE = hợp lệ
     severity: str = "FAIL"  # FAIL | WARN
+    # % dòng vi phạm tối đa trước khi dừng pipeline. None = ngưỡng mặc định của pipeline.
+    max_fail_pct: float | None = None
+
+    def __post_init__(self):
+        if self.severity not in SEVERITIES:
+            raise ValueError(f"Rule {self.name}: severity phải là FAIL / WARN, "
+                             f"không phải {self.severity!r}")
+        if self.max_fail_pct is not None:
+            if self.severity != "FAIL":
+                raise ValueError(f"Rule {self.name}: chỉ rule FAIL mới có ngưỡng dừng")
+            if not 0 <= self.max_fail_pct <= 100:
+                raise ValueError(f"Rule {self.name}: max_fail_pct phải trong [0, 100]")
+
+
+def critical(name: str, condition: str) -> Rule:
+    """Rule FAIL ngưỡng 0%: 1 dòng vi phạm cũng dừng pipeline (khoá chính, schema...)."""
+    return Rule(name, condition, "FAIL", max_fail_pct=0.0)
 
 
 def _violation_flags(df: DataFrame, rules: list[Rule]) -> DataFrame:
@@ -81,11 +103,11 @@ def dq_summary(df: DataFrame, rules: list[Rule], table_name: str) -> DataFrame:
     )
 
 
-def should_stop(summary: DataFrame, max_fail_pct: float = 5.0) -> bool:
-    """Dừng pipeline nếu có rule FAIL vượt ngưỡng % cho phép."""
-    return (
-        summary.filter((F.col("severity") == "FAIL") & (F.col("fail_pct") > max_fail_pct))
-        .limit(1)
-        .count()
-        > 0
-    )
+def breached_rules(summary: DataFrame, rules: list[Rule], max_fail_pct: float = 5.0) -> list[str]:
+    """Các rule FAIL vượt ngưỡng của chính nó (rỗng = được đi tiếp). `max_fail_pct` là ngưỡng
+    mặc định cho rule không đặt riêng. Summary chỉ có 1 dòng / rule nên collect() nhỏ."""
+    limit = {r.name: (r.max_fail_pct if r.max_fail_pct is not None else max_fail_pct)
+             for r in rules if r.severity == "FAIL"}
+    return [f"{r.rule_name} {r.fail_pct}% > {limit[r.rule_name]}%"
+            for r in summary.filter(F.col("severity") == "FAIL").collect()
+            if r.failed_rows > 0 and r.fail_pct > limit[r.rule_name]]

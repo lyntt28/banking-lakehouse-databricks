@@ -34,7 +34,12 @@ Gold chỉ ghi sau gate. Nếu lỗi ở `gold:publish` (hạ tầng giữa ch�
   hồi quy) rồi chạy lại job: lần chạy sau tự dựng lại Gold ngày đó trước.
 
 ## 4. `OutOfOrder` / `NotReproducible`
-- Có người chạy lại ngày cũ hơn watermark. Không làm gì với dữ liệu: lệnh đã bị chặn trước khi ghi.
+- Có người chạy lại ngày cũ hơn watermark, hoặc chạy riêng Gold cho ngày Silver chưa SUCCESS
+  (Gold chỉ dựng được đúng ngày watermark Silver). Không làm gì với dữ liệu: lệnh đã bị chặn
+  trước khi ghi. Ngày Silver chưa chạy -> chạy job daily (Silver rồi Gold) thay vì Gold riêng.
+- `GoldGap`: Silver đã SUCCESS nhiều ngày nhưng Gold thiếu ngày cũ hơn watermark (thường do
+  chạy riêng notebook Silver nhiều ngày). Gold các ngày đó không dựng lại được từ Silver hiện tại
+  → replay như mục 6.
 - Cần sửa ngày cũ thật sự → mục 6.
 
 ## 5. Lỗi giữa `silver:publish` / `gold:publish` (lỗi hạ tầng sau khi đã qua mọi gate)
@@ -70,7 +75,10 @@ Mọi job ghi (daily, chạy tay Silver / Gold, backfill reset, bảo trì OPTIM
 - Có job khác đang chạy thật: chờ nó xong rồi chạy lại.
 - `LockLost`: job chạy quá hạn khoá (hoặc ai đó xoá khoá) và job khác đã lấy khoá. Job dừng ngay
   trước commit tiếp theo (publish Silver / kích hoạt batch Gold), KHÔNG rollback (RESTORE lúc này
-  có thể xoá dữ liệu của job đang giữ khoá). Dòng batch Gold chưa kích hoạt vô hình với người
+  có thể xoá dữ liệu của job đang giữ khoá). Silver và Gold cùng kiểm tra lại khoá trước MỌI
+  rollback (`batch.safe_rollback`), kể cả khi lỗi gốc không phải `LockLost`: message có "mất
+  khoá ghi: KHÔNG rollback". Bảng Silver có thể còn phần ghi dở của job cũ -> sau khi job kia
+  xong, chạy lại ngày đó. Dòng batch Gold chưa kích hoạt vô hình với người
   đọc và được dọn ở lần publish sau. Chờ job kia xong rồi chạy lại. Job chạy lâu bình thường
   không bị mất khoá: mỗi commit quan trọng gia hạn khoá thêm 6 giờ.
 - Khoá treo (job trước bị kill, không nhả khoá): khoá tự hết hạn sau 6 giờ (`expires_at`). Cần
@@ -85,6 +93,9 @@ Job daily tự nhận diện file sửa: Bronze có file nạp SAU lần Silver 
 - Ngày sửa = watermark Silver: job tự chạy lại Silver rồi Gold ngày đó (log `daily_correction`),
   không dựng Gold từ Silver cũ; file nạp sau cùng thay thế file trước. Không cần thao tác, trừ
   khi file sửa **rút bớt** TK / thẻ / KH (bảng snapshot MERGE giữ bản cũ) → replay như dưới.
+- Giao dịch (`core_transactions`, `card_transactions_hist` và fact giao dịch Gold) là
+  **bất biến**: chỉ thêm `txn_id` mới, file sửa KHÔNG đổi / xoá giao dịch đã nạp. Nguồn sửa
+  giao dịch đã có → replay như dưới.
 - Ngày sửa < watermark: job dừng với `CorrectionNeedsReplay`, làm thủ công như dưới:
 1. Dựng catalog song song (vd `bank_prod_rebuild`) với `05_backfill reset=true` từ Bronze.
 2. So sánh với prod (đối soát, số dòng, tổng số dư).

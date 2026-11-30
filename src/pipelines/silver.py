@@ -31,11 +31,12 @@ from common.batch import (
     record_run,
     record_versions,
     required_tables,
-    rollback_publish,
+    rollback_after_failure,
     watermark,
 )
+from common.dates import check_date
 from common.delta_io import merge_upsert, overwrite, overwrite_date, scd2_upsert
-from common.dq import dq_summary, should_stop
+from common.dq import breached_rules, dq_summary
 from common.lock import ensure_held, writer_lock
 from common.names import fq
 from common.ops_log import StepRecorder, log
@@ -170,22 +171,22 @@ def process_day(spark: SparkSession, cfg: SilverConfig, day: str, rec: StepRecor
                                  if spec.fk else None)
             known[name] = res.known_keys(spec.key[0])
 
-            summary = dq_summary(res.checked, spec.rules, name)
+            summary = dq_summary(res.checked, spec.dq_rules, name)
             (summary.select(F.lit(run_id).alias("run_id"),
                             F.current_timestamp().alias("run_ts"), "*")
              .write.format("delta").mode("append").saveAsTable(cfg.t("ops", "dq_results")))
 
-            # quarantine: xoá bản ghi lỗi cũ của cùng file (khi chạy lại), rồi ghi lô mới
-            files = [r[0] for r in df.select("_source_file").distinct().collect()]
-            if files:
-                in_list = ", ".join("'" + f.replace("'", "''") + "'" for f in files)
-                spark.sql(f"DELETE FROM {cfg.t('ops', 'dq_quarantine')} "
-                          f"WHERE table_name = '{name}' AND _source_file IN ({in_list})")
+            # quarantine: xoá bản ghi lỗi cũ của CẢ NGÀY (khi chạy lại / nguồn gửi file sửa
+            # tên khác), rồi ghi lô mới. Ngày lấy từ thư mục as_of_date=... của file nguồn.
+            spark.sql(f"DELETE FROM {cfg.t('ops', 'dq_quarantine')} "
+                      f"WHERE table_name = '{name}' "
+                      f"AND _source_file LIKE '%as_of_date={check_date(day)}/%'")
             quarantine_records(res.quarantine, name, run_id) \
                 .write.format("delta").mode("append").saveAsTable(cfg.t("ops", "dq_quarantine"))
 
-            if should_stop(summary, cfg.max_fail_pct):
-                raise DQGateFailed(f"DQ gate: {name} có rule FAIL > {cfg.max_fail_pct}% "
+            breached = breached_rules(summary, spec.dq_rules, cfg.max_fail_pct)
+            if breached:
+                raise DQGateFailed(f"DQ gate: {name} vượt ngưỡng: {'; '.join(breached)} "
                                    f"(run_id={run_id}, xem ops.dq_results)")
 
             stage = cfg.t("silver_stage", name)
@@ -261,16 +262,9 @@ def _run(spark: SparkSession, cfg: SilverConfig) -> list[str]:
         except Exception as e:
             msg = f"{type(e).__name__}: {e}"
             # lỗi giữa bước publish (bảng thứ N MERGE xong, bảng N+1 lỗi): đưa mọi bảng đã ghi
-            # về version trước publish -> Silver không trộn ngày mới / cũ giữa các bảng
-            try:
-                undone = rollback_publish(spark, cfg.catalog, rec.run_id)
-                if undone:
-                    log("silver_rolled_back", as_of_date=day, run_id=rec.run_id,
-                        statements=undone)
-                    msg += f" | rollback {len(undone)} bảng về version trước publish"
-            except Exception as rb:  # rollback cũng lỗi: xử lý tay (incident runbook mục 5)
-                msg += f" | ROLLBACK FAILED {type(rb).__name__}: {rb}"
-                log("silver_rollback_failed", as_of_date=day, run_id=rec.run_id, error=str(rb))
+            # về version trước publish -> Silver không trộn ngày mới / cũ giữa các bảng.
+            # Chỉ RESTORE khi còn giữ khoá ghi (safe_rollback).
+            msg += rollback_after_failure(spark, cfg.catalog, "silver", day, rec.run_id)
             rec.flush(spark, cfg.t("ops", "task_runs"))
             record_run(spark, cfg.catalog, day, "silver", rec.run_id, "FAILED", msg)
             log("silver_failed", as_of_date=day, run_id=rec.run_id, error=str(e))

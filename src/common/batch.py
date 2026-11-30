@@ -355,6 +355,55 @@ def rollback_statements(versions: list[tuple[str, int | None, int | None]]) -> l
     return out
 
 
+def rollback_decision(lock_held: bool, activated: bool) -> str:
+    """Publish lỗi: có được RESTORE các bảng đã ghi không (thuần Python, test được).
+
+    - mất khoá ghi  -> "skip_lock_lost": job khác có thể đã ghi sau mình, RESTORE sẽ xoá dữ
+      liệu của job đó. Phần ghi dở của mình để lần chạy sau / người vận hành dọn.
+    - đã kích hoạt  -> "skip_activated": con trỏ đang trỏ batch này (Gold), RESTORE làm view
+      trỏ vào batch không còn dữ liệu.
+    - còn lại       -> "rollback".
+    """
+    if not lock_held:
+        return "skip_lock_lost"
+    if activated:
+        return "skip_activated"
+    return "rollback"
+
+
+def safe_rollback(spark, catalog: str, run_id: str, activated: bool = False) -> tuple[str, list]:
+    """Rollback sau lỗi publish, chỉ khi an toàn (xem `rollback_decision`). Trả về
+    (quyết định, các lệnh đã chạy)."""
+    from common.lock import still_held
+
+    decision = rollback_decision(still_held(spark, catalog), activated)
+    if decision != "rollback":
+        return decision, []
+    return decision, rollback_publish(spark, catalog, run_id)
+
+
+def rollback_after_failure(spark, catalog: str, layer: str, day: str, run_id: str,
+                   activated: bool = False) -> str:
+    """Rollback an toàn sau lỗi publish; trả về ghi chú để nối vào message của run.
+    Dùng chung cho Silver và Gold."""
+    from common.ops_log import log
+
+    try:
+        decision, undone = safe_rollback(spark, catalog, run_id, activated)
+    except Exception as rb:  # rollback cũng lỗi: xử lý tay (incident runbook mục 5)
+        log(f"{layer}_rollback_failed", as_of_date=day, run_id=run_id, error=str(rb))
+        return f" | ROLLBACK FAILED {type(rb).__name__}: {rb}"
+    if decision == "skip_lock_lost":
+        log(f"{layer}_lock_lost", as_of_date=day, run_id=run_id)
+        return " | mất khoá ghi: KHÔNG rollback (job khác có thể đã ghi), xem runbook mục 5b"
+    if decision == "skip_activated":
+        return " | batch ĐÃ kích hoạt: không rollback (runbook mục 5)"
+    if undone:
+        log(f"{layer}_rolled_back", as_of_date=day, run_id=run_id, statements=undone)
+        return f" | rollback {len(undone)} bảng về version trước publish"
+    return ""
+
+
 def rollback_publish(spark, catalog: str, run_id: str) -> list[str]:
     """Publish Gold lỗi TRƯỚC khi kích hoạt batch (vd: bảng thứ 3/18): đưa mọi bảng đã ghi về
     version trước publish -> dọn dòng của batch lỗi. Không gọi sau khi đã kích hoạt (con trỏ

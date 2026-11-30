@@ -36,12 +36,12 @@ from common.batch import (
     ensure_ops_tables,
     record_run,
     record_versions,
-    rollback_publish,
+    rollback_after_failure,
     watermark,
 )
 from common.dates import check_date
 from common.delta_io import overwrite, overwrite_date
-from common.lock import LockLost, ensure_held, writer_lock
+from common.lock import ensure_held, writer_lock
 from common.names import fq
 from common.ops_log import StepRecorder, log
 from common.parallel import run_branches
@@ -84,11 +84,6 @@ class PublishState:
     activated: bool = False
 
 
-def failure_action(activated: bool) -> str:
-    """Lỗi trước kích hoạt -> rollback; sau kích hoạt -> giữ nguyên (thuần Python, test được)."""
-    return "keep_active" if activated else "rollback"
-
-
 def serving_view_errors(expected: list[str], created: list[str],
                         broken: dict[str, str]) -> list[str]:
     errors = [f"thiếu view gold_serving.{t}" for t in expected if t not in created]
@@ -97,11 +92,23 @@ def serving_view_errors(expected: list[str], created: list[str],
 
 
 class NotReproducible(RuntimeError):
-    """Silver đã tiến qua ngày này: snapshot MERGE (TK, thẻ) không còn trạng thái của ngày đó."""
+    """Silver không ở đúng trạng thái của ngày cần dựng Gold -> dựng ra sẽ sai ngày."""
 
 
 def assert_reproducible(day: str, silver_watermark: str | None) -> None:
-    if silver_watermark and day < silver_watermark:
+    """Gold ngày D chỉ dựng được khi Silver đang ở ĐÚNG ngày D.
+
+    Silver giữ snapshot mới nhất (tài khoản, thẻ... MERGE theo khoá), nên Gold luôn đọc trạng
+    thái của ngày watermark Silver (= ngày Silver SUCCESS mới nhất):
+    - D < watermark: Silver đã tiến qua D, không còn trạng thái của D.
+    - D > watermark hoặc chưa có watermark: Silver chưa xử lý D; dựng Gold lúc này sẽ gắn nhãn
+      D cho dữ liệu của ngày khác (gate không phát hiện được vì 2 bên đọc cùng dữ liệu sai).
+    """
+    if silver_watermark is None or day > silver_watermark:
+        raise NotReproducible(
+            f"Không dựng Gold {day}: Silver chưa SUCCESS ngày này (Silver đang ở "
+            f"{silver_watermark or 'chưa có ngày nào'}). Chạy Silver ngày {day} trước")
+    if day < silver_watermark:
         raise NotReproducible(
             f"Không dựng Gold {day}: Silver đã ở {silver_watermark}. Dựng lại ngày cũ = replay "
             "Silver + Gold từ ngày đó (dev/test: 05_backfill reset=true), xem docs/runbook.md")
@@ -119,6 +126,12 @@ def as_money(v) -> Decimal:
 def gate_errors(checks: dict) -> list[str]:
     """Quyết định publish (thuần Python, test được không cần Spark)."""
     errors = []
+    if checks.get("silver_loan_rows", 1) == 0:
+        # 2 bên cùng rỗng thì "khớp", nhưng ngày báo cáo không có khoản vay nào là bất thường
+        errors.append("Silver không có khoản vay nào trong ngày: không publish số 0")
+    if checks.get("balance_bad_branches"):
+        errors.append("Dư nợ Silver != Gold tại chi nhánh: "
+                      + ", ".join(checks["balance_bad_branches"]))
     if checks["silver_balance"] != checks["gold_balance"]:
         errors.append(f"Dư nợ Silver ({checks['silver_balance']:,.0f}) != "
                       f"Gold ({checks['gold_balance']:,.0f})")
@@ -194,7 +207,8 @@ def build_and_publish(spark: SparkSession, cfg: GoldConfig, day_s: str,
             "card_mart_kpi_daily")
         ovd_src = spark.table(S("card_overdue_source")).filter(F.col("report_dt") == day)
         card_overdue = stage(gc.build_mart_card_overdue_daily(ovd_src), "card_mart_overdue_daily")
-        s.rows_in = loans_day.count()
+        n_loans = loans_day.count()
+        s.rows_in = n_loans
         s.rows_out = fact_loan_day.count()
 
     # ---------- 2) gate
@@ -216,6 +230,13 @@ def build_and_publish(spark: SparkSession, cfg: GoldConfig, day_s: str,
             "silver_balance": as_money(loans_day.agg(
                 F.sum(F.coalesce("ducuoiqd", "ducuoi"))).first()[0]),
             "gold_balance": as_money(overdue_day.agg(F.sum("portfolio_balance")).first()[0]),
+            "silver_loan_rows": n_loans,
+            # từng chi nhánh, không chỉ tổng toàn hàng
+            "balance_bad_branches": gc.mismatched_keys(
+                gc.totals_by(loans_day.withColumn("_bal", F.coalesce("ducuoiqd", "ducuoi")),
+                             "branchnbr", ("_bal",)),
+                gc.totals_by(overdue_day.withColumnRenamed("portfolio_balance", "_bal"),
+                             "branchnbr", ("_bal",))),
             "recon_card_bad": spark.table(ops("recon_card_kpi"))
             .filter((F.col("as_of_date") == day)
                     & ~F.col("status").isin("MATCH", "WITHIN_TOLERANCE")).count(),
@@ -389,36 +410,15 @@ def _run(spark: SparkSession, cfg: GoldConfig) -> list[str]:
         try:
             build_and_publish(spark, cfg, day, rec, state)
         except Exception as e:
-            msg = f"{type(e).__name__}: {e}"
-            if isinstance(e, LockLost):
-                # job khác đang giữ khoá: RESTORE lúc này có thể xoá dữ liệu của job đó.
-                # Batch này chưa kích hoạt -> vô hình; lần publish sau của ngày này dọn nó.
-                msg += " | mất khoá ghi, không rollback (batch chưa kích hoạt, vô hình)"
-                log("gold_lock_lost", as_of_date=day, run_id=rec.run_id, error=str(e))
-                rec.flush(spark, cfg.t("ops", "task_runs"))
-                record_run(spark, cfg.catalog, day, "gold", rec.run_id, "FAILED", msg)
-                raise
-            if failure_action(state.activated) == "keep_active":
-                # con trỏ đã trỏ batch mới, dữ liệu batch đầy đủ -> KHÔNG RESTORE (sẽ làm
-                # gold_serving trỏ vào batch đã bị xoá). Báo FAILED để người vận hành kiểm tra.
-                msg += " | batch ĐÃ kích hoạt, không rollback (runbook mục 5)"
-                log("gold_failed_after_activation", as_of_date=day, run_id=rec.run_id,
-                    error=str(e))
-                rec.flush(spark, cfg.t("ops", "task_runs"))
-                record_run(spark, cfg.catalog, day, "gold", rec.run_id, "FAILED", msg)
-                raise
-            # lỗi trước kích hoạt: RESTORE về version trước publish (dọn dòng batch lỗi)
-            try:
-                undone = rollback_publish(spark, cfg.catalog, rec.run_id)
-                if undone:
-                    log("gold_rolled_back", as_of_date=day, run_id=rec.run_id, statements=undone)
-                    msg += f" | rollback {len(undone)} bảng về version trước publish"
-            except Exception as rb:  # rollback cũng lỗi: phải xử lý tay (runbook mục 5)
-                msg += f" | ROLLBACK FAILED {type(rb).__name__}: {rb}"
-                log("gold_rollback_failed", as_of_date=day, run_id=rec.run_id, error=str(rb))
+            # commit kích hoạt có thể đã thành công dù client nhận lỗi (vd mất kết nối lúc
+            # commit) -> hỏi lại con trỏ, không tin riêng biến state.activated
+            activated = state.activated or sv.is_activated(spark, cfg.catalog, rec.run_id)
+            msg = f"{type(e).__name__}: {e}" + rollback_after_failure(
+                spark, cfg.catalog, "gold", day, rec.run_id, activated)
             rec.flush(spark, cfg.t("ops", "task_runs"))
             record_run(spark, cfg.catalog, day, "gold", rec.run_id, "FAILED", msg)
-            log("gold_failed", as_of_date=day, run_id=rec.run_id, error=str(e))
+            log("gold_failed", as_of_date=day, run_id=rec.run_id, activated=activated,
+                error=str(e))
             raise
         # batch đã kích hoạt: dọn dòng batch cũ (người đọc không còn thấy). Lỗi dọn dẹp không
         # làm sai dữ liệu người đọc thấy -> chỉ ghi log, lần chạy sau dọn tiếp.

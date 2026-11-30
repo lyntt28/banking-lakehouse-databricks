@@ -131,8 +131,8 @@ Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD 
 - **Realistic fake data** — layouts mimic real Vietnamese core-banking extracts; ~0.5–2%
   injected errors (duplicate/null keys, bad dates, negative balances, orphan foreign keys,
   invalid debt groups). No real customer data. See [data_generator](data_generator/README.md).
-- **Data quality gate** — FAIL/WARN rules, quarantine with failure reasons, stop the job if
-  any FAIL rule exceeds 5%, row-count reconciliation (bronze = silver + quarantine).
+- **Data quality gate** — FAIL/WARN rules, quarantine with failure reasons, per-rule stop
+  thresholds (key rules and schema drift: 0%, others 5%), row-count reconciliation (bronze = silver + quarantine).
 - **Reconciliation with source reports** — Gold KPIs must equal the source system's
   summary files (card KPI report, daily deposit summary).
 - **Banking rules** — debt classification (groups 1–5) by days past due per Circular
