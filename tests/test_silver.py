@@ -189,3 +189,22 @@ def test_write_mode_is_validated():
 
     with pytest.raises(ValueError, match="write_mode"):
         SilverTable(name="x", key=["k"], cast={}, rules=[], write_mode="replace-day")
+
+
+def test_dependency_levels_follow_foreign_keys():
+    from lakehouse.pipelines.silver import dependency_levels
+
+    levels = dependency_levels(ORDER, TABLES)
+    assert sum(len(lv) for lv in levels) == len(ORDER)
+    level_of = {n: i for i, lv in enumerate(levels) for n in lv}
+    for name in ORDER:
+        fk = TABLES[name].fk
+        assert level_of[name] == (level_of[fk[1]] + 1 if fk else 0), name
+    assert "core_transactions" in levels[2]      # transactions -> accounts -> customers
+
+
+def test_dependency_levels_reject_parent_after_child():
+    from lakehouse.pipelines.silver import dependency_levels
+
+    with pytest.raises(ValueError, match="phải đứng trước"):
+        dependency_levels(["core_accounts", "core_customers"], TABLES)

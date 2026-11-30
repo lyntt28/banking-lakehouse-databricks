@@ -464,11 +464,13 @@ ORDER = ["ref_branches", "ref_products", "core_customers", "core_accounts", "loa
 
 
 # ---------------------------------------------------------------- các bước
-def latest_delivery(df: DataFrame, table: str) -> tuple[DataFrame, int]:
+def latest_delivery(df: DataFrame, table: str,
+                    total: int | None = None) -> tuple[DataFrame, int]:
     """Giữ dòng của file nạp SAU CÙNG (max `_load_ts`, hoà thì tên file lớn hơn) trong từng nhóm
     file của ngày: bảng 1 file / ngày -> cả bảng là 1 nhóm; bảng nhiều nhóm (data contract
     `REQUIRED_FILE_GROUPS`, vd 9 file KPI thẻ) -> mỗi nhóm thay thế riêng.
-    Trả về (df, số dòng bị thay thế). Không có cột lineage (test thuần) -> giữ nguyên."""
+    Trả về (df, số dòng bị thay thế). Không có cột lineage (test thuần) -> giữ nguyên.
+    `total` = số dòng của `df` nếu đã biết (manifest) -> bớt 1 lần đếm."""
     if not {"_source_file", "_load_ts"} <= set(df.columns):
         return df, 0
     groups = REQUIRED_FILE_GROUPS.get(table, ())
@@ -483,14 +485,15 @@ def latest_delivery(df: DataFrame, table: str) -> tuple[DataFrame, int]:
             .withColumn("_latest", F.max("_source_file").over(w))
             .filter(F.col("_source_file") == F.col("_latest"))
             .drop("_grp", "_latest"))
-    return kept, df.count() - kept.count()
+    return kept, (df.count() if total is None else total) - kept.count()
 
 
-def drop_exact_duplicates(df: DataFrame) -> tuple[DataFrame, int]:
-    """Bỏ dòng trùng y hệt (không tính cột kỹ thuật). Trả về (df, số dòng đã bỏ)."""
+def drop_exact_duplicates(df: DataFrame, total: int | None = None) -> tuple[DataFrame, int]:
+    """Bỏ dòng trùng y hệt (không tính cột kỹ thuật). Trả về (df, số dòng đã bỏ).
+    `total` = số dòng của `df` nếu đã biết -> bớt 1 lần đếm."""
     data_cols = [c for c in df.columns if c not in TECH_COLS]
     deduped = df.dropDuplicates(data_cols)
-    return deduped, df.count() - deduped.count()
+    return deduped, (df.count() if total is None else total) - deduped.count()
 
 
 def cast_columns(df: DataFrame, spec: SilverTable) -> DataFrame:
@@ -556,11 +559,13 @@ class SilverResult:
 
 
 def prepare_silver(
-    bronze: DataFrame, spec: SilverTable, ref_keys: DataFrame | None = None
+    bronze: DataFrame, spec: SilverTable, ref_keys: DataFrame | None = None,
+    total: int | None = None,
 ) -> SilverResult:
-    """Toàn bộ logic Silver cho 1 lô bronze (thuần Spark, test được không cần Delta)."""
-    df, superseded = latest_delivery(bronze, spec.name)
-    df, dupes = drop_exact_duplicates(df)
+    """Toàn bộ logic Silver cho 1 lô bronze (thuần Spark, test được không cần Delta).
+    `total` = số dòng bronze nếu đã biết (manifest): 2 lần đếm thay vì 4."""
+    df, superseded = latest_delivery(bronze, spec.name, total)
+    df, dupes = drop_exact_duplicates(df, None if total is None else total - superseded)
     df = cast_columns(df, spec)
     df = add_dup_key_count(df, spec.key)
     if spec.fk:

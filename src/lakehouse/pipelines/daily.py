@@ -5,9 +5,12 @@ card_master, ...) được MERGE theo khóa, chỉ giữ trạng thái MỚI NH�
 dựng ngay sau Silver ngày D, trước khi Silver ngày D+1 ghi đè. Job bị gián đoạn nhiều ngày ->
 lần chạy sau xử lý D, D+1, ... mỗi ngày đủ Silver + Gold.
 
-Correction: nguồn gửi lại file sửa cho ngày đã Silver SUCCESS -> Bronze có file mới hơn lần
-Silver đó. Ngày = watermark Silver: chạy lại Silver rồi Gold ngày đó (không dựng Gold từ Silver
-cũ). Ngày < watermark: snapshot MERGE đã tiến qua -> dừng với CorrectionNeedsReplay (runbook).
+Mỗi lần chạy (`_run`), theo thứ tự:
+    1. plan             - các ngày chờ xử lý sau watermark Silver
+    2. correction       - nguồn gửi lại file cho ngày = watermark Silver: chạy lại Silver rồi Gold
+                          ngày đó. Ngày < watermark: dừng với CorrectionNeedsReplay (runbook)
+    3. gold catch-up    - Silver đã xong mà Gold chưa (Gold lỗi gate / hạ tầng lần trước)
+    4. ngày mới         - mỗi ngày: Silver rồi Gold; Silver WAITING (file chưa về) -> dừng
 """
 
 from __future__ import annotations
@@ -33,6 +36,11 @@ class GoldGap(RuntimeError):
     """Silver đã SUCCESS nhiều ngày mà Gold chưa dựng: các ngày giữa không dựng lại được nữa."""
 
 
+class NoProgress(RuntimeError):
+    """Smoke test: job xanh nhưng không xử lý ngày nào -> không chứng minh được gì."""
+
+
+# ---------------------------------------------------------------- quy tắc (thuần Python)
 def assert_no_gold_gap(gold_missing: list[str], silver_watermark: str) -> None:
     """Gold chỉ dựng được ngày = watermark Silver. Thiếu thêm ngày cũ hơn -> báo lỗi rõ ràng,
     không âm thầm bỏ qua (thường do chạy riêng notebook Silver nhiều ngày)."""
@@ -42,8 +50,12 @@ def assert_no_gold_gap(gold_missing: list[str], silver_watermark: str) -> None:
                       "từ ngày đó (docs/incident_runbook.md mục 6)")
 
 
-class NoProgress(RuntimeError):
-    """Smoke test: job xanh nhưng không xử lý ngày nào -> không chứng minh được gì."""
+def assert_correction_replayable(corrections: list[str], silver_watermark: str | None) -> None:
+    too_old = [d for d in corrections if silver_watermark and d < silver_watermark]
+    if too_old:
+        raise CorrectionNeedsReplay(
+            f"Nguồn gửi file sửa cho {too_old} nhưng Silver đã ở {silver_watermark}: phải replay "
+            "từ ngày đó (docs/incident_runbook.md mục 6), job không tự ghi đè quá khứ")
 
 
 def resolve_as_of(value: str, silver_watermark: str | None) -> str:
@@ -63,6 +75,7 @@ def assert_progress(days: list[str]) -> None:
                          "(không có ngày chờ / file chưa về)")
 
 
+# ---------------------------------------------------------------- đọc trạng thái
 def find_corrections(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
     """Ngày Silver SUCCESS mà Bronze nhận thêm file sau thời điểm đó."""
     runs = cfg.t("ops", "pipeline_runs")
@@ -80,10 +93,23 @@ def find_corrections(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]
     return corrected_days(last, done)
 
 
+def _plan(spark: SparkSession, cfg: silver.SilverConfig, silver_wm: str | None) -> list[str]:
+    bronze_dates = [r[0] for r in spark.table(cfg.t("bronze", "loans"))
+                    .select("_as_of_date").distinct().collect()]
+    return pending_dates(bronze_dates, silver_wm, daily_from=cfg.daily_from or None,
+                         expected_until=cfg.expected_until())
+
+
+# ---------------------------------------------------------------- 1 lần chạy
 def run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
     # 1 khoá cho cả lần chạy: job bảo trì / backfill / chạy tay không chen giữa Silver và Gold
     with writer_lock(spark, cfg.catalog, "daily"):
         return _run(spark, cfg)
+
+
+def _gold(spark: SparkSession, cfg: silver.SilverConfig, day: str) -> list[str]:
+    return gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=day,
+                                           parallel=cfg.parallel))
 
 
 def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
@@ -91,36 +117,28 @@ def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
     còn nợ (recovery) và các ngày mới. Smoke test dựa vào danh sách này để biết job có làm gì."""
     silver.ensure_tables(spark, cfg)
     done: list[str] = []
-    if cfg.as_of_date:
+    if cfg.as_of_date:          # chạy đúng 1 ngày (rerun / smoke test)
         days = [cfg.as_of_date]
     else:
-        bronze_dates = [r[0] for r in spark.table(cfg.t("bronze", "loans"))
-                        .select("_as_of_date").distinct().collect()]
         silver_wm = watermark(spark, cfg.catalog, "silver")
-        days = pending_dates(bronze_dates, silver_wm, daily_from=cfg.daily_from or None,
-                             expected_until=cfg.expected_until())
+        days = _plan(spark, cfg, silver_wm)
         corrections = find_corrections(spark, cfg)
-        too_old = [d for d in corrections if silver_wm and d < silver_wm]
-        if too_old:
-            raise CorrectionNeedsReplay(
-                f"Nguồn gửi file sửa cho {too_old} nhưng Silver đã ở {silver_wm}: phải replay "
-                "từ ngày đó (docs/incident_runbook.md mục 6), job không tự ghi đè quá khứ")
+        assert_correction_replayable(corrections, silver_wm)
         gold_wm = watermark(spark, cfg.catalog, "gold")
         if silver_wm in corrections:
             # file sửa cho ngày mới nhất: xử lý lại Silver trước, rồi mới dựng Gold
             log("daily_correction", catalog=cfg.catalog, as_of_date=silver_wm)
             silver.run(spark, replace(cfg, as_of_date=silver_wm))
-            done += gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=silver_wm))
+            done += _gold(spark, cfg, silver_wm)
         elif silver_wm and (gold_wm is None or gold_wm < silver_wm):
-            # Gold còn nợ ngày mà Silver đã xong và không có file mới (vd: Gold fail gate do lỗi
-            # logic / hạ tầng) -> dựng lại Gold từ Silver hiện có
+            # Gold còn nợ ngày mà Silver đã xong và không có file mới -> dựng lại từ Silver
             assert_no_gold_gap(gold.pending_days(spark, gold.GoldConfig(catalog=cfg.catalog)),
                                silver_wm)
-            done += gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=silver_wm))
+            done += _gold(spark, cfg, silver_wm)
     log("daily_pending", catalog=cfg.catalog, days=days)
     for d in days:
         if not silver.run(spark, replace(cfg, as_of_date=d)):
             break   # WAITING: file chưa về, chưa tới hạn SLA -> dừng, lần chạy sau làm tiếp
-        gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=d))
+        _gold(spark, cfg, d)
         done.append(d)
     return done

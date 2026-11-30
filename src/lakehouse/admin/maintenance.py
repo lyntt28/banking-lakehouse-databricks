@@ -2,7 +2,7 @@
 
 Chọn cột clustering = cột hay lọc / join nhất trên dashboard và pipeline:
 - fact theo ngày lọc as_of_date + chi nhánh; giao dịch lọc theo ngày + tài khoản.
-- dim_customer join theo customer_id; quarantine tra theo bảng + file.
+- dim_customer join theo customer_id; quarantine ghi đè / tra theo ngày + bảng.
 Liquid clustering thay cho partition + ZORDER: đổi cột được, không lo partition quá nhỏ.
 """
 
@@ -19,7 +19,7 @@ CLUSTERING: dict[str, list[str]] = {
     "gold.dim_customer": ["customer_id"],
     "gold.loan_mart_overdue_daily": ["as_of_date", "branchnbr"],
     "gold.card_mart_kpi_daily": ["as_of_date", "branchnbr"],
-    "ops.dq_quarantine": ["table_name", "_source_file"],
+    "ops.dq_quarantine": ["as_of_date", "table_name"],
     # gold.card_mart_overdue_daily: CHƯA thêm clustering - bảng nhỏ (vài nghìn dòng / ngày).
     # Đo trước (overdue_dashboard_* bên dưới + DESCRIBE DETAIL: numFiles / sizeInBytes), chỉ
     # thêm ["as_of_date", "mng_br"] khi Query Profile cho thấy quét thừa file đáng kể.

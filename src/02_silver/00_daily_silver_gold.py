@@ -16,6 +16,9 @@ dbutils.widgets.text("sla_hour", "9")
 dbutils.widgets.text("daily_from", "")          # "" = tự suy ra
 # smoke test CD: true = không xử lý ngày nào thì FAIL (job xanh phải chứng minh có xử lý)
 dbutils.widgets.text("require_progress", "false")
+# true = kiểm tra các bảng Silver cùng tầng + 3 nhánh Gold song song (mặc định tắt, xem
+# SilverConfig.parallel)
+dbutils.widgets.text("parallel", "false")
 
 # COMMAND ----------
 
@@ -42,7 +45,8 @@ cfg = SilverConfig(catalog=dbutils.widgets.get("catalog"),
                    expected_lag_days=(int(lag) if (lag := dbutils.widgets.get(
                        "expected_lag_days").strip()) else None),
                    sla_hour=int(dbutils.widgets.get("sla_hour") or 9),
-                   daily_from=dbutils.widgets.get("daily_from").strip())
+                   daily_from=dbutils.widgets.get("daily_from").strip(),
+                   parallel=dbutils.widgets.get("parallel").strip() == "true")
 assert_pipeline_identity(spark, cfg.catalog)
 days = daily.run(spark, cfg)
 if dbutils.widgets.get("require_progress").strip() == "true":

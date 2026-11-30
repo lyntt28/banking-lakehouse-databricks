@@ -24,6 +24,10 @@ resources:
         # Smoke test (CD): true = job không xử lý ngày nào thì FAIL. Dùng với as_of_date=latest
         - name: require_progress
           default: "false"
+        # true = bảng Silver cùng tầng khoá ngoại + 3 nhánh Gold chạy song song. Tắt mặc định
+        # tới khi đo trên Databricks (bật thử: --params parallel=true, so ops.task_runs)
+        - name: parallel
+          default: "false"
 
       tasks:
         - task_key: setup
