@@ -1,13 +1,29 @@
 # Coding standards
 
 ## Cấu trúc
-| Thư mục | Trách nhiệm | Quy tắc |
+Code nằm trong package `src/lakehouse/`, chia tầng. Tầng trên được import tầng dưới, **không
+ngược lại** (`tests/test_architecture.py` kiểm tra trong CI):
+
+| Thư mục | Trách nhiệm | Được import |
 |---|---|---|
-| `src/0*/` (notebook) | Entry point: đọc widget -> gọi `run()` | Không chứa logic nghiệp vụ; `display` chỉ để xem |
-| `src/lakehouse/pipelines/` | Điều phối 1 layer: đọc bảng, gọi transform, gate, ghi, ghi trạng thái | Không dùng `dbutils`; tên bảng qua `common.names.fq` (chạy được local) |
-| `src/lakehouse/` | Transform thuần (DataFrame vào -> DataFrame ra), DQ rule, ghi Delta idempotent | Không đọc/ghi bảng theo tên trừ `delta_io` / `batch` |
-| `tests/` | Unit test (nhanh) | Không cần Databricks |
+| `src/0*/` (notebook) | Entry point: đọc widget -> gọi `lakehouse.pipelines.*.run()` | mọi tầng |
+| `lakehouse/pipelines/` | Điều phối 1 lần chạy: thứ tự bước, ghi trạng thái, rollback | control, transforms, contract, common |
+| `lakehouse/bi/`, `lakehouse/admin/` | View / dashboard; governance, bảo trì Delta | control, contract, common (admin: + bi) |
+| `lakehouse/control/` | Lịch ngày, `ops.*`, khoá ghi, rollback, publish Gold, danh mục bảng Gold | transforms, contract, common |
+| `lakehouse/transforms/` | Logic nghiệp vụ thuần Spark: DataFrame vào -> DataFrame ra, không ghi bảng | contract, common |
+| `lakehouse/contract.py` | Data contract với hệ thống nguồn (thuần Python) | - |
+| `lakehouse/common/` | Hạ tầng không có nghiệp vụ: tên bảng (`fq`), ngày, ghi Delta, log, SCD2 | - |
+| `tests/` | Unit test (nhanh), không cần Databricks | |
 | `tests/integration/` | Bronze -> Silver -> Gold trên Delta local + kịch bản lỗi | `pytest -m integration` |
+
+Đọc 1 pipeline từ trên xuống: `pipelines/daily.py` -> `pipelines/silver.py` (mỗi bước 1 hàm:
+`check_manifest`, `check_tables`, `record_dq`, `gate`, `publish`) -> `pipelines/gold.py`
+(điều phối) + `pipelines/gold_steps.py` (`build_stage`, `run_gate`, `publish_*`, `activate`).
+
+## Thêm bảng Gold mới
+1. Khai báo 1 dòng trong `control/gold_tables.py` (tên, loại batch, nhánh).
+2. Dựng bảng trong hàm `publish_<nhánh>` của `pipelines/gold_steps.py` bằng `ctx.put(df, "tên")`.
+3. `tests/test_gold_tables.py` đỏ nếu 2 nơi lệch nhau; job cũng chặn kích hoạt nếu lệch.
 
 ## Quy tắc
 - **Idempotent**: mọi lệnh ghi phải chạy lại được (MERGE theo khóa, `replaceWhere` theo ngày,
@@ -20,7 +36,9 @@
 - **SQL động**: ngày đi qua `check_date`, chuỗi tự do phải escape; không ghép input người dùng.
 - **Quyền**: bảng mới ở `gold`/`ops` mặc định không cấp cho nhóm đọc giới hạn; thêm vào
   `TABLE_GRANTS` có chủ đích.
-- Python 3.11, `ruff` (line 100). Comment/docstring tiếng Việt cho nghiệp vụ, tên code tiếng Anh.
+- Python 3.11, `ruff` (line 100; độ phức tạp hàm <= 12, <= 60 câu lệnh: tách hàm thay vì tắt
+  rule). Comment/docstring tiếng Việt cho nghiệp vụ, tên code tiếng Anh.
+- Tên bảng luôn qua `lakehouse.common.names.fq` (kiểm tra identifier: tên ghép vào SQL).
 
 ## Chạy local
 ```bash

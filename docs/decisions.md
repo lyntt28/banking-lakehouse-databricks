@@ -89,3 +89,19 @@ Each decision: context → decision → alternatives considered → consequences
 - **Context:** The original dashboards were custom HTML / Chart.js (KPI cards, gauges, two-year grouped stacks). AI/BI native widgets cannot reproduce them; Custom Visualizations (Vega-Lite) are Public Preview and their serialized widget format in `.lvdash.json` is not documented.
 - **Decision:** Keep AI/BI dashboards (no Databricks Apps, no new infrastructure). Generate Vega-Lite specs + helper datasets (`*_kpi_cards`) and a mapping README; specs are pasted in the UI. Do not emit undocumented widget JSON. Treemap stays a ranked bar (Vega-Lite has no treemap).
 - **Consequences:** One manual step per widget until a UI-created widget is exported and its real format is known; then the generator can emit them. Specs are compiled in CI and checked against dataset columns in tests.
+
+## ADR-018: Layered package with an enforced import direction
+- **Context:** All reusable code lived in one flat `src/common/` (21 modules): pure business transforms, Delta I/O, batch control, locking and the dashboard generator side by side; `batch.py` mixed pure date logic with `ops.*` writes and rollback.
+- **Decision:** One package `src/lakehouse/` with layers `common` → `contract` → `transforms` → `control` → `bi` / `admin` / `pipelines`. `batch.py` split into `contract.py`, `control/calendar.py` (pure), `control/runs.py` (ops tables) and `control/rollback.py`. `tests/test_architecture.py` fails when a module imports a higher layer.
+- **Consequences:** A reviewer can tell from the path whether a change touches business logic, batch safety or presentation. Notebooks still add `src/` to `sys.path` (the bundle syncs source; a wheel on serverless notebook tasks would need `%pip install` of a built artifact per task, not verified yet).
+
+## ADR-019: Gold table registry and one function per publish step
+- **Context:** `build_and_publish` was one 215-line function with nested closures; the list of Gold tables was kept in two constants plus the code that wrote them.
+- **Decision:** `control/gold_tables.py` declares every published table once (kind, branch, merge key). `pipelines/gold_steps.py` has `build_stage`, `run_gate`, `publish_dims/loan/card/deposit`, `activate` over a `DayContext`. Activation is refused if the tables written differ from the registry; a static test checks each `publish_*` writes exactly its branch's tables.
+- **Consequences:** Adding a mart is one registry line + one `ctx.put`. Post-activation work is measured (`gold:cleanup`, `gold:serving_views` in `ops.task_runs`); views carry a SQL hash in TBLPROPERTIES and are recreated only when their definition changes; daily tables are cleaned only when the day has stale or failed batches.
+
+## ADR-020: Silver writes DQ outputs once per day
+- **Context:** Each Silver table wrote `ops.dq_results`, deleted its quarantine rows with `_source_file LIKE '%as_of_date=...%'` (not prunable, full scan) and appended new ones: ~4 commits per table, ~10 s fixed cost per table even for 2-row tables.
+- **Decision:** Tables are checked (and optionally checked in parallel per foreign-key level, `parallel` job parameter, off by default), then the day's DQ results and quarantine are written once each; quarantine has an `as_of_date` column and is replaced with `replaceWhere`. Quarantine counts for the row reconciliation are read back from the written table. `prepare_silver` reuses the manifest row count (2 counts per table instead of 4).
+- **Consequences:** Fewer commits and Spark jobs per day; on a DQ failure all tables of the failing level are still checked and recorded (more evidence, slightly more work on the failure path). Existing quarantine tables are migrated in place (`ALTER TABLE ADD COLUMNS` + backfill from `_source_file`). Performance gain to be measured on Databricks (`ops.task_runs`).
+

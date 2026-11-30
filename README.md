@@ -58,7 +58,7 @@ GOLD ─┬─ BI : Kimball star schema (conformed dims, docs/star_schema.md)
                label: buys insurance within N days → MLflow model
 
 Environments : bank_dev | bank_test | bank_prod   (one Unity Catalog catalog each)
-Orchestration: Databricks Jobs (setup → bronze → silver → gold_bi / gold_ml)
+Orchestration: Databricks Jobs (setup → bronze → silver_gold → dashboard_views → governance)
 Deployment   : Declarative Automation Bundles (DAB) + GitHub Actions
 ```
 
@@ -89,14 +89,17 @@ Deployment   : Declarative Automation Bundles (DAB) + GitHub Actions
 databricks.yml          Bundle: variables + targets dev / test / prod
 resources/jobs.yml      Job banking_lakehouse_daily (tasks + retries)
 data_generator/         Fake core-banking data (15 source feeds, see `src/lakehouse/transforms/bronze.py`) with injected errors
-src/00_setup/           Catalog, schemas, volume, ops tables; sample data generation
-src/01_bronze/          Auto Loader ingestion
-src/02_silver/          Typing, DQ gate, quarantine, MERGE / SCD2
-src/03_gold/            Star schema (dim/fact) and dashboard marts
-src/04_ml/              Insurance cross-sell: features, training, MLflow, scoring
-src/lakehouse/             Reusable logic: bronze, silver, gold, gold_cards, dq, scd2, banking, delta_io
-tests/                  pytest unit tests (local Spark)
-docs/decisions.md       Architecture decision records (ADR-001..017)
+src/00_setup/           Catalog, schemas, volume, ops tables; sample data; governance; maintenance; backfill
+src/01_bronze/ ... 04_ml/  Thin notebooks: read widgets, call lakehouse.pipelines.*.run()
+src/lakehouse/          Python package, layered (lower layers never import upper ones, tested):
+  pipelines/              orchestration: daily, silver (one function per step), gold + gold_steps
+  bi/  admin/             dashboard views + Lakeview generator; governance, Delta maintenance
+  control/                batch control: calendar, runs (ops.*), lock, rollback, serving, gold_tables
+  transforms/             pure Spark business logic: bronze, silver, dq, banking, gold*, ml_features
+  contract.py             data contract with the source system
+  common/                 infra without business logic: names, dates, delta_io, ops_log, scd2
+tests/                  pytest unit tests (local Spark), tests/integration (end-to-end + failures)
+docs/decisions.md       Architecture decision records (ADR-001..020)
 docs/star_schema.md     Gold star schema: dims, facts, grain, keys
 docs/gold_dashboards.md Gold BI overview, links to the per-dashboard specs:
 docs/overdue_dashboard.md, docs/deposit_dashboard.md, docs/card_dashboard.md
@@ -136,7 +139,7 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 | Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits) |
 | MLflow cross-sell model | Code + unit tests — no tracked run yet |
 | Liquid clustering / OPTIMIZE | Code only — no before/after numbers yet |
-| Parallel Gold publish | Code, off by default (`GoldConfig.parallel=False`) |
+| Parallel Silver checks + Gold publish | Code, off by default (job parameter `parallel=false`) — to measure on Databricks |
 | Azure ADLS + Terraform, Streaming AML | Planned |
 
 **Known limit:** atomic publish is atomic per table: a reader sees the whole old or the
@@ -162,5 +165,6 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Dashboard refactor (Overdue, Deposit, Card): reporting calendars, point-in-time date logic, stock vs flow + completeness flags, incremental monthly marts, Overdue Silver↔Gold recon, targets by customer type / growth targets (ADR-013..015)
 - [x] Star schema for deposit and card (dim_card, 3 new facts; marts read facts) (ADR-016)
 - [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI (ADR-017) — to be pasted in the UI
+- [x] Code organisation: layered `lakehouse` package with enforced import direction, Gold table registry + one function per step, Silver DQ outputs written once per day, measured post-activation steps (ADR-018..020) — integration-tested locally, Databricks run pending
 - [ ] Azure Databricks deployment (ADLS Gen2, Terraform, service principal)
 - [ ] Streaming AML alerts

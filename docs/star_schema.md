@@ -55,7 +55,7 @@ follow-up; not added to avoid changing existing dim_customer consumers.)
 ## Rules
 - Marts read facts only; facts read Silver. Facts keep Silver column names so mart logic is
   unchanged (tests prove mart-from-fact = mart-from-Silver).
-- Facts are published with the same atomic batch mechanism (`lakehouse.control.serving.TABLE_KIND`):
+- Facts are published with the same atomic batch mechanism (kind per table in `lakehouse/control/gold_tables.py`):
   snapshot facts as `daily`, transaction facts as `append` (MERGE insert-only on txn_id),
   `dim_card` as `snapshot`.
 - Branch row filter applies to all new facts and `dim_card` (`lakehouse.admin.governance.BRANCH_FILTERED`).
