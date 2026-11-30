@@ -36,6 +36,21 @@ the reconciliation gate and the atomic Gold publish.
 `silver_gold` is the bottleneck: each date runs ~15 Silver tables plus 18 Gold tables
 sequentially on serverless. A normal daily run only processes one new date.
 
+## Dashboards
+
+Rendered from the generated specs with real `bank_dev` data (report date 2026-11-28).
+On `bank_dev`, months before 2026-11 only have month-end snapshots, so monthly flow
+metrics (Sales Volume, MoM) show only November.
+
+### Loan Overdue
+![Loan Overdue dashboard](docs/images/dashboard_loan_overdue.png)
+
+### Card Business
+![Card Business dashboard](docs/images/dashboard_card_business.png)
+
+### Retail Deposit
+![Retail Deposit dashboard](docs/images/dashboard_retail_deposit.png)
+
 ## Architecture
 
 ### End-to-end flow
