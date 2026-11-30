@@ -1,5 +1,7 @@
 # Banking Lakehouse on Databricks
 
+[![CI](https://github.com/lyntt28/banking-lakehouse-databricks/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/lyntt28/banking-lakehouse-databricks/actions/workflows/ci.yml)
+
 End-to-end lakehouse for a retail bank, built to look and run like a real bank's reporting
 platform. Daily core-banking files (customers, deposits, loans, transactions, credit cards,
 insurance) flow through **Bronze → Silver → Gold** on Databricks into two consumers:
