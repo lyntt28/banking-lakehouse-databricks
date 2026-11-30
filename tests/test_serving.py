@@ -256,3 +256,14 @@ def test_dropped_view_is_recreated(spark, clean):
     spark.sql(f"DROP VIEW gold_serving.{t}")
     assert t in sv.create_serving_views(spark, "").changed
     assert spark.table(f"gold_serving.{t}").count() == 1
+
+
+def test_session_temp_view_is_not_a_gold_table(spark, clean):
+    """Temp view trùng tên bảng Gold (vd. test khác đăng ký `dim_branch`) không được coi là
+    bảng trong schema gold: DeltaCatalog trả temp view với isTemporary=False, namespace rỗng."""
+    spark.range(1).createOrReplaceTempView("dim_branch")
+    try:
+        assert "dim_branch" not in sv._object_names(spark, "gold")
+        assert "dim_branch" not in sv.create_serving_views(spark, "").present
+    finally:
+        spark.catalog.dropTempView("dim_branch")

@@ -102,9 +102,12 @@ def _sql_hash(sql: str) -> str:
 
 
 def _object_names(spark, schema: str) -> set[str]:
-    """Tên bảng + view trong 1 schema (1 lệnh, thay cho tableExists từng đối tượng)."""
+    """Tên bảng + view trong 1 schema (1 lệnh, thay cho tableExists từng đối tượng).
+
+    Bỏ temp view của session: cột đầu (schema: `namespace` / `database` tuỳ bản Spark) rỗng.
+    Không dựa vào isTemporary: với DeltaCatalog, temp view vẫn trả isTemporary=False."""
     return {r.tableName for r in spark.sql(f"SHOW TABLES IN {schema}").collect()
-            if not r.isTemporary}
+            if r[0] and not r.isTemporary}
 
 
 def views_to_refresh(wanted: dict[str, str], existing: set[str],
