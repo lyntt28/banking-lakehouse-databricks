@@ -3,9 +3,9 @@
 import pytest
 from pyspark.sql import functions as F
 
-from common import gold as g
-from common import gold_cards as gc
-from common import gold_deposit as gd
+from lakehouse.transforms import gold as g
+from lakehouse.transforms import gold_cards as gc
+from lakehouse.transforms import gold_deposit as gd
 
 AS_OF = "2026-11-01"
 

@@ -4,14 +4,14 @@
 import pytest
 from pyspark.sql import functions as F
 
-from common.dq import breached_rules, dq_summary
-from common.silver import (
+from lakehouse.common.delta_io import merge_condition
+from lakehouse.transforms.dq import breached_rules, dq_summary
+from lakehouse.transforms.silver import (
     CUSTOMERS,
     ORDER,
     TABLES,
     add_dup_key_count,
     latest_delivery,
-    merge_condition,
     prepare_silver,
     quarantine_records,
 )
@@ -182,3 +182,29 @@ def test_overdue_dq_rules(spark):
              for r in x._failed_rules}
     assert {"ovd_acc_not_negative", "ovd_balance_not_negative", "ovd_balance_numeric",
             "ovd_report_dt_valid", "ovd_key_not_null"} <= rules
+
+
+def test_write_mode_is_validated():
+    from lakehouse.transforms.silver import SilverTable
+
+    with pytest.raises(ValueError, match="write_mode"):
+        SilverTable(name="x", key=["k"], cast={}, rules=[], write_mode="replace-day")
+
+
+def test_dependency_levels_follow_foreign_keys():
+    from lakehouse.pipelines.silver import dependency_levels
+
+    levels = dependency_levels(ORDER, TABLES)
+    assert sum(len(lv) for lv in levels) == len(ORDER)
+    level_of = {n: i for i, lv in enumerate(levels) for n in lv}
+    for name in ORDER:
+        fk = TABLES[name].fk
+        assert level_of[name] == (level_of[fk[1]] + 1 if fk else 0), name
+    assert "core_transactions" in levels[2]      # transactions -> accounts -> customers
+
+
+def test_dependency_levels_reject_parent_after_child():
+    from lakehouse.pipelines.silver import dependency_levels
+
+    with pytest.raises(ValueError, match="phải đứng trước"):
+        dependency_levels(["core_accounts", "core_customers"], TABLES)

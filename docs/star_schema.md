@@ -2,8 +2,8 @@
 
 Gold is organised as a Kimball star schema with **conformed dimensions**. Every dashboard mart is
 an aggregate built **from the facts** (not from Silver directly), so all marts share the same
-grain, keys and definitions. Code: `src/common/gold.py` (dims, facts), `gold_deposit.py` /
-`gold_cards.py` (marts), wired in `src/pipelines/gold.py`.
+grain, keys and definitions. Code: `src/lakehouse/transforms/gold.py` (dims, facts), `gold_deposit.py` /
+`gold_cards.py` (marts), wired in `src/lakehouse/pipelines/gold.py`.
 
 ```
                                    dim_date (date_key)
@@ -55,10 +55,10 @@ follow-up; not added to avoid changing existing dim_customer consumers.)
 ## Rules
 - Marts read facts only; facts read Silver. Facts keep Silver column names so mart logic is
   unchanged (tests prove mart-from-fact = mart-from-Silver).
-- Facts are published with the same atomic batch mechanism (`common.serving.TABLE_KIND`):
+- Facts are published with the same atomic batch mechanism (kind per table in `lakehouse/control/gold_tables.py`):
   snapshot facts as `daily`, transaction facts as `append` (MERGE insert-only on txn_id),
   `dim_card` as `snapshot`.
-- Branch row filter applies to all new facts and `dim_card` (`common.governance.BRANCH_FILTERED`).
+- Branch row filter applies to all new facts and `dim_card` (`lakehouse.admin.governance.BRANCH_FILTERED`).
 
 ## Tests
 `tests/test_star_schema.py`: unique grain per fact/dim, every foreign key resolves to its

@@ -3,7 +3,7 @@
 # MAGIC # 00.4 - Hiệu năng: liquid clustering + OPTIMIZE (+ VACUUM), đo trước / sau
 # MAGIC - `mode=benchmark`: chạy truy vấn dashboard -> bật clustering + OPTIMIZE -> chạy lại,
 # MAGIC   ghi thời gian + số file / byte đã đọc vào `ops.perf_benchmark`.
-# MAGIC - `mode=maintain`: CLUSTER BY + OPTIMIZE + VACUUM (job `banking_maintenance_weekly`).
+# MAGIC - `mode=maintain`: auto compaction + CLUSTER BY + OPTIMIZE + VACUUM (job `banking_maintenance_weekly`).
 # MAGIC - Tắt cache kết quả để số đo phản ánh I/O thật.
 
 # COMMAND ----------
@@ -19,6 +19,7 @@ repeats = int(dbutils.widgets.get("repeats"))
 
 # COMMAND ----------
 
+import contextlib
 import os
 import sys
 import time
@@ -31,26 +32,25 @@ if src_dir not in sys.path:
 
 from pyspark.sql import functions as F  # noqa: E402
 
-from common.dates import check_date  # noqa: E402
-from common.maintenance import (  # noqa: E402
+from lakehouse.admin.maintenance import (
     CLUSTERING,
     benchmark_sql,
     cluster_statements,
+    compaction_statements,
+    compaction_tables,
     vacuum_statements,
 )
+from lakehouse.common.dates import check_date  # noqa: E402
 
 existing = {t for t in CLUSTERING if spark.catalog.tableExists(f"{catalog}.{t}")}
 if not day:
     day = str(spark.table(f"{catalog}.gold.loan_fact_daily").agg(F.max("as_of_date")).first()[0])
 day = check_date(day)
-try:
+# serverless có thể không cho đổi 2 cấu hình này -> vẫn đo, ghi chú trong kết quả
+with contextlib.suppress(Exception):
     spark.conf.set("spark.databricks.io.cache.enabled", "false")
-except Exception:  # serverless không cho đổi -> vẫn đo, ghi chú trong kết quả
-    pass
-try:
+with contextlib.suppress(Exception):   # cấu hình của SQL warehouse
     spark.sql("SET use_cached_result = false")
-except Exception:  # cấu hình của SQL warehouse; notebook serverless có thể không nhận
-    pass
 
 # COMMAND ----------
 
@@ -95,10 +95,11 @@ if mode == "benchmark":
 else:
     # gắn lại CLUSTER BY (gold ghi đè một số bảng) + OPTIMIZE + VACUUM.
     # Giữ khoá ghi: VACUUM không được xoá file mà RESTORE (rollback Gold) của job khác cần.
-    from common.lock import writer_lock  # noqa: E402
+    from lakehouse.control.lock import writer_lock  # noqa: E402
 
+    compact = {t for t in compaction_tables() if spark.catalog.tableExists(f"{catalog}.{t}")}
     with writer_lock(spark, catalog, "maintenance"):
-        for sql in cluster_statements(catalog, existing) + vacuum_statements(catalog,
-                                                                             existing=existing):
+        for sql in (compaction_statements(catalog, compact) + cluster_statements(catalog, existing)
+                    + vacuum_statements(catalog, existing=existing)):
             print(sql)
             spark.sql(sql)

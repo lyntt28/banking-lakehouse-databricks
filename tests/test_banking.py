@@ -1,7 +1,7 @@
 import pytest
 from pyspark.sql import functions as F
 
-from common.banking import debt_group_col, debt_group_from_dpd
+from lakehouse.transforms.banking import debt_group_col, debt_group_from_dpd
 
 
 @pytest.mark.parametrize(

@@ -16,6 +16,9 @@ dbutils.widgets.text("sla_hour", "9")
 dbutils.widgets.text("daily_from", "")          # "" = tự suy ra
 # smoke test CD: true = không xử lý ngày nào thì FAIL (job xanh phải chứng minh có xử lý)
 dbutils.widgets.text("require_progress", "false")
+# true = kiểm tra các bảng Silver cùng tầng + 3 nhánh Gold song song (mặc định tắt, xem
+# SilverConfig.parallel)
+dbutils.widgets.text("parallel", "false")
 
 # COMMAND ----------
 
@@ -27,11 +30,11 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
-from common.batch import watermark
-from common.dates import check_date
-from common.governance import assert_pipeline_identity
-from pipelines import daily
-from pipelines.silver import SilverConfig
+from lakehouse.admin.governance import assert_pipeline_identity
+from lakehouse.common.dates import check_date
+from lakehouse.control.runs import watermark
+from lakehouse.pipelines import daily
+from lakehouse.pipelines.silver import SilverConfig
 
 as_of = dbutils.widgets.get("as_of_date").strip()
 if as_of == "latest":   # smoke test: chạy lại ngày Silver mới nhất
@@ -42,7 +45,8 @@ cfg = SilverConfig(catalog=dbutils.widgets.get("catalog"),
                    expected_lag_days=(int(lag) if (lag := dbutils.widgets.get(
                        "expected_lag_days").strip()) else None),
                    sla_hour=int(dbutils.widgets.get("sla_hour") or 9),
-                   daily_from=dbutils.widgets.get("daily_from").strip())
+                   daily_from=dbutils.widgets.get("daily_from").strip(),
+                   parallel=dbutils.widgets.get("parallel").strip() == "true")
 assert_pipeline_identity(spark, cfg.catalog)
 days = daily.run(spark, cfg)
 if dbutils.widgets.get("require_progress").strip() == "true":

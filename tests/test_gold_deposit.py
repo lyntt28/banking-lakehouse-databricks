@@ -5,16 +5,16 @@ from datetime import date
 import pytest
 from pyspark.sql import functions as F
 
-from common.bronze import add_bronze_metadata
-from common.gold_deposit import (
+from data_generator.generate import Sizes, generate, month_ends_before
+from lakehouse.transforms.bronze import add_bronze_metadata
+from lakehouse.transforms.gold_deposit import (
     build_mart_casa_customer,
     build_mart_deposit_by_tenor,
     build_mart_deposit_new_accounts,
     build_mart_deposit_trend,
     nation_group,
 )
-from common.silver import TABLES, prepare_silver
-from data_generator.generate import Sizes, generate, month_ends_before
+from lakehouse.transforms.silver import TABLES, prepare_silver
 
 DATES = ["2026-09-30", "2026-10-31", "2026-11-01"]
 

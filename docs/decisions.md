@@ -10,7 +10,7 @@ Each decision: context → decision → alternatives considered → consequences
 
 ## ADR-002: Quarantine instead of dropping bad records
 - **Context:** In banking, silently dropping records breaks reconciliation with source systems.
-- **Decision:** Records failing a FAIL-level rule go to `ops.dq_quarantine` with the rule names. WARN-level rules only log. Each FAIL rule has its own stop threshold: key rules (NULL / duplicate primary key) and source schema drift (`_rescued_data` not NULL) are `critical` (0%: one bad row stops the day); other FAIL rules use the pipeline default of 5%. Three key rules stay at 5% only because the data generator deliberately injects ~1% bad keys (marked in `src/common/silver.py`); with a real source they become `critical`.
+- **Decision:** Records failing a FAIL-level rule go to `ops.dq_quarantine` with the rule names. WARN-level rules only log. Each FAIL rule has its own stop threshold: key rules (NULL / duplicate primary key) and source schema drift (`_rescued_data` not NULL) are `critical` (0%: one bad row stops the day); other FAIL rules use the pipeline default of 5%. Three key rules stay at 5% only because the data generator deliberately injects ~1% bad keys (marked in `src/lakehouse/transforms/silver.py`); with a real source they become `critical`.
 - **Consequences:** Row counts always reconcile: bronze = silver + quarantine.
 
 ## ADR-003: SCD Type 2 for customers, not for transactions
@@ -31,13 +31,13 @@ Each decision: context → decision → alternatives considered → consequences
 - **Consequences:** Re-running any day gives the same tables. Late data for a past day needs that day re-run.
 
 ## ADR-007: Reconcile Gold against the source system's own summary files
-- **Context:** Core banking sends summary files (`card_kpi`, `deposit_summary`/deposit_summary) computed on its side. A dashboard number that disagrees with them will not be trusted.
+- **Context:** Core banking sends summary files (`card_kpi`, `deposit_summary`) computed on its side. A dashboard number that disagrees with them will not be trusted.
 - **Decision:** Gold recomputes every metric from detail records and writes a per-metric comparison to `ops.recon_card_kpi` / `ops.recon_deposit`. Stock metrics (card counts, balances, DPD) must match within rounding. Transaction-based metrics may differ by ≤ 1%: when two card transactions share a `txn_id`, Silver quarantines both (it cannot know which is real) while the source keeps the first. Any `MISMATCH` fails the job. Loan balance and card overdue are also compared Silver vs Gold **per branch** (`gold_cards.mismatched_keys`), because a total can match while two branches are wrong by opposite amounts; a day with no loans at all fails instead of passing as 0 = 0. All money comparisons are `Decimal` (the deposit check no longer divides by a float `1e6`).
 - **FK rule:** a foreign key is valid if the parent key exists in the source batch, even when the parent row itself was quarantined for another reason (e.g. bad date of birth). Otherwise one bad customer attribute would silently drop that customer's accounts from deposit totals.
 
 ## ADR-008: Governance as code (Unity Catalog)
 - **Context:** Customer PII (name, ID number, phone, email, address, date of birth, income) must not be visible to analysts or branch staff, and branch staff must only see their own branch.
-- **Decision:** `src/common/governance.py` generates all SQL: catalog/schema GRANTs per group (least privilege), column masks as SQL functions in `ops` (keep last 3-4 digits, first letter of each name word, year of birth only, income hidden), `pii` column tags, and a row filter on `branchnbr` driven by `ops.user_branch`. The `governance` job task re-applies everything after Gold. Read-only groups get `gold_serving` views (and the dashboard views `gold.v_*`), never raw `gold` tables, which also hold unpublished batches; old raw-table grants are revoked. Row filters and masks stay on the base tables and still apply through the views.
+- **Decision:** `src/lakehouse/admin/governance.py` generates all SQL: catalog/schema GRANTs per group (least privilege), column masks as SQL functions in `ops` (keep last 3-4 digits, first letter of each name word, year of birth only, income hidden), `pii` column tags, and a row filter on `branchnbr` driven by `ops.user_branch`. The `governance` job task re-applies everything after Gold. Read-only groups get `gold_serving` views (and the dashboard views `gold.v_*`), never raw `gold` tables, which also hold unpublished batches; old raw-table grants are revoked. Row filters and masks stay on the base tables and still apply through the views.
 - **Pipeline identity:** once governance is on, Silver/Gold refuse to run unless the job identity is in `bank_admins` or `data_engineers`; otherwise SCD2 would hash masked values and Gold would read row-filtered tables.
 - **Free Edition:** account groups are not available, so `governance_dry_run` defaults to `true` (prints SQL only). Set it to `false` on a workspace with groups.
 
@@ -48,7 +48,7 @@ Each decision: context → decision → alternatives considered → consequences
 
 ## ADR-010: Liquid clustering instead of partitioning
 - **Context:** Tables are small per day (thousands to ~100k rows), so date partitions would create many tiny files; dashboards filter by date + branch, pipelines join on account / customer id.
-- **Decision:** `CLUSTER BY` on the filter / join columns (`src/common/maintenance.py`), `OPTIMIZE` weekly, `VACUUM` keeping 7 days. Branch-filtered tables cluster on `branchnbr` so the row filter (ADR-008) can skip files.
+- **Decision:** `CLUSTER BY` on the filter / join columns (`src/lakehouse/admin/maintenance.py`), `OPTIMIZE` weekly, `VACUUM` keeping 7 days. Branch-filtered tables cluster on `branchnbr` so the row filter (ADR-008) can skip files.
 - **Measuring:** notebook `00_setup/04_maintenance.py` (`mode=benchmark`) times 4 dashboard-style queries before and after clustering (median of N runs, result cache off) and records file counts, into `ops.perf_benchmark`.
 
 ## ADR-011: Insurance cross-sell as a propensity model on Silver features
@@ -89,3 +89,20 @@ Each decision: context → decision → alternatives considered → consequences
 - **Context:** The original dashboards were custom HTML / Chart.js (KPI cards, gauges, two-year grouped stacks). AI/BI native widgets cannot reproduce them; Custom Visualizations (Vega-Lite) are Public Preview and their serialized widget format in `.lvdash.json` is not documented.
 - **Decision:** Keep AI/BI dashboards (no Databricks Apps, no new infrastructure). Generate Vega-Lite specs + helper datasets (`*_kpi_cards`) and a mapping README; specs are pasted in the UI. Do not emit undocumented widget JSON. Treemap stays a ranked bar (Vega-Lite has no treemap).
 - **Consequences:** One manual step per widget until a UI-created widget is exported and its real format is known; then the generator can emit them. Specs are compiled in CI and checked against dataset columns in tests.
+- **Update:** a UI-created widget was read back through the Lakeview API; the generator now emits Custom Viz widgets directly (`Dash.custom_viz`), so the manual paste step is gone. Specs are still written to `dashboards/custom_viz/` for CI compilation and review.
+
+## ADR-018: Layered package with an enforced import direction
+- **Context:** All reusable code lived in one flat `src/common/` (21 modules): pure business transforms, Delta I/O, batch control, locking and the dashboard generator side by side; `batch.py` mixed pure date logic with `ops.*` writes and rollback.
+- **Decision:** One package `src/lakehouse/` with layers `common` → `contract` → `transforms` → `control` → `bi` / `admin` / `pipelines`. `batch.py` split into `contract.py`, `control/calendar.py` (pure), `control/runs.py` (ops tables) and `control/rollback.py`. `tests/test_architecture.py` fails when a module imports a higher layer.
+- **Consequences:** A reviewer can tell from the path whether a change touches business logic, batch safety or presentation. Notebooks still add `src/` to `sys.path` (the bundle syncs source; a wheel on serverless notebook tasks would need `%pip install` of a built artifact per task, not verified yet).
+
+## ADR-019: Gold table registry and one function per publish step
+- **Context:** `build_and_publish` was one 215-line function with nested closures; the list of Gold tables was kept in two constants plus the code that wrote them.
+- **Decision:** `control/gold_tables.py` declares every published table once (kind, branch, merge key). `pipelines/gold_steps.py` has `build_stage`, `run_gate`, `publish_dims/loan/card/deposit`, `activate` over a `DayContext`. Activation is refused if the tables written differ from the registry; a static test checks each `publish_*` writes exactly its branch's tables.
+- **Consequences:** Adding a mart is one registry line + one `ctx.put`. Post-activation work is measured (`gold:cleanup`, `gold:serving_views` in `ops.task_runs`); views carry a SQL hash in TBLPROPERTIES and are recreated only when their definition changes; daily tables are cleaned only when the day has stale or failed batches.
+
+## ADR-020: Silver writes DQ outputs once per day
+- **Context:** Each Silver table wrote `ops.dq_results`, deleted its quarantine rows with `_source_file LIKE '%as_of_date=...%'` (not prunable, full scan) and appended new ones: ~4 commits per table, ~10 s fixed cost per table even for 2-row tables.
+- **Decision:** Tables are checked (and optionally checked in parallel per foreign-key level, `parallel` job parameter, off by default), then the day's DQ results and quarantine are written once each; quarantine has an `as_of_date` column and is replaced with `replaceWhere`. Quarantine counts for the row reconciliation are read back from the written table. `prepare_silver` reuses the manifest row count (2 counts per table instead of 4).
+- **Consequences:** Fewer commits and Spark jobs per day; on a DQ failure all tables of the failing level are still checked and recorded (more evidence, slightly more work on the failure path). Existing quarantine tables are migrated in place (`ALTER TABLE ADD COLUMNS` + backfill from `_source_file`). Performance gain to be measured on Databricks (`ops.task_runs`).
+

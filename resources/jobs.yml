@@ -24,6 +24,10 @@ resources:
         # Smoke test (CD): true = job không xử lý ngày nào thì FAIL. Dùng với as_of_date=latest
         - name: require_progress
           default: "false"
+        # true = bảng Silver cùng tầng khoá ngoại + 3 nhánh Gold chạy song song. Tắt mặc định
+        # tới khi đo trên Databricks (bật thử: --params parallel=true, so ops.task_runs)
+        - name: parallel
+          default: "false"
 
       tasks:
         - task_key: setup
@@ -71,6 +75,16 @@ resources:
               dry_run: ${var.governance_dry_run}
           max_retries: 0
 
+        # Mô tả bảng / cột (COMMENT) từ docs/data_dictionary.md, chỉ ghi khi khác bản đang có.
+        # Chạy SAU governance (cùng sửa metadata bảng -> tuần tự để không xung đột commit).
+        - task_key: table_docs
+          depends_on:
+            - task_key: governance
+          notebook_task:
+            notebook_path: ../src/03_gold/03_table_docs.py
+          max_retries: 1
+          min_retry_interval_millis: 60000
+
     # Bảo trì Delta hằng tuần: liquid clustering + OPTIMIZE + VACUUM (giữ 7 ngày)
     banking_maintenance_weekly:
       name: banking_maintenance_weekly
@@ -101,3 +115,18 @@ resources:
           notebook_task:
             notebook_path: ../src/04_ml/01_insurance_cross_sell.py
           # thư viện cài bằng %pip ở đầu notebook (serverless notebook task)
+
+    # Giám sát độc lập job daily: Gold cũ / DQ tăng đột biến -> FAILED -> email (test/prod)
+    banking_monitor_daily:
+      name: banking_monitor_daily
+      max_concurrent_runs: 1
+      parameters:
+        - name: catalog
+          default: ${var.catalog}
+        - name: max_gold_age_days
+          default: ${var.max_gold_age_days}
+      tasks:
+        - task_key: monitor
+          notebook_task:
+            notebook_path: ../src/00_setup/06_monitor.py
+          max_retries: 0

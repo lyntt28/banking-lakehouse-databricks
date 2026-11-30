@@ -7,7 +7,7 @@ Khi mọi bước đã đúng mới deploy Job bằng bundle (bước 10).
 ```
 [1] setup → [2] sinh data → [3] bronze → [4] backfill (silver + gold mọi ngày)
 → [5] dashboard views → [6] governance → [7] ML → [8] maintenance/benchmark
-→ [9] dashboard SQL → [10] bundle deploy + Job
+→ [9] dashboard (sinh bằng code) → [10] bundle deploy + Job
 ```
 
 Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** để lấy code mới nhất.
@@ -85,9 +85,17 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
   - recon `MISMATCH` → gửi `SELECT * FROM bank_dev.ops.recon_card_kpi WHERE status <> 'MATCH'`.
 
 ## 5. `src/03_gold/02_dashboard_views`
-- **MỤC ĐÍCH:** tạo 21 view `gold.v_*`, mỗi view = 1 chart của 3 dashboard
+- **MỤC ĐÍCH:** tạo 22 view `gold.v_*` (`VIEWS` trong `lakehouse/bi/dashboard_views.py`), mỗi view = 1 chart của 3 dashboard nghiệp vụ
   (`docs/gold_dashboards.md`).
 - **KIỂM TRA:** `SHOW VIEWS IN bank_dev.gold;` và `SELECT * FROM bank_dev.gold.v_overdue_tickers;`
+
+## 5b. `src/03_gold/03_table_docs` (task `table_docs`, sau governance)
+- **MỤC ĐÍCH:** ghi mô tả bảng / cột vào Unity Catalog (`COMMENT`) từ `docs/data_dictionary.md`
+  (mục Gold, Ops, Cột dùng chung) + spec Silver; view `gold_serving.*` cùng mô tả với bảng Gold.
+  Chỉ ghi khi khác bản đang có.
+- **Widget:** `dry_run = true` để chỉ in câu lệnh.
+- **KIỂM TRA:** Catalog Explorer → `bank_dev.gold.loan_fact_daily` → thấy mô tả bảng và cột.
+- **Đổi mô tả:** sửa `docs/data_dictionary.md` (không sửa trong UI: lần chạy sau ghi đè).
 
 ## 6. `src/00_setup/03_governance`
 - **MỤC ĐÍCH:** GRANT theo nhóm, che PII (CCCD, SĐT, email, tên…), lọc dòng theo chi nhánh.
@@ -99,7 +107,10 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
 - **MỤC ĐÍCH:** feature table `gold.ins_feature_customer`, train model, log MLflow,
   chấm điểm KH chưa có bảo hiểm → `gold.ins_propensity_scores`.
 - **Widget:** `label_mode = holder`, `register = false` nếu Free Edition báo lỗi registry.
-- **KIỂM TRA:** metrics in ra (roc_auc > 0.7 là có tín hiệu); Experiments → `insurance_cross_sell`;
+- **KIỂM TRA:** metrics in ra (roc_auc > 0.7 là có tín hiệu); Experiments → `insurance_cross_sell`.
+  So `roc_auc` (chia ngẫu nhiên cùng ngày) với `oot_roc_auc` (train snapshot feature cũ, chấm ngày
+  mới): `oot_*` thấp hơn nhiều = model không bền theo thời gian. `oot_train_date = none` = chưa có
+  snapshot feature đủ cũ (cần job chạy vài tuần; mode future cần cũ hơn ít nhất `horizon_days`);
   ```sql
   SELECT score_decile, count(*), avg(score) FROM bank_dev.gold.ins_propensity_scores
   GROUP BY 1 ORDER BY 1;
@@ -111,9 +122,14 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
 - **KIỂM TRA:** `SELECT * FROM bank_dev.ops.perf_benchmark ORDER BY run_ts DESC;` – chụp lại
   cho README (số liệu trước/sau).
 
-## 9. Dashboard Databricks SQL
-Dashboards → Create → mỗi chart chọn 1 view `gold.v_*` (tên view = tên chart). Bộ lọc:
-ngày, vùng, chi nhánh, sản phẩm. Chụp ảnh 3 dashboard cho README.
+## 9. Dashboard AI/BI (sinh bằng code, không tạo tay)
+- 4 dashboard (Card Business, Card Overdue Tracking, Retail Deposit, Operations Monitor) sinh từ
+  `src/lakehouse/bi/lakeview/`: `PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards`
+  (viết lại `dashboards/*.lvdash.json` + `dashboards/custom_viz/`).
+- Deploy cùng bundle (`resources/dashboards.yml`, bước 10). Sửa trong UI sẽ bị lần deploy sau
+  ghi đè: sửa file Python rồi sinh lại.
+- **KIỂM TRA:** mở dashboard trên workspace, chọn ngày báo cáo; `pytest tests/test_lakeview.py`
+  (file đã commit khớp generator, field của Custom Viz có trong dataset).
 
 ## 10. Deploy Job bằng bundle
 ```bash
@@ -140,7 +156,7 @@ databricks bundle run banking_lakehouse_daily -t dev
 - `ops.writer_lock`: khoá ghi dùng chung cho daily / backfill / bảo trì / chạy tay
   (`max_concurrent_runs: 1` chỉ chặn trong 1 job). Job thứ 2 dừng với `WriterBusy`.
 
-**Luồng** (task `silver_gold` → `src/pipelines/daily.py`): với từng ngày chờ, chạy Silver
+**Luồng** (task `silver_gold` → `src/lakehouse/pipelines/daily.py`): với từng ngày chờ, chạy Silver
 rồi Gold ngay, sau đó mới sang ngày sau. Bắt buộc xen kẽ vì Silver snapshot (TK, thẻ) là MERGE
 chỉ giữ trạng thái mới nhất: Gold ngày D phải dựng trước khi Silver ngày D+1 ghi đè. Vì vậy:
 - chạy lại Silver ngày cũ hơn watermark → `OutOfOrder`; Gold ngày cũ hơn Silver → `NotReproducible`
@@ -183,10 +199,17 @@ ngày, khoảng `[valid_from, valid_to]` không chồng lấn → as-of join ra 
   (không có account group) – chưa được enforce thật.
 
 ## Quan sát
-- `ops.task_runs`: từng bước (file_manifest, silver:<bảng>, gold:build_stage, gold:gate,
-  gold:publish) với thời gian, số dòng, lỗi. `ops.file_manifest`: file về / thiếu / gửi nhiều lần.
+- `ops.task_runs`: từng bước (file_manifest, silver:<bảng>, silver:record_dq, silver:gate,
+  silver:publish, gold:build_stage, gold:gate, gold:publish, gold:cleanup, gold:serving_views)
+  với thời gian, số dòng, lỗi. `ops.file_manifest`: file về / thiếu / gửi nhiều lần.
 - Log driver: mỗi dòng là JSON (`event`, `run_id`, `as_of_date`, ...) – lọc theo `run_id`.
 - Dashboard **Lakehouse Operations Monitor** (`dashboards/ops_monitor.lvdash.json`).
+- Job **`banking_monitor_daily`** (`src/00_setup/06_monitor.py`, prod 11:15 giờ VN), độc lập
+  với job daily, chỉ đọc `ops.*`; có vấn đề -> FAILED -> email:
+  - `freshness`: batch Gold mới nhất cũ hơn `max_gold_age_days` (prod 1) -> job daily lỗi / trễ /
+    không chạy. Xem `ops.pipeline_runs` của ngày thiếu.
+  - `dq_spike`: tỷ lệ lỗi 1 rule mới nhất >= 0.5% và > 2x trung vị 7 lần trước -> nguồn có thể
+    đang hỏng dần dù chưa vượt ngưỡng dừng. Xem `ops.dq_results` / `ops.dq_quarantine` của rule.
 - Xử lý sự cố: `docs/incident_runbook.md`.
 
 ## Trạng thái kiểm chứng

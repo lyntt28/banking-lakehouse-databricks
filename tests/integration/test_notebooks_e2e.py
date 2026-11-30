@@ -88,8 +88,8 @@ def _delta_three_part_names():
 
 @pytest.fixture(scope="module")
 def pipeline(spark, tmp_path_factory):
-    from common.bronze import SOURCES, add_bronze_metadata
     from data_generator.generate import Sizes, generate
+    from lakehouse.transforms.bronze import SOURCES, add_bronze_metadata
 
     spark.conf.set("spark.sql.sources.default", "delta")   # như Databricks
     spark.conf.set("spark.databricks.delta.snapshotPartitions", "1")   # nhanh hơn khi local

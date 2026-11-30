@@ -4,16 +4,16 @@ import json
 
 import pytest
 
-from common.batch import (
+from lakehouse.common.names import fq
+from lakehouse.common.ops_log import StepRecorder, log
+from lakehouse.contract import (
     REQUIRED_FILE_GROUPS,
     incomplete_tables,
     manifest_status,
     missing_file_groups,
 )
-from common.names import fq
-from common.ops_log import StepRecorder, log
-from common.silver import ORDER
-from pipelines.gold import NotReproducible, assert_reproducible, gate_errors
+from lakehouse.pipelines.gold import NotReproducible, assert_reproducible, gate_errors
+from lakehouse.transforms.silver import ORDER
 
 OK = {"silver_balance": 10.0, "gold_balance": 10.0, "recon_card_bad": 0, "recon_deposit_bad": 0}
 
@@ -83,15 +83,15 @@ def test_step_recorder_keeps_failed_step():
 
 
 def test_expected_card_kpi_files_match_generator():
-    from common.batch import EXPECTED_FILES
     from data_generator.summaries import KPI_FILES
+    from lakehouse.contract import EXPECTED_FILES
 
     assert EXPECTED_FILES["card_kpi_source"] == len(KPI_FILES)
     assert list(REQUIRED_FILE_GROUPS["card_kpi_source"]) == KPI_FILES
 
 
 def test_rollback_restores_written_tables_and_drops_new_ones():
-    from common.batch import rollback_statements
+    from lakehouse.control.rollback import rollback_statements
 
     assert rollback_statements([
         ("gold.dim_date", 4, 5),          # đã ghi trong publish lỗi -> RESTORE
@@ -103,7 +103,7 @@ def test_rollback_restores_written_tables_and_drops_new_ones():
 
 
 def test_smoke_latest_resolves_to_silver_watermark():
-    from pipelines.daily import NoProgress, resolve_as_of
+    from lakehouse.pipelines.daily import NoProgress, resolve_as_of
 
     assert resolve_as_of("latest", "2026-11-02") == "2026-11-02"
     assert resolve_as_of("2026-11-01", "2026-11-02") == "2026-11-01"
@@ -113,7 +113,7 @@ def test_smoke_latest_resolves_to_silver_watermark():
 
 
 def test_smoke_requires_progress():
-    from pipelines.daily import NoProgress, assert_progress
+    from lakehouse.pipelines.daily import NoProgress, assert_progress
 
     assert_progress(["2026-11-02"])
     with pytest.raises(NoProgress):
@@ -123,7 +123,7 @@ def test_smoke_requires_progress():
 def test_gate_money_stays_decimal_beyond_float_precision():
     from decimal import Decimal
 
-    from pipelines.gold import as_money, gate_errors
+    from lakehouse.pipelines.gold import as_money, gate_errors
 
     big = Decimal("12345678901234567.89")                  # > 2^53: float làm tròn mất .89
     assert float(big) == float(big + Decimal("0.01"))       # float KHÔNG phân biệt được
@@ -146,7 +146,7 @@ def test_gate_blocks_overdue_reconciliation_mismatch():
 
 
 def test_rollback_only_when_lock_held_and_not_activated():
-    from common.batch import rollback_decision
+    from lakehouse.control.rollback import rollback_decision
 
     assert rollback_decision(lock_held=True, activated=False) == "rollback"
     assert rollback_decision(lock_held=True, activated=True) == "skip_activated"
@@ -158,7 +158,7 @@ def test_rollback_only_when_lock_held_and_not_activated():
 def test_gate_catches_branch_offsets_and_empty_day():
     from decimal import Decimal
 
-    from common.gold_cards import mismatched_keys
+    from lakehouse.transforms.gold_cards import mismatched_keys
 
     silver = {"A": {"bal": Decimal(100)}, "B": {"bal": Decimal(200)}}
     gold = {"A": {"bal": Decimal(150)}, "B": {"bal": Decimal(150)}}       # tổng vẫn 300

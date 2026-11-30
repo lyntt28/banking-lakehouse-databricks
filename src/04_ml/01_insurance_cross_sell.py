@@ -4,7 +4,8 @@
 # MAGIC 1. Feature 1 dòng / KH cá nhân / ngày từ Silver -> `gold.ins_feature_customer`.
 # MAGIC 2. Nhãn: `label_mode=holder` (đang có HĐ INFORCE) hoặc `future` (mua mới trong
 # MAGIC    `horizon_days` sau as_of; cần lịch sử, chọn as_of cũ hơn ngày mới nhất >= horizon).
-# MAGIC 3. Train HistGradientBoosting, log MLflow (ROC-AUC, PR-AUC, lift top 10%),
+# MAGIC 3. Train HistGradientBoosting, log MLflow (ROC-AUC, PR-AUC, lift top 10%) cho 2 cách đánh
+# MAGIC    giá: chia ngẫu nhiên cùng ngày và out-of-time (train snapshot cũ -> chấm ngày mới, `oot_*`),
 # MAGIC    đăng ký model Unity Catalog `<catalog>.gold.ins_propensity_model`.
 # MAGIC 4. Chấm điểm KH CHƯA có HĐ -> `gold.ins_propensity_scores` (danh sách cho telesale).
 
@@ -45,14 +46,16 @@ import mlflow  # noqa: E402
 from pyspark.sql import Window  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
-from common.batch import assert_fresh  # noqa: E402
-from common.dates import check_date  # noqa: E402
-from common.delta_io import overwrite_date  # noqa: E402
-from common.governance import assert_pipeline_identity  # noqa: E402
-from common.ml_features import (  # noqa: E402
+from lakehouse.admin.governance import assert_pipeline_identity  # noqa: E402
+from lakehouse.common.dates import check_date  # noqa: E402
+from lakehouse.common.delta_io import overwrite_date  # noqa: E402
+from lakehouse.control.runs import assert_fresh  # noqa: E402
+from lakehouse.transforms.ml_features import (
     NUMERIC_FEATURES,
     build_customer_features,
     build_labels,
+    evaluate_out_of_time,
+    out_of_time_train_date,
     train_model,
     training_set,
 )
@@ -92,16 +95,34 @@ print(f"{len(pdf):,} KH, tỷ lệ nhãn 1 = {pdf['label'].mean():.3%}")
 mlflow.set_registry_uri("databricks-uc")
 user = spark.sql("SELECT current_user()").first()[0]
 mlflow.set_experiment(f"/Users/{user}/insurance_cross_sell")
+# Out-of-time: train trên snapshot feature CŨ đã lưu (point-in-time), chấm trên ngày as_of.
+# Cửa sổ nhãn của tập train phải kết thúc trước as_of (gap = horizon ở mode future).
+saved = [str(r[0]) for r in spark.table(f"{G}.ins_feature_customer")
+         .select("as_of_date").distinct().collect()]
+oot_date = out_of_time_train_date(as_of_date, saved,
+                                  horizon if label_mode == "future" else 0)
+oot_metrics = {}
+if oot_date:
+    old_feats = spark.table(f"{G}.ins_feature_customer").filter(
+        F.col("as_of_date") == F.lit(oot_date).cast("date"))
+    old_pdf = training_set(old_feats, build_labels(policies, oot_date, label_mode, horizon),
+                           policies, oot_date, label_mode).toPandas()
+    oot_metrics = {f"oot_{k}": v for k, v in evaluate_out_of_time(old_pdf, pdf).items()}
+else:
+    print("Chưa có snapshot feature đủ cũ -> bỏ qua out-of-time (chạy job vài tuần để có)")
+
 with mlflow.start_run(run_name=f"hgb_{label_mode}_{as_of_date}") as run:
-    model, metrics = train_model(pdf)
+    model, metrics = train_model(pdf)     # model dùng để chấm điểm: train trên ngày mới nhất
     mlflow.log_params({"as_of_date": as_of_date, "label_mode": label_mode,
-                       "horizon_days": horizon, "n_features": len(NUMERIC_FEATURES)})
-    mlflow.log_metrics(metrics)
+                       "horizon_days": horizon, "n_features": len(NUMERIC_FEATURES),
+                       "oot_train_date": oot_date or "none"})
+    mlflow.log_metrics({**metrics, **oot_metrics})
     sample = pdf[NUMERIC_FEATURES].astype(float).head(5)
     mlflow.sklearn.log_model(
         model, "model", input_example=sample,
         registered_model_name=f"{G}.ins_propensity_model" if register else None)
 print(metrics)
+print(oot_metrics or "out-of-time: chưa có")
 
 # COMMAND ----------
 

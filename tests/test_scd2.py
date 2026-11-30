@@ -1,4 +1,4 @@
-from common.scd2 import add_row_hash, build_scd2_staging
+from lakehouse.common.scd2 import add_row_hash, build_scd2_staging
 
 TRACKED = ["full_name", "address"]
 

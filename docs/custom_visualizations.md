@@ -15,23 +15,25 @@ and https://docs.databricks.com/aws/en/dashboards/manage/visualizations/types
 - Cross-filter / drill-through work by default for single-view specs. Layered specs (most of
   ours) do not cross-filter unless they declare `databricks_mark_selection`.
 - **Treemaps are not supported** → the Overdue branch treemap stays a ranked bar chart (same
-  rules: exclude 000, > 10,000 USD, Top 5 by ratio).
+  rules: exclude head office 000, > 10,000 USD, Top 5 by ratio).
 - Native options we keep: counter (value + comparison + conditional formatting), combo with
   **Enable dual axis**, bar Stack / Group, pie, multiple pages.
-- **Not documented:** how a Custom Viz widget is serialized in `.lvdash.json`. The generator
-  therefore does **not** write Custom Viz widgets into the dashboard files. Specs are generated
-  to `dashboards/custom_viz/` and pasted in the UI.
+- **Widget format:** not in the public docs. It was taken from a widget created in the UI and
+  read back through the Lakeview API (`widgetType: custom-vega-viz`, spec as a string, data
+  named `databricks_query`, fields under `encodings.fields`). The generator now writes these
+  widgets directly into `dashboards/*.lvdash.json` (`Dash.custom_viz` in
+  `src/lakehouse/bi/lakeview/core.py`); there is no manual paste step.
 
 ## Generated files
 
-`PYTHONPATH=src python -m common.lakeview` writes:
+`PYTHONPATH=src python -m lakehouse.bi.lakeview` writes:
 
-- `dashboards/*.lvdash.json` — native dashboards (Deposit now has 2 pages, like the original
-  tabs) plus helper datasets `card_kpi_cards`, `dep_kpi_cards`, `ovd_kpi_cards` (one row per
-  KPI: value + up to 3 comparisons + 2 notes, built from the existing KPI / comparison datasets).
-- `dashboards/custom_viz/<dashboard>/<widget>.json` — Vega-Lite specs.
-- `dashboards/custom_viz/README.md` — for every spec: page, native widget it replaces, dataset,
-  Fields to declare (Name = column name).
+- `dashboards/*.lvdash.json` — the dashboards, Custom Viz widgets included, plus helper
+  datasets `card_kpi_cards`, `dep_kpi_cards`, `ovd_kpi_cards` (one row per KPI: value + up to 3
+  comparisons + notes, built from the existing KPI / comparison datasets).
+- `dashboards/custom_viz/<dashboard>/<widget>.json` — the same Vega-Lite specs as separate
+  files, so CI can compile them (`tools/compile_vega_specs.js`) and reviewers can diff them.
+- `dashboards/custom_viz/README.md` — for every spec: page, dataset, Fields.
 
 | Visual | Spec | Dataset |
 |---|---|---|
@@ -45,21 +47,17 @@ and https://docs.databricks.com/aws/en/dashboards/manage/visualizations/types
 
 Colors come from the original HTML (`CARD_COLORS`, `DEP_COLORS`, `OVD_COLORS`).
 
-## Applying (one dashboard at a time)
-
-1. Deploy the bundle as usual (native dashboards + datasets).
-2. Open the dashboard in Draft, select the native widget listed under *Replaces*, change its
-   visualization to **Custom Viz**, keep the dataset, add each listed Field with Name = column,
-   paste the spec. Keep size / position.
-3. Publish. Re-run `python -m common.lakeview` only regenerates specs; the bundle deploy
-   overwrites UI changes, so after the first widget is done, export the dashboard and share the
-   file: with the real serialized format the generator can emit Custom Viz widgets directly and
-   the manual step disappears.
+## Applying
+1. Regenerate: `PYTHONPATH=src python -m lakehouse.bi.lakeview` (CI fails if the committed
+   files differ from the generator: `tests/test_lakeview.py`).
+2. `databricks bundle deploy -t <target>` publishes the dashboards (`resources/dashboards.yml`).
+   Edits made in the UI are overwritten by the next deploy: change the Python, not the UI.
 
 ## Validation done locally
-- Every spec compiles with Vega-Lite 5.21 (`node compile_all.js dashboards/custom_viz`).
+- Every spec compiles with Vega-Lite 5.21 (`node tools/compile_vega_specs.js dashboards/custom_viz`).
 - Prototype renders (sample data) checked visually: KPI card, gauge, comparison table,
   dual-axis combo, stacked + total, donut, grouped stacked years.
 - `tests/test_lakeview.py::test_custom_viz_fields_exist_in_datasets` — every field a spec reads
   exists in its dataset; KPI-card datasets return one row per KPI.
-- Not verified: rendering inside a Databricks workspace (Preview feature, theme signals).
+- Deployed by the bundle and opened on the dev workspace; README screenshots are rendered from
+  the generated specs with real `bank_dev` data.

@@ -8,11 +8,11 @@ import pytest
 from dashboard_sql import localize
 from pyspark.sql import functions as F
 
-from common import gold as g
-from common import gold_cards as gc
-from common import gold_deposit as gd
-from common import serving as sv
-from common.lakeview import CARD_COLORS, build_all
+from lakehouse.bi.lakeview import CARD_COLORS, build_all
+from lakehouse.control import serving as sv
+from lakehouse.transforms import gold as g
+from lakehouse.transforms import gold_cards as gc
+from lakehouse.transforms import gold_deposit as gd
 
 AS_OF = "2026-11-01"
 DASHES = build_all("")
@@ -218,14 +218,14 @@ def test_section_order_matches_original():
 
 def test_bundle_files_up_to_date():
     """dashboards/*.lvdash.json phải khớp với generator.
-    Sinh lại: PYTHONPATH=src python -m common.lakeview dashboards"""
+    Sinh lại: PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards"""
     from pathlib import Path
 
     root = Path(__file__).resolve().parents[1] / "dashboards"
     for name, body in build_all("").items():
         on_disk = json.loads((root / name).read_text(encoding="utf-8"))
         assert on_disk == body, (f"{name} cũ - chạy: "
-                                 "PYTHONPATH=src python -m common.lakeview dashboards")
+                                 "PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards")
 
 
 def _palette(d) -> set[str]:
@@ -240,8 +240,8 @@ def _palette(d) -> set[str]:
 def test_each_dashboard_uses_its_original_palette():
     """Mỗi dashboard theo tông của bản HTML gốc của nó (3 bản gốc có 3 phong cách khác nhau):
     mọi màu trong dashboard thuộc bảng màu riêng của dashboard đó; thực thể giữ đúng màu gốc."""
-    from common.lakeview.deposit import DEP_COLORS
-    from common.lakeview.overdue import DEBT_COLORS, OVD_COLORS
+    from lakehouse.bi.lakeview.deposit import DEP_COLORS
+    from lakehouse.bi.lakeview.overdue import DEBT_COLORS, OVD_COLORS
 
     own = {"card_business.lvdash.json": _palette(CARD_COLORS),
            "loan_overdue.lvdash.json": _palette(OVD_COLORS) | _palette(DEBT_COLORS),
@@ -286,7 +286,7 @@ def test_filters_bound_on_every_page():
 
 def test_custom_viz_fields_exist_in_datasets(spark, tables):
     """Spec Vega-Lite chỉ đọc cột có thật trong dataset tương ứng; thẻ KPI có đủ dòng."""
-    from common.lakeview.custom_viz import catalog
+    from lakehouse.bi.lakeview.custom_viz import catalog
 
     for w in catalog():
         ds = next(d for d in DASHES[f"{w.dashboard}.lvdash.json"]["datasets"]
@@ -300,10 +300,10 @@ def test_custom_viz_fields_exist_in_datasets(spark, tables):
 
 
 def test_custom_viz_specs_up_to_date(tmp_path):
-    """dashboards/custom_viz phải khớp generator (PYTHONPATH=src python -m common.lakeview)."""
+    """dashboards/custom_viz phải khớp generator (python -m lakehouse.bi.lakeview)."""
     from pathlib import Path
 
-    from common.lakeview.custom_viz import write_specs
+    from lakehouse.bi.lakeview.custom_viz import write_specs
 
     root = Path(__file__).resolve().parents[1] / "dashboards" / "custom_viz"
     for p in write_specs(tmp_path):

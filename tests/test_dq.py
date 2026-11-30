@@ -1,6 +1,6 @@
 import pytest
 
-from common.dq import Rule, apply_dq, breached_rules, critical, dq_summary
+from lakehouse.transforms.dq import Rule, apply_dq, breached_rules, critical, dq_summary
 
 RULES = [
     Rule("loan_id_not_null", "loan_id IS NOT NULL"),

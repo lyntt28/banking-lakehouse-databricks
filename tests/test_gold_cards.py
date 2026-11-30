@@ -5,8 +5,8 @@ from datetime import date
 import pytest
 from pyspark.sql import functions as F
 
-from common.gold import build_mart_deposit_daily
-from common.gold_cards import (
+from lakehouse.transforms.gold import build_mart_deposit_daily
+from lakehouse.transforms.gold_cards import (
     build_mart_card_kpi_daily,
     build_mart_card_spend_mix,
     card_kpi_metrics,

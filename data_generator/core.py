@@ -1,4 +1,4 @@
-"""Core banking: chi nhánh, sản phẩm, khách hàng, tài khoản, khoản vay (layout loan_balance), giao dịch.
+"""Core banking: chi nhánh, sản phẩm, khách hàng, tài khoản, khoản vay (file dư nợ), giao dịch.
 
 Mỗi hàm `base_*` tạo thực thể gốc (ổn định qua các ngày).
 Mỗi hàm `snap_*` xuất snapshot 1 ngày, có cài lỗi cố ý.
@@ -228,7 +228,7 @@ def snap_accounts(rnd: random.Random, accounts: list[dict]) -> tuple[list[list],
     return rows, failed
 
 
-# ---------- khoản vay (layout file loan_balance) ----------
+# ---------- khoản vay (layout file dư nợ) ----------
 def _random_dpd(rnd: random.Random) -> int:
     # ~91% nhóm 1, NPL (nhóm 3-5) ~3%
     bucket = rnd.choices([0, 1, 2, 3, 4, 5], [85, 6, 6, 1.5, 1, 0.5])[0]

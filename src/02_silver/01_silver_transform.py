@@ -1,7 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # 02 - Silver: bronze -> ép kiểu, khử trùng, DQ gate, MERGE / SCD2
-# MAGIC Notebook mỏng: đọc tham số rồi gọi `pipelines.silver.run` (logic + test ở `src/pipelines`).
+# MAGIC Notebook mỏng: đọc tham số rồi gọi `lakehouse.pipelines.silver.run` (logic + test ở `src/lakehouse/pipelines`).
 # MAGIC - `as_of_date` trống = mọi ngày bronze sau watermark (`ops.pipeline_runs`), tăng dần.
 # MAGIC - Thiếu file bảng bắt buộc / DQ gate / đối soát lệch -> task FAILED (xem `ops.task_runs`,
 # MAGIC   `ops.file_manifest`, `ops.dq_results`, dashboard *Lakehouse Operations Monitor*).
@@ -25,9 +25,9 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
-from common.dates import check_date
-from common.governance import assert_pipeline_identity
-from pipelines.silver import SilverConfig, run
+from lakehouse.admin.governance import assert_pipeline_identity
+from lakehouse.common.dates import check_date
+from lakehouse.pipelines.silver import SilverConfig, run
 
 as_of = dbutils.widgets.get("as_of_date").strip()
 cfg = SilverConfig(catalog=dbutils.widgets.get("catalog"),

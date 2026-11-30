@@ -43,9 +43,9 @@ def bronze(spark, tmp_path_factory):
 
     from pyspark.sql import functions as F
 
-    from common.bronze import SOURCES, add_bronze_metadata
-    from common.silver import ORDER, TABLES
     from data_generator.generate import Sizes, generate
+    from lakehouse.transforms.bronze import SOURCES, add_bronze_metadata
+    from lakehouse.transforms.silver import ORDER, TABLES
 
     out = tmp_path_factory.mktemp("landing")
     generate(out, date(2026, 11, 1), 1, seed=7, sizes=Sizes(**SMALL_SIZES))
@@ -64,7 +64,7 @@ def bronze(spark, tmp_path_factory):
 
 @pytest.fixture(scope="session")
 def results(bronze):
-    from common.silver import ORDER, TABLES, prepare_silver
+    from lakehouse.transforms.silver import ORDER, TABLES, prepare_silver
 
     out = {}
     for t in ORDER:   # bảng tham chiếu chạy trước bảng có khóa ngoại

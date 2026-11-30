@@ -3,7 +3,7 @@ name = "banking-lakehouse"
 version = "0.1.0"
 requires-python = ">=3.11,<3.12"
 
-# `pip install -e .` -> import common / pipelines / data_generator không cần sys.path.
+# `pip install -e .` -> import lakehouse / data_generator không cần sys.path.
 # Notebook trên Databricks vẫn tự thêm src/ vào sys.path (bundle đồng bộ source, không build wheel).
 [build-system]
 requires = ["setuptools>=68"]
@@ -11,11 +11,11 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src", "."]
-include = ["common*", "pipelines*", "data_generator*"]
+include = ["lakehouse*", "data_generator*"]
 
 [tool.coverage.run]
-source = ["src/common", "src/pipelines"]
-omit = ["src/common/lakeview.py"]
+source = ["src/lakehouse"]
+omit = ["src/lakehouse/bi/lakeview/*"]
 
 [tool.coverage.report]
 skip_empty = true
@@ -33,9 +33,24 @@ target-version = "py311"
 extend-exclude = ["reference"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B"]
+# C901 / PLR0915: chặn hàm phình to (vd build_and_publish 215 dòng trước refactor)
+select = ["E", "F", "I", "B", "SIM", "UP", "RET", "C901", "PLR0915"]
+# SIM905: "A B C".split() dễ đọc hơn list dài cho danh sách tên trong data generator
+ignore = ["SIM905"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 12
+
+[tool.ruff.lint.pylint]
+max-statements = 60
 
 # Notebook Databricks: spark/dbutils/display có sẵn (F821), import sau cell sys.path (E402),
 # dòng "# MAGIC" markdown dài (E501)
+[tool.ruff.lint.isort]
+known-first-party = ["lakehouse", "data_generator"]
+
 [tool.ruff.lint.per-file-ignores]
 "src/0*/*.py" = ["F821", "E402", "E501"]
+# generator dữ liệu giả: 1 vòng lặp trạng thái theo ngày, thứ tự gọi random phải giữ nguyên để
+# seed cũ ra đúng bộ dữ liệu cũ -> không tách nhỏ
+"data_generator/generate.py" = ["PLR0915"]

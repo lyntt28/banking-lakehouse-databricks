@@ -24,7 +24,7 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
-from common.governance import statements, target_tables  # noqa: E402
+from lakehouse.admin.governance import statements, target_tables  # noqa: E402
 
 missing = {t for t in target_tables() if not spark.catalog.tableExists(f"{catalog}.{t}")}
 if missing:

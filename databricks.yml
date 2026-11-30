@@ -33,6 +33,11 @@ variables:
       Ngày dữ liệu phải có = hôm nay - N (1 = file hôm qua). "" = tắt kiểm tra ngày dự kiến / SLA
       (dev, test chạy theo file có sẵn). Prod = 1.
     default: ""
+  max_gold_age_days:
+    description: >
+      Job giám sát: batch Gold mới nhất được cũ tối đa N ngày. Prod = 1 (sáng nay phải có số
+      hôm qua); dev / test chạy theo dữ liệu có sẵn nên nới hơn.
+    default: "2"
   run_as_sp:
     description: >
       Application ID của service principal CHẠY job (runtime identity) ở test/prod.
@@ -69,6 +74,10 @@ targets:
           email_notifications:
             on_failure:
               - ${var.notification_email}
+        banking_monitor_daily:
+          email_notifications:
+            on_failure:
+              - ${var.notification_email}
 
   prod:
     mode: production
@@ -77,6 +86,7 @@ targets:
       # Prod enforce governance thật; Free Edition (không có account group) chỉ chạy dev/test.
       governance_dry_run: "false"
       expected_lag_days: "1"
+      max_gold_age_days: "1"
     run_as:
       service_principal_name: ${var.run_as_sp}
     workspace:
@@ -107,6 +117,15 @@ targets:
           # Notebook ML tự kiểm tra Gold đã publish trong 2 ngày gần nhất, không thì dừng.
           schedule:
             quartz_cron_expression: "0 30 8 ? * MON"   # 08:30 thứ Hai, sau job daily
+            timezone_id: Asia/Ho_Chi_Minh
+            pause_status: UNPAUSED
+          email_notifications:
+            on_failure:
+              - ${var.notification_email}
+        banking_monitor_daily:
+          # 11:15 giờ VN: sau lần chạy daily cuối (10:30) và hạn SLA 09:00
+          schedule:
+            quartz_cron_expression: "0 15 11 * * ?"
             timezone_id: Asia/Ho_Chi_Minh
             pause_status: UNPAUSED
           email_notifications:
