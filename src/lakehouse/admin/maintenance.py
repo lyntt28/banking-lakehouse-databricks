@@ -8,6 +8,8 @@ Liquid clustering thay cho partition + ZORDER: đổi cột được, không lo 
 
 from __future__ import annotations
 
+from lakehouse.control.gold_tables import PUBLISHED_TABLES
+
 CLUSTERING: dict[str, list[str]] = {
     "silver.loan_snapshots": ["as_of_date", "acctnbr"],
     "silver.core_transactions": ["value_date", "account_id"],
@@ -69,6 +71,24 @@ def cluster_statements(catalog: str, existing: set[str] | None = None) -> list[s
         out.append(f"ALTER TABLE {catalog}.{t} CLUSTER BY ({', '.join(cols)})")
         out.append(f"OPTIMIZE {catalog}.{t}")
     return out
+
+
+# Bảng ghi nhỏ, thường xuyên (mỗi ngày append 1 batch, cộng dòng marker) -> nhiều file nhỏ:
+# vd loan_mart_overdue_daily 19 file / 154 KB. Gom file ngay lúc ghi thay vì chờ OPTIMIZE tuần.
+COMPACTION_PROPS = {"delta.autoOptimize.optimizeWrite": "true",
+                    "delta.autoOptimize.autoCompact": "true"}
+
+
+def compaction_tables() -> list[str]:
+    """Mọi bảng Gold được publish + bảng có clustering."""
+    return sorted({f"gold.{t}" for t in PUBLISHED_TABLES} | set(CLUSTERING))
+
+
+def compaction_statements(catalog: str, existing: set[str] | None = None) -> list[str]:
+    """Bật optimized write + auto compaction (idempotent)."""
+    props = ", ".join(f"'{k}' = '{v}'" for k, v in COMPACTION_PROPS.items())
+    return [f"ALTER TABLE {catalog}.{t} SET TBLPROPERTIES ({props})"
+            for t in compaction_tables() if existing is None or t in existing]
 
 
 def vacuum_statements(catalog: str, retain_hours: int = 168,

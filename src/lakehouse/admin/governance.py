@@ -156,46 +156,58 @@ def branch_filter_body(catalog: str, all_branches: str | None = None,
             f"AND ub.branchnbr = branchnbr_val)")
 
 
-def statements(catalog: str) -> list[str]:
-    """Toàn bộ câu lệnh governance theo thứ tự chạy. Chạy lại an toàn."""
+def _access_statements(catalog: str) -> list[str]:
+    """Quyền vào catalog / schema theo nhóm."""
     out = [f"GRANT USE CATALOG ON CATALOG {catalog} TO `{g}`" for g in GROUPS]
     out.append(f"GRANT ALL PRIVILEGES ON CATALOG {catalog} TO `bank_admins`")
-    for schema, grants in SCHEMA_GRANTS.items():
-        for group, privs in grants.items():
-            out.append(f"GRANT {', '.join(privs)} ON SCHEMA {catalog}.{schema} TO `{group}`")
+    out += [f"GRANT {', '.join(privs)} ON SCHEMA {catalog}.{schema} TO `{group}`"
+            for schema, grants in SCHEMA_GRANTS.items() for group, privs in grants.items()]
+    return out
 
+
+def _function_statements(catalog: str) -> list[str]:
+    """Bảng user -> chi nhánh, hàm che cột, hàm lọc dòng + quyền EXECUTE."""
     # bảng ánh xạ người dùng -> chi nhánh (do admin cập nhật)
-    out.append(f"CREATE TABLE IF NOT EXISTS {catalog}.ops.user_branch "
-               "(user_email STRING NOT NULL, branchnbr STRING NOT NULL)")
-    # hàm che cột + hàm lọc dòng
+    out = [f"CREATE TABLE IF NOT EXISTS {catalog}.ops.user_branch "
+           "(user_email STRING NOT NULL, branchnbr STRING NOT NULL)"]
     out += [mask_function_sql(catalog, k) for k in MASKS]
-    body = branch_filter_body(catalog)
     out.append(f"CREATE OR REPLACE FUNCTION {catalog}.ops.branch_filter(branchnbr_val STRING) "
-               f"RETURNS BOOLEAN RETURN {body}")
+               f"RETURNS BOOLEAN RETURN {branch_filter_body(catalog)}")
     # người dùng cuối cần EXECUTE để hàm chạy trong ngữ cảnh của họ
-    for g in GROUPS:
-        out.append(f"GRANT EXECUTE ON SCHEMA {catalog}.ops TO `{g}`")
+    out += [f"GRANT EXECUTE ON SCHEMA {catalog}.ops TO `{g}`" for g in GROUPS]
+    return out
 
+
+def _protection_statements(catalog: str) -> list[str]:
+    """Gắn mask + tag PII cho cột, row filter chi nhánh cho bảng."""
+    out = []
     for table, cols in PII_COLUMNS.items():
         for col, kind in cols.items():
             out.append(f"ALTER TABLE {catalog}.{table} ALTER COLUMN {col} "
                        f"SET MASK {catalog}.ops.{MASKS[kind].function}")
             out.append(f"ALTER TABLE {catalog}.{table} ALTER COLUMN {col} "
                        f"SET TAGS ('pii' = '{kind}')")
-    for table in BRANCH_FILTERED:
-        out.append(f"ALTER TABLE {catalog}.{table} "
-                   f"SET ROW FILTER {catalog}.ops.branch_filter ON (branchnbr)")
-    # SELECT theo bảng: cấp SAU khi mask/row filter đã gắn -> không có khoảnh khắc lộ dữ liệu
-    for group, tables in TABLE_GRANTS.items():
-        for table in tables:
-            out.append(f"GRANT SELECT ON TABLE {catalog}.{table} TO `{group}`")
-    for schema, revokes in SCHEMA_REVOKES.items():
-        for group, privs in revokes.items():
-            out.append(f"REVOKE {', '.join(privs)} ON SCHEMA {catalog}.{schema} FROM `{group}`")
-    for group, tables in TABLE_REVOKES.items():
-        for table in tables:
-            out.append(f"REVOKE SELECT ON TABLE {catalog}.{table} FROM `{group}`")
+    out += [f"ALTER TABLE {catalog}.{table} SET ROW FILTER {catalog}.ops.branch_filter "
+            "ON (branchnbr)" for table in BRANCH_FILTERED]
     return out
+
+
+def _table_grant_statements(catalog: str) -> list[str]:
+    """SELECT theo bảng + thu hồi quyền thừa."""
+    out = [f"GRANT SELECT ON TABLE {catalog}.{table} TO `{group}`"
+           for group, tables in TABLE_GRANTS.items() for table in tables]
+    out += [f"REVOKE {', '.join(privs)} ON SCHEMA {catalog}.{schema} FROM `{group}`"
+            for schema, revokes in SCHEMA_REVOKES.items() for group, privs in revokes.items()]
+    out += [f"REVOKE SELECT ON TABLE {catalog}.{table} FROM `{group}`"
+            for group, tables in TABLE_REVOKES.items() for table in tables]
+    return out
+
+
+def statements(catalog: str) -> list[str]:
+    """Toàn bộ câu lệnh governance theo thứ tự chạy. Chạy lại an toàn.
+    SELECT theo bảng cấp SAU khi mask / row filter đã gắn -> không có khoảnh khắc lộ dữ liệu."""
+    return (_access_statements(catalog) + _function_statements(catalog)
+            + _protection_statements(catalog) + _table_grant_statements(catalog))
 
 
 def target_tables() -> set[str]:

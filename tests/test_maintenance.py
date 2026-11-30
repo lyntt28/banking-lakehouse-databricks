@@ -40,3 +40,14 @@ def test_benchmarks_parse_on_spark(spark):
     for name, sql in benchmark_sql("cat", "2026-11-01").items():
         assert "{" not in sql, name
         spark._jsparkSession.sessionState().sqlParser().parsePlan(sql)
+
+
+def test_compaction_covers_every_published_gold_table():
+    from lakehouse.admin.maintenance import compaction_statements, compaction_tables
+    from lakehouse.control.gold_tables import PUBLISHED_TABLES
+
+    assert {f"gold.{t}" for t in PUBLISHED_TABLES} <= set(compaction_tables())
+    sql = compaction_statements("bank_dev", {"gold.dim_date"})
+    assert sql == ["ALTER TABLE bank_dev.gold.dim_date SET TBLPROPERTIES ("
+                   "'delta.autoOptimize.optimizeWrite' = 'true', "
+                   "'delta.autoOptimize.autoCompact' = 'true')"]

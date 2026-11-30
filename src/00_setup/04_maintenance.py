@@ -3,7 +3,7 @@
 # MAGIC # 00.4 - Hiệu năng: liquid clustering + OPTIMIZE (+ VACUUM), đo trước / sau
 # MAGIC - `mode=benchmark`: chạy truy vấn dashboard -> bật clustering + OPTIMIZE -> chạy lại,
 # MAGIC   ghi thời gian + số file / byte đã đọc vào `ops.perf_benchmark`.
-# MAGIC - `mode=maintain`: CLUSTER BY + OPTIMIZE + VACUUM (job `banking_maintenance_weekly`).
+# MAGIC - `mode=maintain`: auto compaction + CLUSTER BY + OPTIMIZE + VACUUM (job `banking_maintenance_weekly`).
 # MAGIC - Tắt cache kết quả để số đo phản ánh I/O thật.
 
 # COMMAND ----------
@@ -36,6 +36,8 @@ from lakehouse.admin.maintenance import (
     CLUSTERING,
     benchmark_sql,
     cluster_statements,
+    compaction_statements,
+    compaction_tables,
     vacuum_statements,
 )
 from lakehouse.common.dates import check_date  # noqa: E402
@@ -95,8 +97,9 @@ else:
     # Giữ khoá ghi: VACUUM không được xoá file mà RESTORE (rollback Gold) của job khác cần.
     from lakehouse.control.lock import writer_lock  # noqa: E402
 
+    compact = {t for t in compaction_tables() if spark.catalog.tableExists(f"{catalog}.{t}")}
     with writer_lock(spark, catalog, "maintenance"):
-        for sql in cluster_statements(catalog, existing) + vacuum_statements(catalog,
-                                                                             existing=existing):
+        for sql in (compaction_statements(catalog, compact) + cluster_statements(catalog, existing)
+                    + vacuum_statements(catalog, existing=existing)):
             print(sql)
             spark.sql(sql)
