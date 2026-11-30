@@ -1,10 +1,18 @@
 # Banking Lakehouse on Databricks
 
-End-to-end lakehouse for a retail bank. Daily core-banking files (customers, deposits,
-loans, transactions, credit cards, insurance) flow through Bronze → Silver → Gold into
-two consumers: **BI dashboards** (credit risk, card business, deposits) and an
-**ML feature table** (insurance cross-sell). Every step is tested, quality-gated and
-reconciled against the source system's own summary reports.
+End-to-end lakehouse for a retail bank, built to look and run like a real bank's reporting
+platform. Daily core-banking files (customers, deposits, loans, transactions, credit cards,
+insurance) flow through **Bronze → Silver → Gold** on Databricks into two consumers:
+
+- **3 AI/BI dashboards** for the business: **Card Business**, **Loan Overdue** and
+  **Retail Deposit**. They are generated from Python (no hand-edited JSON) with a shared
+  visual style: KPI cards with day / month / year comparisons, gradient bar and combo
+  charts, donuts and a hierarchical product table.
+- An **ML feature table** and an insurance cross-sell model (MLflow).
+
+Every date is quality-gated (DQ rules + quarantine), reconciled against the source system's
+own summary reports, and published atomically, so a dashboard never shows a half-built day.
+All data is synthetic.
 
 > 🚧 Work in progress — see [Roadmap](#roadmap). Daily job runs end-to-end on Databricks: see [Run on Databricks](#run-on-databricks-free-edition-serverless).
 
@@ -28,39 +36,96 @@ the reconciliation gate and the atomic Gold publish.
 `silver_gold` is the bottleneck: each date runs ~15 Silver tables plus 18 Gold tables
 sequentially on serverless. A normal daily run only processes one new date.
 
+## Dashboards
+
+Rendered from the generated specs with real `bank_dev` data (report date 2026-11-28).
+On `bank_dev`, months before 2026-11 only have month-end snapshots, so monthly flow
+metrics (Sales Volume, MoM) show only November.
+
+### Loan Overdue
+![Loan Overdue dashboard](docs/images/dashboard_loan_overdue.png)
+
+### Card Business
+![Card Business dashboard](docs/images/dashboard_card_business.png)
+
+### Retail Deposit
+![Retail Deposit dashboard](docs/images/dashboard_retail_deposit.png)
+
 ## Architecture
 
-```
-Source files (simulated core banking, daily folders as_of_date=YYYY-MM-DD)
-  detail : customers, accounts, loans (core-banking "loan_balance" layout), transactions,
-           cards, card_transactions, card_statements, insurance_policies, branches, products
-  summary: card_kpi (long format), deposit_summary (deposit_summary layout)  -> reconciliation
-        │  Unity Catalog Volume (Free Edition) / ADLS Gen2 (Azure)
-        ▼
-BRONZE  Auto Loader, all columns as string, append-only
-        + _source_file, _as_of_date, _load_ts, _rescued_data
-        ▼
-SILVER  typed, standardised (MM/DD/YYYY, "1,234", "12.34%"), deduplicated
-        DQ gate (FAIL → ops.dq_quarantine with reasons, WARN → logged)
-        MERGE (idempotent), SCD2 for dim_customer
-        ▼
-GOLD ─┬─ BI : Kimball star schema (conformed dims, docs/star_schema.md)
-      │      dims : dim_date, dim_branch, dim_product, dim_customer (SCD2), dim_card
-      │      facts: loan_fact_daily, core_fact_transaction, fact_deposit_daily,
-      │             fact_card_daily, fact_card_transaction, card_mart_overdue_daily (aggregate)
-      │      marts (built from facts): loan overdue + NPL, deposit trend / monthly / tenor /
-      │             CASA / new accounts, card KPI daily / monthly / spend mix, customer_360
-      │      gate: reconciliation vs card_kpi / deposit_summary / overdue file → atomic batch publish
-      │      serving: gold_serving views + per-dashboard reporting calendars
-      │             → 3 AI/BI dashboards (+ Vega-Lite custom viz specs)
-      └─ ML : customer × snapshot feature table (income, card grade, spend by MCC,
-               cross-border ratio, revolving, DPD, product holding)
-               label: buys insurance within N days → MLflow model
+### End-to-end flow
 
-Environments : bank_dev | bank_test | bank_prod   (one Unity Catalog catalog each)
-Orchestration: Databricks Jobs (setup → bronze → silver_gold → dashboard_views → governance)
-Deployment   : Declarative Automation Bundles (DAB) + GitHub Actions
+```mermaid
+flowchart LR
+    subgraph SRC["Source (simulated core banking)"]
+        GEN["data_generator<br/>15 daily feeds, ~0.5-2% injected errors"]
+        DET["Detail files<br/>customers, accounts, loans (loan_balance),<br/>transactions, cards, card_transactions,<br/>card_statements, insurance, fx, targets"]
+        SUM["Summary files<br/>card_kpi, deposit_summary deposit summary,<br/>card overdue report"]
+        GEN --> DET & SUM
+    end
+    VOL[("UC Volume landing<br/>/raw_files/&lt;table&gt;/as_of_date=YYYY-MM-DD")]
+    DET & SUM --> VOL
+
+    subgraph BRZ["Bronze"]
+        AL["Auto Loader<br/>all columns string, append-only<br/>+ _source_file, _as_of_date, _load_ts"]
+    end
+    VOL --> AL
+
+    subgraph DAILY["silver_gold task: one business date at a time"]
+        direction TB
+        PEND["pending_dates()<br/>watermark ops.pipeline_runs,<br/>month-end history then daily,<br/>SLA / missing-file check"]
+        SLV["Silver<br/>typing + standardising, dedup,<br/>DQ rules FAIL/WARN,<br/>MERGE / SCD2 dim_customer"]
+        DQ{"DQ gate<br/>FAIL rate &lt; 5%?<br/>bronze = silver + quarantine"}
+        QUAR[("ops.dq_quarantine<br/>+ reasons")]
+        GST["Gold staging (new batch_id)<br/>dims, facts, marts:<br/>loan overdue / NPL, deposit,<br/>card KPI daily / monthly, customer_360"]
+        REC{"Reconciliation gate<br/>Gold = card_kpi / deposit_summary /<br/>overdue file"}
+        PUB["Atomic publish<br/>ops.published_batches pointer<br/>(rollback before activation)"]
+        PEND --> SLV --> DQ
+        DQ -- FAIL rows --> QUAR
+        DQ -- pass --> GST --> REC
+        REC -- pass --> PUB
+    end
+    AL --> PEND
+    DQ -- "over threshold" --> STOP(["Job FAILED + alert"])
+    REC -- mismatch --> STOP
+
+    subgraph SERVE["Serving"]
+        VIEWS["gold_serving views<br/>+ reporting calendars<br/>(1 view per visual)"]
+        GOV["Governance<br/>grants, PII masks, branch row filter"]
+        DASH["3 AI/BI dashboards<br/>Card, Loan Overdue, Retail Deposit<br/>(generated as code, Vega-Lite custom viz)"]
+        ML["ML feature table + MLflow<br/>insurance cross-sell"]
+    end
+    PUB --> VIEWS --> DASH
+    VIEWS --> GOV
+    PUB --> ML
 ```
+
+### Daily job on Databricks
+
+```mermaid
+flowchart LR
+    S[setup<br/>catalog, schemas,<br/>volume, ops tables] --> B[bronze<br/>Auto Loader, 15 sources]
+    B --> SG[silver_gold<br/>per date: Silver, DQ gate,<br/>Gold staging, recon gate, publish]
+    SG --> V[dashboard_views]
+    V --> G[governance]
+    W1([weekly: OPTIMIZE / VACUUM]) -.-> SG
+    W2([weekly: ML cross-sell]) -.-> SG
+```
+
+### Dashboards as code
+
+```mermaid
+flowchart LR
+    PY["src/lakehouse/bi/lakeview/<br/>core.py (Dash, glossy_style, theme)<br/>vega.py (KPI cards, bars, combo, donut, table)<br/>card.py / overdue.py / deposit.py"]
+    GEN2["PYTHONPATH=src python -m lakehouse.bi.lakeview"]
+    OUT["dashboards/*.lvdash.json<br/>dashboards/custom_viz/**"]
+    CI["CI: ruff, pytest (files up to date,<br/>field checks), Vega-Lite compile"]
+    WS["Databricks Lakeview<br/>bundle deploy (dev / test / prod)"]
+    PY --> GEN2 --> OUT --> CI --> WS
+```
+
+Environments: `bank_dev` | `bank_test` | `bank_prod` (one Unity Catalog catalog each).
+Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD main → test → approval → prod).
 
 ## Key features
 - **Realistic fake data** — layouts mimic real Vietnamese core-banking extracts; ~0.5–2%
@@ -156,7 +221,7 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Gold BI star schema + marts (loan overdue / NPL with D-1·M-1·Y-1, deposit, customer 360), Silver↔Gold reconciliation — ✅ ran on Databricks
 - [x] Gold card marts (daily, spend mix, monthly MoM/YoY + % target) and reconciliation with source summary files (card KPI, deposit_summary)
 - [x] Deposit marts (trend D-1/M-1/Y-1, tenor, CASA customers, Study Saving new accounts) + 13-month history generation and backfill notebook
-- [x] 3 AI/BI dashboards (Card, Overdue, Deposit) rebuilt from the original Chart.js dashboards: same order, chart types and colours (`dashboards/`, deployed by the bundle) — not yet opened on a workspace
+- [x] 3 AI/BI dashboards (Card, Overdue, Deposit) generated as code, opened on the dev workspace; redesigned with one shared style and palette (`Dash.glossy_style`, `vega.py`)
 - [x] Gold ML feature table + insurance cross-sell propensity model (MLflow, UC registry, scored list) — run on Databricks pending
 - [x] CD: main → test (deploy + smoke test that must reprocess the latest day through both gates and Gold publish) → manual approval → prod, OIDC auth only (needs GitHub environments + secrets; optional `DATABRICKS_WAREHOUSE_ID` variable for non-Free-Edition workspaces) — not yet run against a workspace
 - [x] Unity Catalog governance as code: RBAC grants (readers only see `gold_serving` views), PII column masks + tags, branch row filter (dry-run on Free Edition)

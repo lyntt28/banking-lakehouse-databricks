@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from lakehouse.bi.lakeview import vega
 from lakehouse.bi.lakeview.core import (
-    NEUTRAL,
-    S1,
-    S2,
-    S3,
-    S4,
-    S5,
-    S6,
-    TEXT,
+    BLUE,
+    BLUE_D,
+    GREEN,
+    GREY,
+    INK,
+    LEAF,
+    ORANGE,
     Dash,
     _q,
     kpi_cards_sql,
@@ -19,14 +18,16 @@ from lakehouse.bi.lakeview.core import (
 )
 
 # ============================================================ 1. CARD BUSINESS
-CARD_COLORS = {   # bảng màu chung (core.SERIES): màu theo thực thể, giống nhau ở 3 dashboard
-    "kpi": [TEXT, S1, S5, S3, S6],   # màu số KPI như bản gốc
-    "digital": S1, "branches": S2, "new_issuance": S1, "termination": NEUTRAL,
-    "base": S1, "using": S2, "balance": S1, "revolving": S2,
-    "volume": S1, "ticket": S2, "risk": TEXT,
-    "sector": {"Purchasing": S1, "Installment": S2, "Cash Advance": S3, "Flexi": S4},
-    "location": {"Domestic": S1, "X-Border": S2},
-    "channel": {"POS (Offline)": S1, "Online": S2},
+CARD_COLORS = {   # hệ màu thống nhất (core: GREEN / ORANGE / BLUE...)
+    "kpi": [INK, GREEN, ORANGE, BLUE_D, BLUE],   # màu số 5 thẻ KPI
+    "digital": GREEN, "branches": BLUE, "total": GREY,
+    "new_issuance": GREEN, "termination": GREY,
+    "base": GREEN, "using": BLUE, "balance": GREEN, "revolving": ORANGE,
+    "volume": GREEN, "ticket": ORANGE, "risk": INK,
+    "sector": {"Purchasing": BLUE, "Installment": ORANGE, "Cash Advance": LEAF,
+               "Flexi": GREY},
+    "location": {"Domestic": BLUE, "X-Border": ORANGE},
+    "channel": {"POS (Offline)": BLUE, "Online": ORANGE},
 }
 
 
@@ -229,6 +230,7 @@ FROM m CROSS JOIN cur WHERE m.year_month = cur.cm"""
 
 def card_dashboard(catalog: str) -> dict:
     d = Dash("card_business", "Card Business Dashboard")
+    d.glossy_style()   # cùng phong cách Overdue (core.Dash.glossy_style)
     d.param("report_date", "Report date", "DATE", "now/d")
     d.param("customer_type", "Customer type", "STRING", "consumer")
     sql = card_sql(catalog)
@@ -249,52 +251,43 @@ def card_dashboard(catalog: str) -> dict:
     c = CARD_COLORS
     # Bố cục theo card_dashboard_final.html: header + bộ lọc, Overview (5 thẻ KPI + dòng so
     # sánh ngay dưới), New Issuance vs. Termination, Sales Performance (2x2), Spending
-    # Distribution (3 donut, MTD), Delinquency (4 chỉ số + thay đổi pp). Lưới = 6 cột.
+    # Distribution (3 donut, MTD). Lưới = 6 cột.
     d.text("# CARD BUSINESS DASHBOARD\n**Performance & Growth**", 0, 0, 4, 2)
     d.text("### 🟧 Overview", 0, 2)
     # Thẻ KPI (Custom Viz): giá trị + MoM / vs YE xanh-đỏ + 2 dòng % chỉ tiêu (như bản gốc)
-    for i, kpi in enumerate(["new_acquisition", "customer_base", "using_customer",
-                             "sales_volume", "balance"]):
-        d.custom_viz(ds["card_kpi_cards"], "", vega.kpi_card(kpi, c["kpi"][i], n_cmp=2),
-                     i, 3, 1, 4)
-    d.text("**Report scope**\n\nNew / Using / Sales = MTD; Base / Balance = tại ngày báo cáo. "
-           "Using = số thẻ có giao dịch (card-level).", 5, 3, 1, 4)
+    # 5 thẻ trong 1 widget rộng 6 cột -> chia đều cả bề ngang
+    d.custom_viz(ds["card_kpi_cards"], "", vega.kpi_row([
+        vega.kpi_card(kpi, c["kpi"][i], n_cmp=2, center_head=True, center_notes=True)
+        for i, kpi in enumerate(["new_acquisition", "customer_base", "using_customer",
+                                 "sales_volume", "balance"])]), 0, 3, 6, 4)
 
-    y = 7   # Delinquency ngay dưới Overview
-    d.text("### 🟧 Delinquency", 0, y)
-    for i, (col, title) in enumerate([("dpd_1p", "DPD 1+ (%)"), ("dpd_10p", "DPD 10+ (%)"),
-                                      ("dpd_30p", "DPD 30+ (%)"), ("npl", "NPL (%)")]):
-        d.counter(ds["card_kpi"], col, title, 1 + i, y + 1, color=c["risk"], fmt="pct",
-                  compare=(f"{col}_prev", "vs Last Day"))
-
-    y = 11
-    d.text("### 🟧 New Issuance vs. Termination", 0, y)
+    y = 7   # (đã bỏ khối Report scope + Delinquency theo yêu cầu)
+    d.text("### 🟧 New Acquisition & Sales Volume", 0, y)
     d.custom_viz(ds["card_new_acq"], "New Acquisition", vega.stacked_with_total(
         "month", "channel", "cards", {"Digital": c["digital"],
-                                      "Branches": c["branches"]}), 0, y + 1, 3, 7)
-    d.custom_viz(ds["card_in_out"], "In & Out", vega.bars(
-        "month", "cards", "series", {"New Issuance": c["new_issuance"],
-                                     "Termination": c["termination"]}, labels=True),
-        3, y + 1, 3, 7)
+                                      "Branches": c["branches"]},
+        total_color=c["total"]), 0, y + 1, 3, 7)
+    # In & Out đã bỏ; Sales Volume đưa lên thế chỗ (theo yêu cầu)
+    d.custom_viz(ds["card_volume"], "Sales Volume (K USD)", vega.bars(
+        "month", "k_usd", color=c["volume"], labels=True, glossy=True), 3, y + 1, 3, 7)
 
-    y = 19
+    y = 15
     d.text("### 🟧 Sales Performance", 0, y)
     d.custom_viz(ds["card_base_using"], "Customer Base & Using Mem", vega.bars(
-        "month", "members", "series", {"Customer Base": c["base"], "Using Mem": c["using"]}),
+        "month", "members", "series", {"Customer Base": c["base"], "Using Mem": c["using"]},
+        glossy=True),
         0, y + 1, 3, 7)
     d.custom_viz(ds["card_balance"], "Balance (K USD)", vega.bars(
-        "month", "k_usd", "series", {"Balance": c["balance"], "Revolving": c["revolving"]}),
+        "month", "k_usd", "series", {"Balance": c["balance"], "Revolving": c["revolving"]},
+        glossy=True),
         3, y + 1, 3, 7)
-    d.custom_viz(ds["card_volume"], "Sales Volume (K USD)", vega.bars(
-        "month", "k_usd", color=c["volume"], labels=True), 0, y + 8, 3, 7)
-    d.custom_viz(ds["card_ticket"], "Spend per Member (USD)", vega.line(
-        "month", "spend_per_member", c["ticket"]), 3, y + 8, 3, 7)
 
-    y = 35
+    y = 23   # Spend per Member đã bỏ
     d.text("### 🟧 Spending Distribution (MTD)", 0, y)
     for i, (donut, title) in enumerate([("sector", "By Sectors"), ("location", "By Locations"),
                                         ("channel", "By Channels")]):
-        d.custom_viz(ds[f"card_mix_{donut}"], title, vega.donut("slice", "amount", c[donut]),
+        d.custom_viz(ds[f"card_mix_{donut}"], title,
+                     vega.donut("slice", "amount", c[donut], glossy=True, big=True),
                      2 * i, y + 1, 2, 6)
 
     d.param_filter("report_date", "Report date", "filter-date-picker", 4, 0)

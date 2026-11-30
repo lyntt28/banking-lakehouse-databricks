@@ -7,52 +7,65 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Calibri, 'Segoe UI', Arial, sans-serif",
+    "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
-      "labelFontSize": 10,
-      "labelColor": "#666",
-      "titleFontSize": 10,
-      "titleColor": "#888",
+      "labelFontSize": 11,
+      "labelColor": "#4a5568",
+      "titleFontSize": 11,
+      "titleColor": "#718096",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#f0f0f0",
-      "labelPadding": 6
+      "gridColor": "#e2e6ea",
+      "labelPadding": 8,
+      "labelFontWeight": 600
     },
     "axisX": {
-      "grid": false
+      "grid": false,
+      "labelColor": "#1a202c",
+      "labelFontSize": 12,
+      "labelFontWeight": 600,
+      "domain": true,
+      "domainColor": "#cbd2d9"
     },
     "legend": {
       "orient": "bottom",
       "direction": "horizontal",
       "title": null,
-      "labelFontSize": 10,
-      "labelColor": "#555",
+      "labelFontSize": 11,
+      "labelColor": "#1a202c",
       "symbolType": "square",
       "symbolSize": 70,
-      "columnPadding": 14
+      "columnPadding": 14,
+      "layout": {
+        "bottom": {
+          "anchor": "middle"
+        }
+      }
     },
     "bar": {
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Calibri, 'Segoe UI', Arial, sans-serif"
+      "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
     }
   },
   "layer": [
     {
       "mark": {
         "type": "line",
-        "color": "#bf9000",
+        "color": "#f5a031",
         "strokeWidth": 2.5,
         "tooltip": true,
         "point": {
           "filled": true,
           "size": 45,
-          "color": "#bf9000"
+          "color": "#f5a031"
         }
       },
       "encoding": {
@@ -80,7 +93,7 @@
         "type": "text",
         "dy": -10,
         "fontSize": 10,
-        "color": "#bf9000"
+        "color": "#f5a031"
       },
       "encoding": {
         "x": {
@@ -106,5 +119,13 @@
         }
       }
     }
-  ]
+  ],
+  "title": {
+    "text": "Spend per Member (USD)",
+    "fontSize": 22,
+    "fontWeight": 700,
+    "color": "#1a202c",
+    "anchor": "middle",
+    "offset": 12
+  }
 }

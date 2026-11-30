@@ -7,39 +7,52 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Calibri, 'Segoe UI', Arial, sans-serif",
+    "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
-      "labelFontSize": 10,
-      "labelColor": "#666",
-      "titleFontSize": 10,
-      "titleColor": "#888",
+      "labelFontSize": 11,
+      "labelColor": "#4a5568",
+      "titleFontSize": 11,
+      "titleColor": "#718096",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#f0f0f0",
-      "labelPadding": 6
+      "gridColor": "#e2e6ea",
+      "labelPadding": 8,
+      "labelFontWeight": 600
     },
     "axisX": {
-      "grid": false
+      "grid": false,
+      "labelColor": "#1a202c",
+      "labelFontSize": 12,
+      "labelFontWeight": 600,
+      "domain": true,
+      "domainColor": "#cbd2d9"
     },
     "legend": {
       "orient": "bottom",
       "direction": "horizontal",
       "title": null,
-      "labelFontSize": 10,
-      "labelColor": "#555",
+      "labelFontSize": 11,
+      "labelColor": "#1a202c",
       "symbolType": "square",
       "symbolSize": 70,
-      "columnPadding": 14
+      "columnPadding": 14,
+      "layout": {
+        "bottom": {
+          "anchor": "middle"
+        }
+      }
     },
     "bar": {
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Calibri, 'Segoe UI', Arial, sans-serif"
+      "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
     }
   },
   "layer": [
@@ -84,14 +97,14 @@
         "theta2": {
           "expr": "-PI / 2 + PI * clamp(isValid(datum.tda_pct) ? datum.tda_pct : 0, 0, 120) / 120"
         },
-        "color": "#bf9000"
+        "color": "#f5a031"
       }
     },
     {
       "mark": {
         "type": "text",
         "fontWeight": "bold",
-        "color": "#bf9000",
+        "color": "#f5a031",
         "baseline": "alphabetic",
         "fontSize": {
           "expr": "max(14, min(width / 2 - 10, height - 34) * 0.34)"
@@ -138,5 +151,13 @@
         "text": "120%"
       }
     }
-  ]
+  ],
+  "title": {
+    "text": "TDA/ISA Target (%)",
+    "fontSize": 22,
+    "fontWeight": 700,
+    "color": "#1a202c",
+    "anchor": "middle",
+    "offset": 12
+  }
 }

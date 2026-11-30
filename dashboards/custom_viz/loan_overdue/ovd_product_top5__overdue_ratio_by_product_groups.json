@@ -7,47 +7,70 @@
     "contains": "padding"
   },
   "config": {
-    "font": "Calibri, 'Segoe UI', Arial, sans-serif",
+    "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif",
     "view": {
-      "stroke": null
+      "stroke": "#e6e8ec",
+      "fill": "#f4f5f7",
+      "cornerRadius": 10
     },
     "axis": {
-      "labelFontSize": 10,
-      "labelColor": "#666",
-      "titleFontSize": 10,
-      "titleColor": "#888",
+      "labelFontSize": 11,
+      "labelColor": "#4a5568",
+      "titleFontSize": 11,
+      "titleColor": "#718096",
       "titleFontWeight": "normal",
       "domain": false,
       "ticks": false,
-      "gridColor": "#f0f0f0",
-      "labelPadding": 6
+      "gridColor": "#e2e6ea",
+      "labelPadding": 8,
+      "labelFontWeight": 600
     },
     "axisX": {
-      "grid": false
+      "grid": false,
+      "labelFontSize": 12,
+      "labelColor": "#1a202c",
+      "labelFontWeight": 600,
+      "domain": true,
+      "domainColor": "#cbd2d9"
     },
     "legend": {
       "orient": "bottom",
       "direction": "horizontal",
       "title": null,
-      "labelFontSize": 10,
-      "labelColor": "#555",
+      "labelFontSize": 11,
+      "labelColor": "#1a202c",
       "symbolType": "square",
-      "symbolSize": 70,
-      "columnPadding": 14
+      "symbolSize": 120,
+      "columnPadding": 14,
+      "layout": {
+        "bottom": {
+          "anchor": "middle"
+        }
+      }
     },
     "bar": {
       "cornerRadiusEnd": 2
     },
     "text": {
-      "font": "Calibri, 'Segoe UI', Arial, sans-serif"
+      "font": "Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+    },
+    "axisY": {
+      "labelFontSize": 14
     }
   },
   "layer": [
     {
       "mark": {
         "type": "bar",
-        "tooltip": true,
-        "color": "#4472c4"
+        "tooltip": false,
+        "color": "#1a202c",
+        "cornerRadiusEnd": 6,
+        "height": {
+          "band": 0.55
+        },
+        "opacity": 0.13,
+        "xOffset": 2,
+        "yOffset": 3
       },
       "encoding": {
         "y": {
@@ -65,15 +88,76 @@
           "type": "quantitative",
           "aggregate": "sum",
           "title": "Overdue Ratio (%)",
-          "stack": null
+          "stack": null,
+          "axis": {
+            "tickCount": 5,
+            "labelFontSize": 14,
+            "titleFontSize": 13
+          }
+        }
+      }
+    },
+    {
+      "mark": {
+        "type": "bar",
+        "tooltip": true,
+        "color": {
+          "gradient": "linear",
+          "x1": 0,
+          "y1": 0,
+          "x2": 1,
+          "y2": 0,
+          "stops": [
+            {
+              "offset": 0,
+              "color": "#c2702c"
+            },
+            {
+              "offset": 0.85,
+              "color": "#ef974e"
+            },
+            {
+              "offset": 1,
+              "color": "#f3b27c"
+            }
+          ]
+        },
+        "cornerRadiusEnd": 6,
+        "height": {
+          "band": 0.55
+        }
+      },
+      "encoding": {
+        "y": {
+          "field": "product_group",
+          "type": "ordinal",
+          "title": null,
+          "sort": "-x",
+          "axis": {
+            "labelAngle": 0,
+            "labelLimit": 140
+          }
+        },
+        "x": {
+          "field": "overdue_ratio",
+          "type": "quantitative",
+          "aggregate": "sum",
+          "title": "Overdue Ratio (%)",
+          "stack": null,
+          "axis": {
+            "tickCount": 5,
+            "labelFontSize": 14,
+            "titleFontSize": 13
+          }
         }
       }
     },
     {
       "mark": {
         "type": "text",
-        "fontSize": 10,
-        "color": "#444",
+        "fontSize": 15,
+        "color": "#2d3748",
+        "fontWeight": "bold",
         "align": "left",
         "dx": 3
       },
@@ -93,7 +177,12 @@
           "type": "quantitative",
           "aggregate": "sum",
           "title": "Overdue Ratio (%)",
-          "stack": null
+          "stack": null,
+          "axis": {
+            "tickCount": 5,
+            "labelFontSize": 14,
+            "titleFontSize": 13
+          }
         },
         "text": {
           "field": "overdue_ratio",
@@ -102,5 +191,13 @@
         }
       }
     }
-  ]
+  ],
+  "title": {
+    "text": "Overdue Ratio by Product Groups",
+    "fontSize": 22,
+    "fontWeight": 700,
+    "color": "#1a202c",
+    "anchor": "middle",
+    "offset": 12
+  }
 }
