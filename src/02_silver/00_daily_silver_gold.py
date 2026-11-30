@@ -48,7 +48,9 @@ cfg = SilverConfig(catalog=dbutils.widgets.get("catalog"),
                    daily_from=dbutils.widgets.get("daily_from").strip(),
                    parallel=dbutils.widgets.get("parallel").strip() == "true")
 assert_pipeline_identity(spark, cfg.catalog)
-days = daily.run(spark, cfg)
+# lỗi hạ tầng (mạng, storage) -> tự thử lại 1 lần sau 2 phút; lỗi DQ / đối soát / thiếu file
+# -> dừng ngay (job không retry: chạy lại cũng ra lỗi đó)
+days = daily.run_with_retries(lambda: daily.run(spark, cfg))
 if dbutils.widgets.get("require_progress").strip() == "true":
     daily.assert_progress(days)
 print("processed:", days)

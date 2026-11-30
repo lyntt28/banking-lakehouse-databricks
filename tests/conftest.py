@@ -25,6 +25,9 @@ def spark(tmp_path_factory):
         .config("spark.sql.catalog.spark_catalog",
                 "org.apache.spark.sql.delta.catalog.DeltaCatalog")
         .config("spark.sql.warehouse.dir", str(warehouse))
+        # như serverless (ANSI bật mặc định): chia cho 0 / cast sai kiểu là LỖI, không ra NULL.
+        # Không bật -> test xanh mà job thật lỗi (đã gặp: DIVIDE_BY_ZERO ở job ML)
+        .config("spark.sql.ansi.enabled", "true")
     )
     session = configure_spark_with_delta_pip(builder).getOrCreate()
     yield session

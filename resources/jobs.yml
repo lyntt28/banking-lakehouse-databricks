@@ -46,8 +46,9 @@ resources:
           min_retry_interval_millis: 60000
 
         # Silver -> Gold xen kẽ từng ngày chờ xử lý: DQ gate, MERGE / SCD2, rồi Gold
-        # staging -> gate đối soát -> publish. Không retry tự động: lỗi DQ / thiếu file /
-        # đối soát không tự hết; chạy lại job sau khi xử lý (idempotent).
+        # staging -> gate đối soát -> publish. Job KHÔNG retry (không phân biệt được loại lỗi);
+        # notebook tự thử lại 1 lần chỉ với lỗi hạ tầng (daily.run_with_retries). Lỗi DQ /
+        # thiếu file / đối soát không tự hết -> dừng ngay; chạy lại job sau khi xử lý.
         - task_key: silver_gold
           depends_on:
             - task_key: bronze

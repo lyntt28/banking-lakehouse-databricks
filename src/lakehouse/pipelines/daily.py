@@ -17,6 +17,7 @@ watermark) -> dừng với GoldGap, kể cả khi đang có correction.
 
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 
 from pyspark.sql import SparkSession
@@ -102,6 +103,36 @@ def _plan(spark: SparkSession, cfg: silver.SilverConfig, silver_wm: str | None) 
                          expected_until=cfg.expected_until())
 
 
+# ---------------------------------------------------------------- thử lại lỗi hạ tầng
+def business_errors() -> tuple[type[BaseException], ...]:
+    """Lỗi nghiệp vụ / dữ liệu: chạy lại ngay cũng ra đúng lỗi đó -> KHÔNG thử lại, dừng + email.
+    Mọi lỗi khác (mạng, storage timeout, cluster) coi là hạ tầng -> được thử lại."""
+    from lakehouse.control.lock import LockLost, WriterBusy
+
+    return (CorrectionNeedsReplay, GoldGap, NoProgress, silver.SourceFilesMissing,
+            silver.DQGateFailed, silver.ReconciliationFailed, silver.OutOfOrder,
+            gold.GateFailed, gold.NotReproducible, gold.ServingViewsInvalid,
+            WriterBusy, LockLost, ValueError, PermissionError)
+
+
+def run_with_retries(runner, attempts: int = 2, wait_s: float = 120.0,
+                     sleep=time.sleep) -> list[str]:
+    """Chạy `runner()`; lỗi hạ tầng -> đợi `wait_s` rồi chạy lại (tối đa `attempts` lần).
+    An toàn vì pipeline idempotent: lần trước lỗi đã rollback phần chưa kích hoạt, lần sau
+    tính lại ngày chờ từ watermark."""
+    for attempt in range(1, attempts + 1):
+        try:
+            return runner()
+        except business_errors():
+            raise
+        except Exception as e:  # noqa: BLE001
+            if attempt == attempts:
+                raise
+            log("daily_retry", attempt=attempt, error=f"{type(e).__name__}: {e}"[:500])
+            sleep(wait_s)
+    return []
+
+
 # ---------------------------------------------------------------- 1 lần chạy
 def run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
     # 1 khoá cho cả lần chạy: job bảo trì / backfill / chạy tay không chen giữa Silver và Gold
@@ -133,7 +164,11 @@ def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
         if silver_wm in corrections:
             # file sửa cho ngày mới nhất: xử lý lại Silver trước, rồi mới dựng Gold
             log("daily_correction", catalog=cfg.catalog, as_of_date=silver_wm)
-            silver.run(spark, replace(cfg, as_of_date=silver_wm))
+            if not silver.run(spark, replace(cfg, as_of_date=silver_wm)):
+                # Silver WAITING (file sửa chưa về đủ): KHÔNG dựng Gold từ Silver cũ; lần chạy
+                # sau vẫn thấy correction (file mới hơn lần Silver SUCCESS) và làm lại
+                log("daily_correction_waiting", catalog=cfg.catalog, as_of_date=silver_wm)
+                return done
             done += _gold(spark, cfg, silver_wm)
         elif silver_wm in gold_missing:
             # Gold còn nợ ngày mà Silver đã xong và không có file mới -> dựng lại từ Silver

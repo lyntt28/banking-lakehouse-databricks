@@ -62,5 +62,8 @@ def test_expired_lock_not_yet_taken_is_also_lost(spark, ops):
         lock.ensure_held(spark, "")
 
 
-def test_ensure_held_without_lock_is_noop(spark, ops):
-    lock.ensure_held(spark, "")   # gọi thẳng hàm publish (unit test) không cần khoá
+def test_ensure_held_without_lock_fails_closed(spark, ops):
+    """Gọi thẳng hàm publish mà không qua writer_lock -> dừng, không ghi."""
+    with pytest.raises(lock.LockLost, match="không giữ khoá"):
+        lock.ensure_held(spark, "")
+    assert lock.still_held(spark, "") is False   # rollback cũng không RESTORE khi không giữ khoá

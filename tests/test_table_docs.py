@@ -10,9 +10,9 @@ MD = (Path(__file__).resolve().parents[1] / "docs" / "data_dictionary.md").read_
     encoding="utf-8")
 
 
-def test_every_published_gold_table_is_documented():
-    """Thêm bảng Gold vào control/gold_tables.py mà quên data dictionary -> đỏ ở đây."""
-    assert td.undocumented_gold_tables(MD) == []
+def test_every_created_table_is_documented():
+    """Thêm bảng Gold / view lịch / bảng ops mà quên data dictionary -> đỏ ở đây."""
+    assert td.undocumented_tables(MD) == []
 
 
 def test_comments_cover_gold_views_silver_and_ops():

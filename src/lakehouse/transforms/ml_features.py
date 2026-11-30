@@ -35,6 +35,12 @@ def _log1p(c: str) -> F.Column:
     return F.log1p(F.greatest(F.coalesce(F.col(c).cast("double"), F.lit(0.0)), F.lit(0.0)))
 
 
+def _share(part: F.Column, total: F.Column) -> F.Column:
+    """Tỷ trọng part / total; total = 0 (số dư 0, hoàn tiền bù hết chi tiêu) -> NULL (sau đó
+    fillna 0). Không chia thẳng: serverless bật ANSI mode, chia cho 0 làm hỏng cả job."""
+    return F.when(total != 0, part / total)
+
+
 def build_customer_features(as_of_date: str, customers: DataFrame, accounts: DataFrame,
                             loans: DataFrame, cards: DataFrame, card_txns: DataFrame,
                             fx: DataFrame | None = None, window_days: int = 30) -> DataFrame:
@@ -60,8 +66,9 @@ def build_customer_features(as_of_date: str, customers: DataFrame, accounts: Dat
         F.sum("bal_vnd").alias("deposit_balance_vnd"),
         F.max((F.col("product_type") == "TD").cast("int")).alias("has_term_deposit"),
         F.max((F.col("product_type") == "ISA").cast("int")).alias("has_isa"),
-        (F.sum(F.when(F.col("product_type").isin("CASA", "PAYROLL", "STUDYSAVE"), F.col("bal_vnd"))
-               .otherwise(0)) / F.sum("bal_vnd")).alias("casa_share"),
+        _share(F.sum(F.when(F.col("product_type").isin("CASA", "PAYROLL", "STUDYSAVE"),
+                            F.col("bal_vnd")).otherwise(0)),
+               F.sum("bal_vnd")).alias("casa_share"),
     )
 
     loan_f = loans.filter(F.col("as_of_date") == day).groupBy("customer_id").agg(
@@ -83,10 +90,10 @@ def build_customer_features(as_of_date: str, customers: DataFrame, accounts: Dat
     spend_f = tx.groupBy("customer_id").agg(
         F.count("*").alias("card_txn_30d"),
         F.sum("amount").alias("card_spend_30d"),
-        (F.sum(F.when(F.col("mcc").isin(*LIFESTYLE_MCC), F.col("amount")).otherwise(0))
-         / F.sum("amount")).alias("lifestyle_spend_share"),
-        (F.sum(F.when(F.col("location") == "XBORDER", F.col("amount")).otherwise(0))
-         / F.sum("amount")).alias("xborder_spend_share"),
+        _share(F.sum(F.when(F.col("mcc").isin(*LIFESTYLE_MCC), F.col("amount")).otherwise(0)),
+               F.sum("amount")).alias("lifestyle_spend_share"),
+        _share(F.sum(F.when(F.col("location") == "XBORDER", F.col("amount")).otherwise(0)),
+               F.sum("amount")).alias("xborder_spend_share"),
     )
 
     out = c

@@ -19,6 +19,15 @@ def table_exists(spark, name: str) -> bool:
     return spark.catalog.tableExists(name)
 
 
+def list_tables(spark, schema: str) -> list[str]:
+    """Tên bảng + view (bền) trong 1 schema, 1 lệnh SHOW TABLES.
+
+    Bỏ temp view của session: cột đầu (schema: `namespace` / `database` tuỳ bản Spark) rỗng.
+    Không chỉ dựa vào isTemporary: với DeltaCatalog, temp view vẫn trả isTemporary=False."""
+    return sorted(r.tableName for r in spark.sql(f"SHOW TABLES IN {schema}").collect()
+                  if r[0] and not r.isTemporary)
+
+
 def merge_upsert(df: DataFrame, target: str, key: list[str], insert_only: bool = False) -> None:
     """MERGE theo khóa: khớp -> cập nhật (trừ khi insert_only), chưa có -> thêm mới."""
     from delta.tables import DeltaTable

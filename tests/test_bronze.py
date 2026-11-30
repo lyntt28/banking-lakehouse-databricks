@@ -34,3 +34,17 @@ def test_add_bronze_metadata(spark):
     assert out[1]["_as_of_date"] is None
     assert out[0]["_source_file"].endswith("loans.csv")
     assert out[0]["_load_ts"] is not None
+
+
+def test_rows_ingested_from_stream_progress():
+    from types import SimpleNamespace
+
+    from lakehouse.transforms.bronze import rows_ingested
+
+    assert rows_ingested([{"numInputRows": 10}, {"numInputRows": 5}]) == 15      # Spark cổ điển
+    assert rows_ingested([SimpleNamespace(numInputRows=7)]) == 7                 # Spark Connect
+    assert rows_ingested([]) == 0
+    # serverless: thuộc tính None, số dòng nằm trong .json
+    assert rows_ingested([SimpleNamespace(numInputRows=None, json='{"numInputRows": 4}')]) == 4
+    # không đọc được -> None (chỉ để hiển thị), không lỗi
+    assert rows_ingested([SimpleNamespace(numInputRows=None)]) is None

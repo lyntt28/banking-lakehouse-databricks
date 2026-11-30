@@ -20,9 +20,14 @@ from dataclasses import dataclass, field
 from lakehouse.admin.governance import PII_COLUMNS
 from lakehouse.common.names import fq
 from lakehouse.control.gold_tables import PUBLISHED_TABLES
+from lakehouse.control.lock import LOCK_TABLE
+from lakehouse.control.runs import OPS_DDL
+from lakehouse.control.serving import CALENDARS, VIEW_STATE_TABLE
 from lakehouse.transforms.silver import TABLES as SILVER_TABLES
 
 PII_NOTE = "(PII, có column mask)"
+# bảng job ML (src/04_ml) ghi vào gold, ngoài luồng publish nguyên tử
+ML_TABLES = ("ins_feature_customer", "ins_propensity_scores")
 
 
 # ---------------------------------------------------------------- đọc data dictionary
@@ -146,7 +151,11 @@ def apply(spark, catalog: str, md: str, dry_run: bool = False) -> list[str]:
     return done
 
 
-def undocumented_gold_tables(md: str) -> list[str]:
-    """Bảng Gold được publish mà data dictionary chưa mô tả (test chặn quên cập nhật docs)."""
-    documented = gold_comments(md)
-    return [t for t in PUBLISHED_TABLES if f"gold.{t}" not in documented]
+def undocumented_tables(md: str) -> list[str]:
+    """Bảng / view code tạo ra mà data dictionary chưa mô tả (test chặn quên cập nhật docs):
+    bảng Gold được publish, bảng của job ML, view lịch báo cáo, bảng ops do control/* tạo."""
+    expected = ([f"gold.{t}" for t in [*PUBLISHED_TABLES, *ML_TABLES]]
+                + [f"gold_serving.{v}" for v in CALENDARS]
+                + [f"ops.{t}" for t in [*OPS_DDL, LOCK_TABLE, VIEW_STATE_TABLE]])
+    documented = table_comments(md)
+    return [t for t in expected if t not in documented]

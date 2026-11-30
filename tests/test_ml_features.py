@@ -125,3 +125,18 @@ def test_evaluate_out_of_time_trains_on_old_scores_on_new():
     m = evaluate_out_of_time(_synthetic(3000, 1), _synthetic(1000, 2, shift=0.3))
     assert m["n_train"] == 3000 and m["n_test"] == 1000
     assert m["roc_auc"] > 0.75, m          # tín hiệu ổn định qua thời gian -> vẫn học được
+
+
+def test_share_is_null_when_total_is_zero_under_ansi(spark):
+    """Serverless bật ANSI: chia cho 0 làm hỏng cả job ML (số dư 0, hoàn tiền bù hết chi tiêu).
+    Tỷ trọng phải ra NULL (fillna 0 sau đó), không lỗi."""
+    from lakehouse.transforms.ml_features import _share
+
+    prev = spark.conf.get("spark.sql.ansi.enabled")
+    spark.conf.set("spark.sql.ansi.enabled", "true")
+    try:
+        df = spark.createDataFrame([(1.0, 0.0), (1.0, 4.0)], "part double, total double")
+        got = [r.s for r in df.select(_share(F.col("part"), F.col("total")).alias("s")).collect()]
+    finally:
+        spark.conf.set("spark.sql.ansi.enabled", prev)
+    assert got == [None, 0.25]

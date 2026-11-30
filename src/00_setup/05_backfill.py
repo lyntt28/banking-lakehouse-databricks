@@ -25,6 +25,7 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
+from lakehouse.common.delta_io import list_tables  # noqa: E402
 from lakehouse.control.lock import writer_lock  # noqa: E402
 from lakehouse.control.runs import assert_reset_allowed  # noqa: E402
 
@@ -35,10 +36,9 @@ if reset:
         for schema in ["silver", "silver_stage", "gold", "gold_stage", "gold_serving"]:
             if not spark.catalog.databaseExists(f"{catalog}.{schema}"):
                 continue
-            for t in spark.sql(f"SHOW TABLES IN {catalog}.{schema}").collect():
-                if not t.isTemporary:
-                    spark.sql(f"DROP TABLE IF EXISTS {catalog}.{schema}.`{t.tableName}`")
-                    print(f"dropped {catalog}.{schema}.{t.tableName}")
+            for t in list_tables(spark, f"{catalog}.{schema}"):
+                spark.sql(f"DROP TABLE IF EXISTS {catalog}.{schema}.`{t}`")
+                print(f"dropped {catalog}.{schema}.{t}")
         for t in ["pipeline_runs", "published_batches", "publish_versions"]:
             spark.sql(f"DROP TABLE IF EXISTS {catalog}.ops.{t}")
 
