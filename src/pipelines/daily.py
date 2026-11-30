@@ -28,6 +28,19 @@ class CorrectionNeedsReplay(RuntimeError):
     """File sửa cho ngày cũ hơn watermark Silver: phải replay từ ngày đó, không tự xử lý."""
 
 
+class GoldGap(RuntimeError):
+    """Silver đã SUCCESS nhiều ngày mà Gold chưa dựng: các ngày giữa không dựng lại được nữa."""
+
+
+def assert_no_gold_gap(gold_missing: list[str], silver_watermark: str) -> None:
+    """Gold chỉ dựng được ngày = watermark Silver. Thiếu thêm ngày cũ hơn -> báo lỗi rõ ràng,
+    không âm thầm bỏ qua (thường do chạy riêng notebook Silver nhiều ngày)."""
+    older = [d for d in gold_missing if d < silver_watermark]
+    if older:
+        raise GoldGap(f"Gold thiếu {older} nhưng Silver đã ở {silver_watermark}: phải replay "
+                      "từ ngày đó (docs/incident_runbook.md mục 6)")
+
+
 class NoProgress(RuntimeError):
     """Smoke test: job xanh nhưng không xử lý ngày nào -> không chứng minh được gì."""
 
@@ -100,6 +113,8 @@ def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
         elif silver_wm and (gold_wm is None or gold_wm < silver_wm):
             # Gold còn nợ ngày mà Silver đã xong và không có file mới (vd: Gold fail gate do lỗi
             # logic / hạ tầng) -> dựng lại Gold từ Silver hiện có
+            assert_no_gold_gap(gold.pending_days(spark, gold.GoldConfig(catalog=cfg.catalog)),
+                               silver_wm)
             done += gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=silver_wm))
     log("daily_pending", catalog=cfg.catalog, days=days)
     for d in days:

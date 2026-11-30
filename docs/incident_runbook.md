@@ -37,6 +37,9 @@ Gold chỉ ghi sau gate. Nếu lỗi ở `gold:publish` (hạ tầng giữa ch�
 - Có người chạy lại ngày cũ hơn watermark, hoặc chạy riêng Gold cho ngày Silver chưa SUCCESS
   (Gold chỉ dựng được đúng ngày watermark Silver). Không làm gì với dữ liệu: lệnh đã bị chặn
   trước khi ghi. Ngày Silver chưa chạy -> chạy job daily (Silver rồi Gold) thay vì Gold riêng.
+- `GoldGap`: Silver đã SUCCESS nhiều ngày nhưng Gold thiếu ngày cũ hơn watermark (thường do
+  chạy riêng notebook Silver nhiều ngày). Gold các ngày đó không dựng lại được từ Silver hiện tại
+  → replay như mục 6.
 - Cần sửa ngày cũ thật sự → mục 6.
 
 ## 5. Lỗi giữa `silver:publish` / `gold:publish` (lỗi hạ tầng sau khi đã qua mọi gate)
@@ -90,6 +93,9 @@ Job daily tự nhận diện file sửa: Bronze có file nạp SAU lần Silver 
 - Ngày sửa = watermark Silver: job tự chạy lại Silver rồi Gold ngày đó (log `daily_correction`),
   không dựng Gold từ Silver cũ; file nạp sau cùng thay thế file trước. Không cần thao tác, trừ
   khi file sửa **rút bớt** TK / thẻ / KH (bảng snapshot MERGE giữ bản cũ) → replay như dưới.
+- Giao dịch (`core_transactions`, `card_transactions_hist` và fact giao dịch Gold) là
+  **bất biến**: chỉ thêm `txn_id` mới, file sửa KHÔNG đổi / xoá giao dịch đã nạp. Nguồn sửa
+  giao dịch đã có → replay như dưới.
 - Ngày sửa < watermark: job dừng với `CorrectionNeedsReplay`, làm thủ công như dưới:
 1. Dựng catalog song song (vd `bank_prod_rebuild`) với `05_backfill reset=true` từ Bronze.
 2. So sánh với prod (đối soát, số dòng, tổng số dư).
