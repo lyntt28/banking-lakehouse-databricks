@@ -21,8 +21,9 @@ All data is synthetic.
 
 `bank_dev` was rebuilt from scratch on 2026-11-30 with the current code: **40 business dates**
 (12 month-end snapshots 2025-11-30 → 2026-10-31, then daily 2026-11-01 → 2026-11-28), in two
-runs of the daily job, all 6 tasks green. Every date passed the DQ gate, the reconciliation
-gate and the atomic Gold publish.
+runs of the daily job, all 6 tasks green; two more normal daily runs then added 2026-11-29 and
+2026-11-30 (**42 dates**). Every date passed the DQ gate, the reconciliation gate and the atomic
+Gold publish.
 
 ![Daily job DAG on Databricks](docs/images/databricks_job_dag.png)
 
@@ -38,7 +39,8 @@ gate and the atomic Gold publish.
 `silver_gold` is the bottleneck: per date, 15 Silver tables and 23 Gold tables, and the cost is
 mostly fixed per Spark job / Delta commit, not data volume (a 2-row table takes seconds, see
 ADR-020). A normal daily run processes one new date (~5 min). Versus the code before the
-refactor (~7.5 min / date): **−27% sequential, −37% with `parallel=true`**, step by step in
+refactor (~7.5 min / date): **−27% sequential, −37% with `parallel=true`**; with the later
+serving-view change one date took ~4.4 min (single measurement). Step by step in
 [docs/benchmark_etl.md](docs/benchmark_etl.md).
 
 ## Dashboards
@@ -200,12 +202,13 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 ## Status (honest)
 | Area | Status |
 |---|---|
-| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), rebuilt from scratch with the current code on 2026-11-30: 40 business dates (2025-11-30 → 2026-11-28) |
+| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), rebuilt from scratch with the current code on 2026-11-30: 42 business dates (2025-11-30 → 2026-11-30) |
 | 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Running** on the dev workspace, deployed by the bundle |
 | Dashboard query cost | **Measured** — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)). SQL only: before / after query sets differ (31 vs 34 datasets) and browser page load was not measured |
 | CI (ruff, pytest, Vega-Lite compile) | **Running** on GitHub Actions; `bundle validate` skipped until `CD_ENABLED=true` |
 | CD test → approval → prod | Code only — not yet run against a workspace |
 | Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits) |
+| Table / column comments (from the data dictionary) | **Running**: every Silver, Gold, serving view and ops table on `bank_dev` has a comment; a test fails if code creates an undocumented table |
 | MLflow cross-sell model | **Ran** on dev (2026-11-30): ROC AUC 0.76, PR AUC 0.24 at a 7.3% base rate, lift 3.7× in the top 10% (random split). Out-of-time score needs feature snapshots ≥ 90 days old — not available yet |
 | Monitoring job (Gold freshness, DQ spikes) | **Ran** on dev: failed as intended while Gold was 16 days old, passed once the daily runs caught up; scheduled in prod only |
 | Liquid clustering / OPTIMIZE | Code only — no before/after numbers yet |

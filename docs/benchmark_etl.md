@@ -32,8 +32,11 @@ How to read it:
 - `parallel=true` saves a further ~12%: Silver checks of the same foreign-key level and the 3
   Gold branches overlap, but on serverless each individual job gets slower when several run
   at once, so the gain is far below the number of threads.
-- Not yet in these numbers: `12f538f` (serving views: one hash lookup per day instead of one
-  metastore call per view, targeting the ~22 s `gold:serving_views` step).
+- `12f538f` (serving views: one hash lookup per day instead of one metastore call per view),
+  measured on one more date (2026-11-30, `parallel=true`): `gold:serving_views` 21.5 s → 8.8 s,
+  Gold 151 s → 129 s, whole date (Silver 133 s + Gold 129 s) ≈ 4.4 min. The first run after
+  deploying it took 51 s for that step: the hash table starts empty, so every view is created
+  once. One date only, so read it as an indication, not an average.
 - Re-run on any catalog:
 
 ```sql
