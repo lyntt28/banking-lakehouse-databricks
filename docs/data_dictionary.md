@@ -46,6 +46,8 @@ landing (CSV/JSON, Volume)
 | `card_mart_spend_mix` | as_of_date × dimension | snapshot/day | card_transactions_hist | |
 | `card_mart_kpi_monthly` | as_of_date × month × branchnbr | snapshot/batch | card_mart_kpi_daily, ref_targets | Tính lại toàn bộ, lưu 1 bản / batch |
 | `card_mart_overdue_daily` | as_of_date × product_type × product_group × product_name × mng_br × sal_br × del_grp | snapshot/day | card_overdue_source | SUM port_acc / ovd_acc (BIGINT), port_bal / ovd_bal (DECIMAL VND); không lưu tỷ lệ. Gate: Σ 4 chỉ tiêu Silver = Gold tuyệt đối |
+| `ins_feature_customer` | as_of_date × customer_id | snapshot/day (job ML) | core_customers, core_accounts, loan_snapshots, card_master, card_transactions_hist | Feature model cross-sell bảo hiểm, chỉ KH cá nhân; không dùng bảng bảo hiểm (tránh rò rỉ nhãn). Giữ các ngày cũ để chấm out-of-time |
+| `ins_propensity_scores` | as_of_date × customer_id | snapshot/day (job ML) | ins_feature_customer + model MLflow | KH chưa có hợp đồng bảo hiểm hiệu lực: score, score_decile (1 = cao nhất), model_run_id. Danh sách ưu tiên cho telesale |
 | `gold_serving.overdue_report_calendar` (view) | report_date | – | ops.published_batches + card_mart_overdue_daily | Ngày Overdue đã publish + previous_date / previous_month_date / previous_year_date (NULL = không có data), is_month_last. Xem docs/overdue_dashboard.md |
 | `gold_serving.deposit_report_calendar` (view) | report_date | – | ops.published_batches + dep_mart_trend | Ngày Deposit đã publish + ngày so sánh D-1 / M-1 / Y-1 (cùng cách tính với lịch Overdue) |
 | `gold_serving.card_report_calendar` (view) | report_date | – | ops.published_batches + card_mart_kpi_daily | Ngày Card KPI đã publish + ngày so sánh D-1 / M-1 / Y-1 (cùng cách tính với lịch Overdue) |
