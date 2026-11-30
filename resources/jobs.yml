@@ -28,9 +28,33 @@ resources:
         # tới khi đo trên Databricks (bật thử: --params parallel=true, so ops.task_runs)
         - name: parallel
           default: "false"
+        # true = bỏ qua gate, chạy đủ job kể cả khi Gold ngày dự kiến đã publish (vd file sửa về
+        # sau khi đã publish, xem docs/runbook.md mục Chi phí)
+        - name: force
+          default: "false"
 
       tasks:
+        # Gate chi phí: prod chạy 5 lần / sáng để đợi file; Gold ngày dự kiến đã publish -> các
+        # task sau bị bỏ qua (Excluded), job vẫn SUCCESS. dev / test không có ngày dự kiến ->
+        # luôn chạy. Chỉ đọc ops.published_batches.
+        - task_key: skip_gate
+          notebook_task:
+            notebook_path: ../src/00_setup/00_skip_gate.py
+          max_retries: 1
+          min_retry_interval_millis: 60000
+
+        - task_key: has_work
+          depends_on:
+            - task_key: skip_gate
+          condition_task:
+            op: EQUAL_TO
+            left: "{{tasks.skip_gate.values.has_work}}"
+            right: "true"
+
         - task_key: setup
+          depends_on:
+            - task_key: has_work
+              outcome: "true"
           notebook_task:
             notebook_path: ../src/00_setup/01_create_catalog_schema.py
           max_retries: 1

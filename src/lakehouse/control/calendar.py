@@ -115,3 +115,29 @@ def corrected_days(last_loaded: dict[str, object], silver_done_at: dict[str, obj
     return sorted(
         d for d, done in silver_done_at.items() if d in last_loaded and last_loaded[d] > done
     )
+
+
+def skip_reason(
+    latest_published: str | None,
+    expected_date: str | None,
+    as_of_date: str = "",
+    require_progress: bool = False,
+    force: bool = False,
+) -> str | None:
+    """Lần chạy theo lịch có được bỏ qua không (tiết kiệm compute)?
+
+    Trả về lý do bỏ qua, None = chạy.
+
+    Prod chạy 5 lần / sáng (06:30 -> 10:30) để đợi file. Khi Gold của ngày dự kiến đã publish,
+    4 lần còn lại chỉ dựng compute để thấy "không có việc" (setup + Auto Loader 15 nguồn +
+    lập kế hoạch + view + governance + comment) -> bỏ qua từ đầu.
+    Không bao giờ bỏ qua khi: chạy tay 1 ngày (`as_of_date`), smoke test (`require_progress`),
+    `force`, hoặc không có ngày dự kiến (dev / test chạy theo file có sẵn).
+    File sửa (correction) về SAU khi đã publish được xử lý ở lần chạy của ngày hôm sau, hoặc
+    ngay khi chạy tay với `force=true` (runbook).
+    """
+    if as_of_date or require_progress or force or not expected_date:
+        return None
+    if latest_published and latest_published >= check_date(expected_date):
+        return f"Gold đã publish {latest_published} (ngày dự kiến {expected_date})"
+    return None
