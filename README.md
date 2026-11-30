@@ -19,26 +19,27 @@ All data is synthetic.
 
 ## Run on Databricks (Free Edition, serverless)
 
-First full end-to-end run of the daily job on `bank_dev`, 2026-11-27: all 5 tasks succeeded.
-The run rebuilt Silver and Gold from scratch for 15 business dates (12 month-end snapshots
-2025-10-31 → 2026-10-31, then daily 2026-11-01 → 2026-11-03), each date passing the DQ gate,
-the reconciliation gate and the atomic Gold publish. Later daily runs extended this to
-**40 business dates** in total (2025-11-30 → 2026-11-28: month-end history, then daily),
-the state the dashboards below are rendered from.
+`bank_dev` was rebuilt from scratch on 2026-11-30 with the current code: **40 business dates**
+(12 month-end snapshots 2025-11-30 → 2026-10-31, then daily 2026-11-01 → 2026-11-28), in two
+runs of the daily job, all 6 tasks green. Every date passed the DQ gate, the reconciliation
+gate and the atomic Gold publish.
 
 ![Daily job DAG on Databricks](docs/images/databricks_job_dag.png)
 
-| Task | Runtime |
-|---|---|
-| setup | 24s |
-| bronze (Auto Loader, 15 sources) | 1m 19s |
-| silver_gold (15 dates, from scratch) | 1h 45m 15s (~7 min per date) |
-| dashboard_views | 18s |
-| governance (dry-run on Free Edition) | 10s |
+| Task | Run 1: 26 dates, `parallel=false` | Run 2: 14 dates, `parallel=true` |
+|---|---|---|
+| setup | 16s | 15s |
+| bronze (Auto Loader, 15 sources) | 3m 50s | 2m 03s |
+| silver_gold | 2h 26m 42s (~5.6 min / date) | 1h 08m 57s (~4.9 min / date) |
+| dashboard_views | 19s | 24s |
+| governance (dry-run on Free Edition) | 9s | 11s |
+| table_docs (UC comments) | 4m 20s (first run: writes every comment) | 35s (nothing changed) |
 
-`silver_gold` is the bottleneck: each date runs 15 Silver tables plus 23 Gold tables
-sequentially on serverless, and the cost is mostly fixed per Spark job / Delta commit, not data
-volume (a 2-row table takes ~10 s, see ADR-020). A normal daily run only processes one new date.
+`silver_gold` is the bottleneck: per date, 15 Silver tables and 23 Gold tables, and the cost is
+mostly fixed per Spark job / Delta commit, not data volume (a 2-row table takes seconds, see
+ADR-020). A normal daily run processes one new date (~5 min). Versus the code before the
+refactor (~7.5 min / date): **−27% sequential, −37% with `parallel=true`**, step by step in
+[docs/benchmark_etl.md](docs/benchmark_etl.md).
 
 ## Dashboards
 
@@ -104,8 +105,10 @@ flowchart LR
     B --> SG[silver_gold<br/>per date: Silver, DQ gate,<br/>Gold staging, recon gate, publish]
     SG --> V[dashboard_views]
     V --> G[governance]
+    G --> TD[table_docs<br/>UC table / column comments]
     W1([weekly: OPTIMIZE / VACUUM]) -.-> SG
     W2([weekly: ML cross-sell]) -.-> SG
+    M([monitor job: Gold freshness, DQ spikes]) -.-> SG
 ```
 
 ### Dashboards as code
