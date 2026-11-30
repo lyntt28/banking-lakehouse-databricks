@@ -93,3 +93,35 @@ def test_lift_at():
     y = np.array([1, 1, 0, 0, 0, 0, 0, 0, 0, 0])
     s = np.arange(10, 0, -1).astype(float)
     assert lift_at(y, s, 0.2) == pytest.approx(5.0)
+
+
+def test_out_of_time_train_date_respects_label_window():
+    from lakehouse.transforms.ml_features import out_of_time_train_date
+
+    dates = ["2026-06-30", "2026-08-31", "2026-09-30", "2026-11-28"]
+    # future: T1 + horizon <= 2026-11-28. horizon 90: 08-31 + 90 = 11-29 (quá) -> 06-30
+    assert out_of_time_train_date("2026-11-28", dates, 90) == "2026-06-30"
+    assert out_of_time_train_date("2026-11-28", dates, 60) == "2026-08-31"
+    # holder: chỉ cần ngày cũ hơn
+    assert out_of_time_train_date("2026-11-28", dates, 0) == "2026-09-30"
+    assert out_of_time_train_date("2026-06-30", dates, 0) is None      # chưa có snapshot cũ
+
+
+def _synthetic(n, seed, shift=0.0):
+    import pandas as pd
+
+    from lakehouse.transforms.ml_features import NUMERIC_FEATURES
+
+    rng = np.random.default_rng(seed)
+    pdf = pd.DataFrame(rng.normal(size=(n, len(NUMERIC_FEATURES))), columns=NUMERIC_FEATURES)
+    logit = 2.0 * pdf["log_income"] + shift - 2.0
+    pdf["label"] = (rng.random(n) < 1 / (1 + np.exp(-logit))).astype(int)
+    return pdf
+
+
+def test_evaluate_out_of_time_trains_on_old_scores_on_new():
+    from lakehouse.transforms.ml_features import evaluate_out_of_time
+
+    m = evaluate_out_of_time(_synthetic(3000, 1), _synthetic(1000, 2, shift=0.3))
+    assert m["n_train"] == 3000 and m["n_test"] == 1000
+    assert m["roc_auc"] > 0.75, m          # tín hiệu ổn định qua thời gian -> vẫn học được

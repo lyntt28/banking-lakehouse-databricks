@@ -107,7 +107,10 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
 - **MỤC ĐÍCH:** feature table `gold.ins_feature_customer`, train model, log MLflow,
   chấm điểm KH chưa có bảo hiểm → `gold.ins_propensity_scores`.
 - **Widget:** `label_mode = holder`, `register = false` nếu Free Edition báo lỗi registry.
-- **KIỂM TRA:** metrics in ra (roc_auc > 0.7 là có tín hiệu); Experiments → `insurance_cross_sell`;
+- **KIỂM TRA:** metrics in ra (roc_auc > 0.7 là có tín hiệu); Experiments → `insurance_cross_sell`.
+  So `roc_auc` (chia ngẫu nhiên cùng ngày) với `oot_roc_auc` (train snapshot feature cũ, chấm ngày
+  mới): `oot_*` thấp hơn nhiều = model không bền theo thời gian. `oot_train_date = none` = chưa có
+  snapshot feature đủ cũ (cần job chạy vài tuần; mode future cần cũ hơn ít nhất `horizon_days`);
   ```sql
   SELECT score_decile, count(*), avg(score) FROM bank_dev.gold.ins_propensity_scores
   GROUP BY 1 ORDER BY 1;

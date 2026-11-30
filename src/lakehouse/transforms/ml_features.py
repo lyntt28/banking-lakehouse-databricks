@@ -132,28 +132,61 @@ def training_set(features: DataFrame, labels: DataFrame, policies: DataFrame | N
 
 
 # ---------------------------------------------------------------- model (pandas / sklearn)
-def train_model(pdf, seed: int = 42, test_size: float = 0.25):
-    """Huấn luyện HistGradientBoosting trên pandas DataFrame từ training_set().
-    Trả về (model, metrics). Không phụ thuộc MLflow -> test được local."""
+def _new_model(seed: int):
     from sklearn.ensemble import HistGradientBoostingClassifier
+
+    return HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05,
+                                          class_weight="balanced", random_state=seed)
+
+
+def score_metrics(y, p, n_train: int) -> dict:
     from sklearn.metrics import average_precision_score, roc_auc_score
+
+    return {
+        "roc_auc": float(roc_auc_score(y, p)),
+        "pr_auc": float(average_precision_score(y, p)),
+        "base_rate": float(y.mean()),
+        "lift_top10": lift_at(y.to_numpy(), p, 0.10),
+        "n_train": int(n_train), "n_test": int(len(y)),
+    }
+
+
+def train_model(pdf, seed: int = 42, test_size: float = 0.25):
+    """Huấn luyện HistGradientBoosting trên pandas DataFrame từ training_set(), đánh giá trên
+    phần chia NGẪU NHIÊN (cùng ngày as_of). Trả về (model, metrics). Không phụ thuộc MLflow."""
     from sklearn.model_selection import train_test_split
 
     X = pdf[NUMERIC_FEATURES].astype(float)
     y = pdf["label"].astype(int)
     X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=test_size, random_state=seed,
                                               stratify=y)
-    model = HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05,
-                                           class_weight="balanced", random_state=seed)
-    model.fit(X_tr, y_tr)
-    p = model.predict_proba(X_te)[:, 1]
-    return model, {
-        "roc_auc": float(roc_auc_score(y_te, p)),
-        "pr_auc": float(average_precision_score(y_te, p)),
-        "base_rate": float(y_te.mean()),
-        "lift_top10": lift_at(y_te.to_numpy(), p, 0.10),
-        "n_train": int(len(y_tr)), "n_test": int(len(y_te)),
-    }
+    model = _new_model(seed).fit(X_tr, y_tr)
+    return model, score_metrics(y_te, model.predict_proba(X_te)[:, 1], len(y_tr))
+
+
+def evaluate_out_of_time(train_pdf, test_pdf, seed: int = 42) -> dict:
+    """Out-of-time: train trên snapshot CŨ, chấm trên snapshot MỚI (như khi model chạy thật:
+    học từ quá khứ, dự đoán tương lai). Chia ngẫu nhiên trong cùng 1 ngày thường cho điểm đẹp
+    hơn thực tế vì train / test cùng điều kiện thị trường; độ lệch giữa 2 điểm = mức model
+    "già" đi theo thời gian."""
+    model = _new_model(seed).fit(train_pdf[NUMERIC_FEATURES].astype(float),
+                                 train_pdf["label"].astype(int))
+    p = model.predict_proba(test_pdf[NUMERIC_FEATURES].astype(float))[:, 1]
+    return score_metrics(test_pdf["label"].astype(int), p, len(train_pdf))
+
+
+def out_of_time_train_date(test_as_of: str, available: list[str], gap_days: int) -> str | None:
+    """Ngày snapshot để train out-of-time: ngày MUỘN NHẤT có feature thoả ngày + gap <= ngày test.
+
+    gap = horizon_days ở label_mode=future: cửa sổ nhãn của tập train (as_of, as_of + horizon]
+    phải kết thúc trước ngày test, nếu không tập train đã "thấy" giai đoạn của tập test.
+    Ngày lấy từ bảng feature đã lưu (gold.ins_feature_customer), KHÔNG dựng lại từ Silver:
+    Silver tài khoản / thẻ chỉ giữ trạng thái mới nhất -> feature quá khứ sẽ rò rỉ tương lai."""
+    from datetime import date, timedelta
+
+    limit = date.fromisoformat(test_as_of) - timedelta(days=max(gap_days, 1))
+    older = [d for d in available if date.fromisoformat(d) <= limit]
+    return max(older) if older else None
 
 
 def lift_at(y, scores, top: float) -> float:
