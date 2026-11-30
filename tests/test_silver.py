@@ -1,6 +1,5 @@
 """Silver: test trên dữ liệu sinh bởi data_generator (đọc như Bronze: mọi cột string)."""
 
-
 import pytest
 from pyspark.sql import functions as F
 
@@ -22,15 +21,17 @@ AS_OF = "2026-11-01"
 @pytest.mark.parametrize("table", ORDER)
 def test_row_counts_reconcile(bronze, results, table):
     r = results[table]
-    assert bronze[table].count() == r.valid.count() + r.quarantine.count() + r.exact_dupes \
-        + r.superseded
+    assert (
+        bronze[table].count()
+        == r.valid.count() + r.quarantine.count() + r.exact_dupes + r.superseded
+    )
 
 
 @pytest.mark.parametrize("table", ORDER)
 def test_valid_keys_unique_and_not_null(results, table):
     key = TABLES[table].key
     v = results[table].valid
-    if table == "card_overdue_source":   # grain chưa xác nhận duy nhất: dòng cùng khóa hợp lệ
+    if table == "card_overdue_source":  # grain chưa xác nhận duy nhất: dòng cùng khóa hợp lệ
         key = ["report_dt", "mng_br", "del_grp"]
         assert v.filter(" OR ".join(f"`{k}` IS NULL" for k in key)).count() == 0
         return
@@ -46,8 +47,11 @@ def test_valid_has_no_helper_columns(results, table):
 
 def test_injected_errors_are_quarantined(results):
     def rules(t):
-        return {r for row in results[t].quarantine.select(F.explode("_failed_rules")).collect()
-                for r in row}
+        return {
+            r
+            for row in results[t].quarantine.select(F.explode("_failed_rules")).collect()
+            for r in row
+        }
 
     expected = {"balance_not_negative", "start_before_maturity", "debt_group_in_range"}
     assert expected <= rules("loan_snapshots")
@@ -86,8 +90,9 @@ def test_unknown_source_column_is_quarantined_and_stops(bronze):
     assert bad.count() == 1
     assert "_rescued_data" not in res.valid.columns
     s = dq_summary(res.checked, TABLES[t].dq_rules, t)
-    assert any(b.startswith("no_unknown_source_columns")
-               for b in breached_rules(s, TABLES[t].dq_rules))
+    assert any(
+        b.startswith("no_unknown_source_columns") for b in breached_rules(s, TABLES[t].dq_rules)
+    )
 
 
 def test_bad_formats_become_null_not_errors(spark):
@@ -112,25 +117,38 @@ def test_dup_key_count_ignores_null_keys(spark):
 
 def test_quarantine_records_shape(results):
     q = quarantine_records(results["loan_snapshots"].quarantine, "loans", "run-1")
-    assert q.columns == ["run_id", "table_name", "failed_rules", "record_json", "_source_file",
-                         "quarantined_at"]
+    assert q.columns == [
+        "run_id",
+        "table_name",
+        "failed_rules",
+        "record_json",
+        "_source_file",
+        "quarantined_at",
+    ]
     assert q.filter("record_json LIKE '%acctnbr%'").count() == q.count() > 0
 
 
 def test_merge_condition():
-    assert merge_condition(["as_of_date", "acctnbr"]) == \
-        "t.`as_of_date` = s.`as_of_date` AND t.`acctnbr` = s.`acctnbr`"
+    assert (
+        merge_condition(["as_of_date", "acctnbr"])
+        == "t.`as_of_date` = s.`as_of_date` AND t.`acctnbr` = s.`acctnbr`"
+    )
 
 
 def test_correction_file_replaces_earlier_delivery(spark):
     """File gửi lại cùng ngày thay thế file trước: giá trị sửa được dùng, dòng bị rút khỏi file
     sửa biến mất (không phải cả 2 bản cùng khóa bị quarantine vì trùng khóa)."""
-    rows = [("A1", "100", "loans.csv", "2026-11-03 06:00:00"),
-            ("A2", "200", "loans.csv", "2026-11-03 06:00:00"),
-            ("A1", "150", "loans_fix.csv", "2026-11-03 09:00:00")]
-    df = (spark.createDataFrame(rows, "acct string, bal string, _source_file string, ts string")
-          .withColumn("_load_ts", F.col("ts").cast("timestamp")).drop("ts")
-          .withColumn("_as_of_date", F.lit("2026-11-02").cast("date")))
+    rows = [
+        ("A1", "100", "loans.csv", "2026-11-03 06:00:00"),
+        ("A2", "200", "loans.csv", "2026-11-03 06:00:00"),
+        ("A1", "150", "loans_fix.csv", "2026-11-03 09:00:00"),
+    ]
+    df = (
+        spark.createDataFrame(rows, "acct string, bal string, _source_file string, ts string")
+        .withColumn("_load_ts", F.col("ts").cast("timestamp"))
+        .drop("ts")
+        .withColumn("_as_of_date", F.lit("2026-11-02").cast("date"))
+    )
     kept, n = latest_delivery(df, "loan_snapshots")
     assert n == 2
     assert [(r.acct, r.bal) for r in kept.collect()] == [("A1", "150")]
@@ -138,29 +156,46 @@ def test_correction_file_replaces_earlier_delivery(spark):
 
 def test_correction_replaces_only_its_file_group(spark):
     """Bảng nhiều file / ngày (9 nhóm KPI thẻ): file sửa nhóm 05 không xoá nhóm khác."""
-    rows = [("x", "/v/as_of_date=2026-11-02/01_member_eop_20261102.txt", "2026-11-03 06:00:00"),
-            ("y", "/v/as_of_date=2026-11-02/05_balance_eop_20261102.txt", "2026-11-03 06:00:00"),
-            ("z", "/v/as_of_date=2026-11-02/05_balance_eop_20261102_v2.txt",
-             "2026-11-03 09:00:00")]
-    df = (spark.createDataFrame(rows, "v string, _source_file string, ts string")
-          .withColumn("_load_ts", F.col("ts").cast("timestamp")).drop("ts"))
+    rows = [
+        ("x", "/v/as_of_date=2026-11-02/01_member_eop_20261102.txt", "2026-11-03 06:00:00"),
+        ("y", "/v/as_of_date=2026-11-02/05_balance_eop_20261102.txt", "2026-11-03 06:00:00"),
+        ("z", "/v/as_of_date=2026-11-02/05_balance_eop_20261102_v2.txt", "2026-11-03 09:00:00"),
+    ]
+    df = (
+        spark.createDataFrame(rows, "v string, _source_file string, ts string")
+        .withColumn("_load_ts", F.col("ts").cast("timestamp"))
+        .drop("ts")
+    )
     kept, n = latest_delivery(df, "card_kpi_source")
     assert n == 1
     assert sorted(r.v for r in kept.collect()) == ["x", "z"]
 
 
 def _ovd_bronze(spark, rows):
-    cols = ["REPORT_DT", "PRDT_CODE", "PRODUCT_TYPE", "PRODUCT_GROUP", "PRODUCT_NAME", "MNG_BR",
-            "SAL_BR", "DEL_GRP", "PORT_ACC", "OVD_ACC", "PORT_BAL", "OVD_BAL"]
+    cols = [
+        "REPORT_DT",
+        "PRDT_CODE",
+        "PRODUCT_TYPE",
+        "PRODUCT_GROUP",
+        "PRODUCT_NAME",
+        "MNG_BR",
+        "SAL_BR",
+        "DEL_GRP",
+        "PORT_ACC",
+        "OVD_ACC",
+        "PORT_BAL",
+        "OVD_BAL",
+    ]
     return spark.createDataFrame(rows, ", ".join(f"{c} string" for c in cols))
 
 
 def test_overdue_same_key_rows_kept_not_quarantined(spark):
     """File mẫu gốc: nhiều dòng cùng khóa nghiệp vụ nhưng khác số liệu -> giữ cả (Gold SUM)."""
     base = ["20261101", "", "Credit Card", "GOLD", "VISA_GOLD", "101", "101", "11-90"]
-    res = prepare_silver(_ovd_bronze(spark, [base + ["3", "1", "300", "100"],
-                                             base + ["2", "1", "200", "50"]]),
-                         TABLES["card_overdue_source"])
+    res = prepare_silver(
+        _ovd_bronze(spark, [base + ["3", "1", "300", "100"], base + ["2", "1", "200", "50"]]),
+        TABLES["card_overdue_source"],
+    )
     assert res.valid.count() == 2 and res.quarantine.count() == 0
     assert TABLES["card_overdue_source"].write_mode == "replace_day"
 
@@ -168,20 +203,24 @@ def test_overdue_same_key_rows_kept_not_quarantined(spark):
 def test_overdue_dq_rules(spark):
     ok = ["20261101", "", "Credit Card", "GOLD", "VISA_GOLD", "101", "101"]
     rows = [
-        ok + ["11-90", "-1", "0", "300", "100"],        # tài khoản âm -> FAIL
-        ok + ["11-90", "1", "0", "-5", "0"],            # dư nợ âm -> FAIL
-        ok + ["11-90", "1", "0", "abc", "0"],           # số sai định dạng -> FAIL
-        ["2026-13-01"] + ok[1:] + ["11-90", "1", "0", "1", "0"],   # ngày sai -> FAIL
-        ok[:5] + ["", "101", "11-90", "1", "0", "1", "0"],          # thiếu CN quản lý -> FAIL
-        ok + ["31-90", "1", "0", "1", "0"],             # nhóm nợ lạ -> WARN (giữ)
-        ok + ["1-10", "1", "2", "100", "200"],          # quá hạn > danh mục -> WARN (giữ)
+        ok + ["11-90", "-1", "0", "300", "100"],  # tài khoản âm -> FAIL
+        ok + ["11-90", "1", "0", "-5", "0"],  # dư nợ âm -> FAIL
+        ok + ["11-90", "1", "0", "abc", "0"],  # số sai định dạng -> FAIL
+        ["2026-13-01"] + ok[1:] + ["11-90", "1", "0", "1", "0"],  # ngày sai -> FAIL
+        ok[:5] + ["", "101", "11-90", "1", "0", "1", "0"],  # thiếu CN quản lý -> FAIL
+        ok + ["31-90", "1", "0", "1", "0"],  # nhóm nợ lạ -> WARN (giữ)
+        ok + ["1-10", "1", "2", "100", "200"],  # quá hạn > danh mục -> WARN (giữ)
     ]
     res = prepare_silver(_ovd_bronze(spark, rows), TABLES["card_overdue_source"])
     assert res.quarantine.count() == 5 and res.valid.count() == 2
-    rules = {r for x in res.quarantine.select("_failed_rules").collect()
-             for r in x._failed_rules}
-    assert {"ovd_acc_not_negative", "ovd_balance_not_negative", "ovd_balance_numeric",
-            "ovd_report_dt_valid", "ovd_key_not_null"} <= rules
+    rules = {r for x in res.quarantine.select("_failed_rules").collect() for r in x._failed_rules}
+    assert {
+        "ovd_acc_not_negative",
+        "ovd_balance_not_negative",
+        "ovd_balance_numeric",
+        "ovd_report_dt_valid",
+        "ovd_key_not_null",
+    } <= rules
 
 
 def test_write_mode_is_validated():
@@ -200,7 +239,7 @@ def test_dependency_levels_follow_foreign_keys():
     for name in ORDER:
         fk = TABLES[name].fk
         assert level_of[name] == (level_of[fk[1]] + 1 if fk else 0), name
-    assert "core_transactions" in levels[2]      # transactions -> accounts -> customers
+    assert "core_transactions" in levels[2]  # transactions -> accounts -> customers
 
 
 def test_dependency_levels_reject_parent_after_child():

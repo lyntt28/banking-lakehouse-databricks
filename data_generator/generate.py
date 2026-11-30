@@ -50,7 +50,7 @@ from data_generator.common import BRANCHES, USD_RATE, write_csv, write_jsonl
 @dataclass
 class Sizes:
     customers: int = 20_000
-    accounts: int = 30_000        # tài khoản tiền gửi (chưa tính TK vay)
+    accounts: int = 30_000  # tài khoản tiền gửi (chưa tính TK vay)
     loans: int = 12_000
     txns_per_day: int = 100_000
     card_txns_per_day: int = 50_000
@@ -85,8 +85,14 @@ def month_ends_before(start: date, months: int) -> list[date]:
     return out[::-1]
 
 
-def generate(out: Path, start: date, days: int, seed: int = 42,
-             sizes: Sizes | None = None, history_months: int = 0) -> dict[str, int]:
+def generate(
+    out: Path,
+    start: date,
+    days: int,
+    seed: int = 42,
+    sizes: Sizes | None = None,
+    history_months: int = 0,
+) -> dict[str, int]:
     """Sinh `days` ngày dữ liệu bắt đầu từ `start`. Trả về tổng số dòng theo bảng.
 
     history_months > 0: trước đó sinh thêm snapshot CUỐI THÁNG của N tháng liền trước
@@ -94,8 +100,9 @@ def generate(out: Path, start: date, days: int, seed: int = 42,
     (KH đổi thông tin, thẻ mở/đóng, DPD tăng...), giống 1 ngày thường.
     """
     sizes = sizes or Sizes()
-    dates = month_ends_before(start, history_months) + \
-        [start + timedelta(days=d) for d in range(days)]
+    dates = month_ends_before(start, history_months) + [
+        start + timedelta(days=d) for d in range(days)
+    ]
     start = dates[0]
     rnd = random.Random(seed)  # seed cố định: chạy lại ra đúng bộ data cũ
     out = Path(out)
@@ -107,15 +114,16 @@ def generate(out: Path, start: date, days: int, seed: int = 42,
     # ---- thực thể gốc ----
     customers = core.base_customers(rnd, sizes.customers, start)
     accounts = core.base_deposit_accounts(rnd, sizes.accounts, customers, start)
-    loans, loan_accounts = core.base_loans(rnd, sizes.loans, customers, start,
-                                           first_acct=300_000_000)
+    loans, loan_accounts = core.base_loans(
+        rnd, sizes.loans, customers, start, first_acct=300_000_000
+    )
     accounts += loan_accounts
     acc_ids = [a["account_id"] for a in accounts]
-    new_accounts: list[dict] = []   # TK mở sau ngày đầu (xem core.open_new_accounts)
+    new_accounts: list[dict] = []  # TK mở sau ngày đầu (xem core.open_new_accounts)
     cards = cd.base_cards(rnd, customers, start)
     policies = cd.base_insurance(rnd, customers, cards, start)
     dep_prev: dict = {}
-    seen_cust: set[str] = set()   # KH đã vào Silver ở các ngày trước (FK Silver dùng cả lịch sử)
+    seen_cust: set[str] = set()  # KH đã vào Silver ở các ngày trước (FK Silver dùng cả lịch sử)
     dep_month: dict = {}
 
     for d, as_of in enumerate(dates):
@@ -125,46 +133,80 @@ def generate(out: Path, start: date, days: int, seed: int = 42,
             return out / table / _part / fname
 
         if d == 0:
-            add("branches", write_csv(path("branches", "branches.csv"),
-                                      core.HEADERS["branches"], core.branch_rows()))
-            add("products", write_csv(path("products", "products.csv"),
-                                      core.HEADERS["products"], core.product_rows()))
+            add(
+                "branches",
+                write_csv(
+                    path("branches", "branches.csv"), core.HEADERS["branches"], core.branch_rows()
+                ),
+            )
+            add(
+                "products",
+                write_csv(
+                    path("products", "products.csv"), core.HEADERS["products"], core.product_rows()
+                ),
+            )
             nb = len(BRANCHES)
+
             def dep_sum(types=None):
-                return sum(a["balance"] * (USD_RATE if a["currencycd"] == "USD" else 1)
-                           for a in accounts if a["product_type"] != "LOAN"
-                           and (types is None or a["product_type"] in types))
+                return sum(
+                    a["balance"] * (USD_RATE if a["currencycd"] == "USD" else 1)
+                    for a in accounts
+                    if a["product_type"] != "LOAN" and (types is None or a["product_type"] in types)
+                )
 
             dep_vnd = dep_sum()
-            add("targets", write_csv(path("targets", "targets.csv"), ref.TARGET_HEADER,
-                                     [r for y in sorted({x.year for x in dates})
-                                      for r in ref.target_rows(seed, y, {
-                                          **card_targets(cards, sizes, nb),
-                                          # tăng trưởng năm ~8% số dư / chi nhánh
-                                          "DEPOSIT_GROWTH_ALL": 0.08 * dep_vnd / nb,
-                                          "DEPOSIT_GROWTH_CASA": 0.08 * dep_sum(
-                                              {"CASA", "PAYROLL", "SAVING", "STUDYSAVE"}) / nb,
-                                          "DEPOSIT_GROWTH_TD_ISA": 0.08 * dep_sum(
-                                              {"TD", "ISA"}) / nb,
-                                      })]))
+            add(
+                "targets",
+                write_csv(
+                    path("targets", "targets.csv"),
+                    ref.TARGET_HEADER,
+                    [
+                        r
+                        for y in sorted({x.year for x in dates})
+                        for r in ref.target_rows(
+                            seed,
+                            y,
+                            {
+                                **card_targets(cards, sizes, nb),
+                                # tăng trưởng năm ~8% số dư / chi nhánh
+                                "DEPOSIT_GROWTH_ALL": 0.08 * dep_vnd / nb,
+                                "DEPOSIT_GROWTH_CASA": 0.08
+                                * dep_sum({"CASA", "PAYROLL", "SAVING", "STUDYSAVE"})
+                                / nb,
+                                "DEPOSIT_GROWTH_TD_ISA": 0.08 * dep_sum({"TD", "ISA"}) / nb,
+                            },
+                        )
+                    ],
+                ),
+            )
         else:
             core.evolve_customers(rnd, customers)
             cd.evolve_cards(rnd, cards, customers, as_of)
             cd.evolve_insurance(rnd, policies, customers, cards, as_of)
             # TK mở mới trong kỳ: danh sách RIÊNG + rnd riêng (cả lúc mở lẫn lúc snapshot),
             # nên chuỗi ngẫu nhiên của mọi dữ liệu khác (thẻ, giao dịch...) giữ nguyên
-            core.open_new_accounts(random.Random(f"{seed}-{as_of}"), new_accounts, customers,
-                                   as_of, max(1, sizes.accounts // 100))
+            core.open_new_accounts(
+                random.Random(f"{seed}-{as_of}"),
+                new_accounts,
+                customers,
+                as_of,
+                max(1, sizes.accounts // 100),
+            )
 
-        add("fx_rates", write_csv(path("fx_rates", "fx_rates.csv"), ref.FX_HEADER,
-                                  ref.fx_rows(as_of)))
+        add(
+            "fx_rates",
+            write_csv(path("fx_rates", "fx_rates.csv"), ref.FX_HEADER, ref.fx_rows(as_of)),
+        )
         cust_rows = core.snap_customers(rnd, customers, as_of)
-        add("customers", write_csv(path("customers", "customers.csv"),
-                                   core.HEADERS["customers"], cust_rows))
+        add(
+            "customers",
+            write_csv(path("customers", "customers.csv"), core.HEADERS["customers"], cust_rows),
+        )
         acc_rows, acc_failed = core.snap_accounts(rnd, accounts)
         if new_accounts:
             new_rows, new_failed = core.snap_accounts(
-                random.Random(f"{seed}-snap-{as_of}"), new_accounts)
+                random.Random(f"{seed}-snap-{as_of}"), new_accounts
+            )
             acc_rows, acc_failed = acc_rows + new_rows, acc_failed | new_failed
         all_accounts = accounts + new_accounts
         # KH bị NULL id hôm nay -> TK của KH đó rơi vào quarantine (FK) ở Silver, TRỪ KHI
@@ -172,39 +214,77 @@ def generate(out: Path, start: date, days: int, seed: int = 42,
         seen_cust |= {r[0] for r in cust_rows if r[0]}
         cust_ok = seen_cust
         acc_failed |= {a["account_id"] for a in all_accounts if a["customer_id"] not in cust_ok}
-        add("accounts", write_csv(path("accounts", "accounts.csv"),
-                                  core.HEADERS["accounts"], acc_rows))
-        add("loans", write_csv(path("loans", "loans.csv"), core.HEADERS["loans"],
-                               core.snap_loans(rnd, loans, as_of)))
-        add("transactions", write_jsonl(path("transactions", "transactions.json"),
-                                        core.gen_transactions(rnd, sizes.txns_per_day,
-                                                              acc_ids, as_of)))
+        add(
+            "accounts",
+            write_csv(path("accounts", "accounts.csv"), core.HEADERS["accounts"], acc_rows),
+        )
+        add(
+            "loans",
+            write_csv(
+                path("loans", "loans.csv"),
+                core.HEADERS["loans"],
+                core.snap_loans(rnd, loans, as_of),
+            ),
+        )
+        add(
+            "transactions",
+            write_jsonl(
+                path("transactions", "transactions.json"),
+                core.gen_transactions(rnd, sizes.txns_per_day, acc_ids, as_of),
+            ),
+        )
         # ---- thẻ + bảo hiểm ----
-        add("cards", write_csv(path("cards", "cards.csv"), cd.HEADERS["cards"],
-                               cd.snap_cards(rnd, cards, as_of)))
+        add(
+            "cards",
+            write_csv(
+                path("cards", "cards.csv"), cd.HEADERS["cards"], cd.snap_cards(rnd, cards, as_of)
+            ),
+        )
         ctx, ctx_clean = cd.gen_card_transactions(rnd, sizes.card_txns_per_day, cards, as_of)
-        add("card_transactions", write_jsonl(path("card_transactions",
-                                                  "card_transactions.json"), ctx))
+        add(
+            "card_transactions",
+            write_jsonl(path("card_transactions", "card_transactions.json"), ctx),
+        )
         stm = cd.snap_card_statements(rnd, cards, as_of)
-        add("card_statements", write_csv(path("card_statements", "card_statements.csv"),
-                                         cd.HEADERS["card_statements"], stm))
-        add("insurance_policies", write_csv(path("insurance_policies", "insurance_policies.csv"),
-                                            cd.HEADERS["insurance_policies"],
-                                            cd.snap_insurance(rnd, policies)))
+        add(
+            "card_statements",
+            write_csv(
+                path("card_statements", "card_statements.csv"), cd.HEADERS["card_statements"], stm
+            ),
+        )
+        add(
+            "insurance_policies",
+            write_csv(
+                path("insurance_policies", "insurance_policies.csv"),
+                cd.HEADERS["insurance_policies"],
+                cd.snap_insurance(rnd, policies),
+            ),
+        )
         # ---- file tổng hợp để đối soát ----
         kpis = sm.card_kpis(cards, ctx_clean, stm, as_of)
         add("card_kpi", sm.write_card_kpis(out / "card_kpi" / part, kpis, as_of))
-        add("deposit_summary", write_csv(
-            path("deposit_summary", f"deposit_summary_{as_of:%Y%m%d}.txt"), sm.DEPOSIT_HEADER,
-            sm.deposit_summary(all_accounts, acc_failed, as_of, dep_prev, dep_month),
-            delimiter="\t"))
+        add(
+            "deposit_summary",
+            write_csv(
+                path("deposit_summary", f"deposit_summary_{as_of:%Y%m%d}.txt"),
+                sm.DEPOSIT_HEADER,
+                sm.deposit_summary(all_accounts, acc_failed, as_of, dep_prev, dep_month),
+                delimiter="\t",
+            ),
+        )
         ovd_rows = sm.card_overdue(cards, as_of)
         errs = sm.card_overdue_errors(ovd_rows)
-        if errs:   # file Overdue hợp lệ: sai quy tắc nghiệp vụ là lỗi generator
+        if errs:  # file Overdue hợp lệ: sai quy tắc nghiệp vụ là lỗi generator
             raise ValueError(f"card_overdue {as_of}: {errs[:3]}")
-        add("card_overdue", write_csv(
-            path("card_overdue", f"credit_card_overdue_{as_of:%Y%m%d}.txt"),
-            sm.CARD_OVERDUE_HEADER, ovd_rows, delimiter="\t"))
+        add(
+            "card_overdue",
+            write_csv(
+                path("card_overdue", f"credit_card_overdue_{as_of:%Y%m%d}.txt"),
+                sm.CARD_OVERDUE_HEADER,
+                ovd_rows,
+                delimiter="\t",
+            ),
+        )
     return counts
 
 
@@ -215,17 +295,26 @@ def main() -> None:
     p.add_argument("--days", type=int, default=3)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--scale", type=float, default=1.0, help="nhân số dòng (0.1 = 10%%)")
-    p.add_argument("--history-months", type=int, default=0,
-                   help="thêm snapshot cuối tháng của N tháng trước start-date (13 = YoY)")
-    p.add_argument("--history-from-prev-january", action="store_true",
-                   help="lịch sử cuối tháng từ tháng 1 năm trước (ghi đè --history-months)")
+    p.add_argument(
+        "--history-months",
+        type=int,
+        default=0,
+        help="thêm snapshot cuối tháng của N tháng trước start-date (13 = YoY)",
+    )
+    p.add_argument(
+        "--history-from-prev-january",
+        action="store_true",
+        help="lịch sử cuối tháng từ tháng 1 năm trước (ghi đè --history-months)",
+    )
     a = p.parse_args()
     if a.history_from_prev_january:
-        a.history_months = max(a.history_months,
-                               months_since_prev_january(date.fromisoformat(a.start_date)))
+        a.history_months = max(
+            a.history_months, months_since_prev_january(date.fromisoformat(a.start_date))
+        )
     sizes = Sizes(*(max(1, int(getattr(Sizes(), f.name) * a.scale)) for f in fields(Sizes)))
-    counts = generate(Path(a.out), date.fromisoformat(a.start_date), a.days, a.seed, sizes,
-                      a.history_months)
+    counts = generate(
+        Path(a.out), date.fromisoformat(a.start_date), a.days, a.seed, sizes, a.history_months
+    )
     for t, n in counts.items():
         print(f"{t:<19} {n:>9,} rows")
 

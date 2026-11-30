@@ -21,15 +21,16 @@ SEVERITIES = ("FAIL", "WARN")
 @dataclass(frozen=True)
 class Rule:
     name: str
-    condition: str          # SQL boolean expression, TRUE = hợp lệ
+    condition: str  # SQL boolean expression, TRUE = hợp lệ
     severity: str = "FAIL"  # FAIL | WARN
     # % dòng vi phạm tối đa trước khi dừng pipeline. None = ngưỡng mặc định của pipeline.
     max_fail_pct: float | None = None
 
     def __post_init__(self):
         if self.severity not in SEVERITIES:
-            raise ValueError(f"Rule {self.name}: severity phải là FAIL / WARN, "
-                             f"không phải {self.severity!r}")
+            raise ValueError(
+                f"Rule {self.name}: severity phải là FAIL / WARN, không phải {self.severity!r}"
+            )
         if self.max_fail_pct is not None:
             if self.severity != "FAIL":
                 raise ValueError(f"Rule {self.name}: chỉ rule FAIL mới có ngưỡng dừng")
@@ -47,6 +48,7 @@ def _violation_flags(df: DataFrame, rules: list[Rule]) -> DataFrame:
 
     NULL trong điều kiện được coi là vi phạm (coalesce về False).
     """
+
     def collect(sev: str):
         flags = [
             F.when(~F.coalesce(F.expr(r.condition), F.lit(False)), F.lit(r.name))
@@ -85,9 +87,7 @@ def dq_summary(df: DataFrame, rules: list[Rule], table_name: str) -> DataFrame:
     aggs = [F.count(F.lit(1)).alias("_total")]
     for i, r in enumerate(rules):
         col = "_failed_rules" if r.severity == "FAIL" else "_warned_rules"
-        aggs.append(
-            F.sum(F.array_contains(col, r.name).cast("long")).alias(f"_r{i}")
-        )
+        aggs.append(F.sum(F.array_contains(col, r.name).cast("long")).alias(f"_r{i}"))
     counts = flagged.agg(*aggs).first()
     total = counts["_total"]
     rows = []
@@ -106,8 +106,13 @@ def dq_summary(df: DataFrame, rules: list[Rule], table_name: str) -> DataFrame:
 def breached_rules(summary: DataFrame, rules: list[Rule], max_fail_pct: float = 5.0) -> list[str]:
     """Các rule FAIL vượt ngưỡng của chính nó (rỗng = được đi tiếp). `max_fail_pct` là ngưỡng
     mặc định cho rule không đặt riêng. Summary chỉ có 1 dòng / rule nên collect() nhỏ."""
-    limit = {r.name: (r.max_fail_pct if r.max_fail_pct is not None else max_fail_pct)
-             for r in rules if r.severity == "FAIL"}
-    return [f"{r.rule_name} {r.fail_pct}% > {limit[r.rule_name]}%"
-            for r in summary.filter(F.col("severity") == "FAIL").collect()
-            if r.failed_rows > 0 and r.fail_pct > limit[r.rule_name]]
+    limit = {
+        r.name: (r.max_fail_pct if r.max_fail_pct is not None else max_fail_pct)
+        for r in rules
+        if r.severity == "FAIL"
+    }
+    return [
+        f"{r.rule_name} {r.fail_pct}% > {limit[r.rule_name]}%"
+        for r in summary.filter(F.col("severity") == "FAIL").collect()
+        if r.failed_rows > 0 and r.fail_pct > limit[r.rule_name]
+    ]

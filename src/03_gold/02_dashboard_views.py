@@ -25,6 +25,9 @@ from lakehouse.bi.dashboard_views import VIEWS, view_statements  # noqa: E402
 for sql in view_statements(catalog):
     spark.sql(sql)
 print(f"Đã tạo {len(VIEWS)} view")
-display(spark.createDataFrame([(d, o, n, desc) for d, o, n, desc, _ in VIEWS],
-                              "dashboard string, visual_order int, view string, visual string")
-        .orderBy("dashboard", "visual_order"))
+display(
+    spark.createDataFrame(
+        [(d, o, n, desc) for d, o, n, desc, _ in VIEWS],
+        "dashboard string, visual_order int, view string, visual string",
+    ).orderBy("dashboard", "visual_order")
+)

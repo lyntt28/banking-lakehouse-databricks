@@ -37,7 +37,7 @@ ngược lại** (`tests/test_architecture.py` kiểm tra trong CI):
 - **Quyền**: bảng mới ở `gold`/`ops` mặc định không cấp cho nhóm đọc giới hạn; thêm vào
   `TABLE_GRANTS` có chủ đích.
 - Python 3.11, `ruff` (line 100; độ phức tạp hàm <= 12, <= 60 câu lệnh: tách hàm thay vì tắt
-  rule). Comment/docstring tiếng Việt cho nghiệp vụ, tên code tiếng Anh.
+  rule). Comment/docstring tiếng Việt cho nghiệp vụ, tên code tiếng Anh. Format bằng `ruff format` (CI chạy `ruff format --check`, phiên bản ruff ghim trong requirements-dev.txt).
 - Tên bảng luôn qua `lakehouse.common.names.fq` (kiểm tra identifier: tên ghép vào SQL).
 
 ## Chạy local

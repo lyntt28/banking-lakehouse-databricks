@@ -11,9 +11,9 @@
 dbutils.widgets.text("catalog", "bank_dev")
 dbutils.widgets.text("as_of_date", "")
 dbutils.widgets.text("max_fail_pct", "5")
-dbutils.widgets.text("expected_lag_days", "")   # "" = tắt ngày dự kiến / SLA
+dbutils.widgets.text("expected_lag_days", "")  # "" = tắt ngày dự kiến / SLA
 dbutils.widgets.text("sla_hour", "9")
-dbutils.widgets.text("daily_from", "")          # "" = tự suy ra
+dbutils.widgets.text("daily_from", "")  # "" = tự suy ra
 # smoke test CD: true = không xử lý ngày nào thì FAIL (job xanh phải chứng minh có xử lý)
 dbutils.widgets.text("require_progress", "false")
 # true = kiểm tra các bảng Silver cùng tầng + 3 nhánh Gold song song (mặc định tắt, xem
@@ -37,16 +37,19 @@ from lakehouse.pipelines import daily
 from lakehouse.pipelines.silver import SilverConfig
 
 as_of = dbutils.widgets.get("as_of_date").strip()
-if as_of == "latest":   # smoke test: chạy lại ngày Silver mới nhất
+if as_of == "latest":  # smoke test: chạy lại ngày Silver mới nhất
     as_of = daily.resolve_as_of(as_of, watermark(spark, dbutils.widgets.get("catalog"), "silver"))
-cfg = SilverConfig(catalog=dbutils.widgets.get("catalog"),
-                   as_of_date=check_date(as_of) if as_of else "",
-                   max_fail_pct=float(dbutils.widgets.get("max_fail_pct")),
-                   expected_lag_days=(int(lag) if (lag := dbutils.widgets.get(
-                       "expected_lag_days").strip()) else None),
-                   sla_hour=int(dbutils.widgets.get("sla_hour") or 9),
-                   daily_from=dbutils.widgets.get("daily_from").strip(),
-                   parallel=dbutils.widgets.get("parallel").strip() == "true")
+cfg = SilverConfig(
+    catalog=dbutils.widgets.get("catalog"),
+    as_of_date=check_date(as_of) if as_of else "",
+    max_fail_pct=float(dbutils.widgets.get("max_fail_pct")),
+    expected_lag_days=(
+        int(lag) if (lag := dbutils.widgets.get("expected_lag_days").strip()) else None
+    ),
+    sla_hour=int(dbutils.widgets.get("sla_hour") or 9),
+    daily_from=dbutils.widgets.get("daily_from").strip(),
+    parallel=dbutils.widgets.get("parallel").strip() == "true",
+)
 assert_pipeline_identity(spark, cfg.catalog)
 # lỗi hạ tầng (mạng, storage) -> tự thử lại 1 lần sau 2 phút; lỗi DQ / đối soát / thiếu file
 # -> dừng ngay (job không retry: chạy lại cũng ra lỗi đó)

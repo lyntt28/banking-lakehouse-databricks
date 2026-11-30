@@ -73,20 +73,22 @@ WriteMode = Literal["merge", "append", "scd2", "replace_day"]
 
 @dataclass(frozen=True)
 class SilverTable:
-    name: str                               # tên bảng silver
+    name: str  # tên bảng silver
     key: list[str]
-    cast: dict[str, Callable[[], Column]]   # cột đích -> hàm tạo biểu thức
+    cast: dict[str, Callable[[], Column]]  # cột đích -> hàm tạo biểu thức
     rules: list[Rule]
-    raw_cols: list[str] = field(default_factory=list)   # giữ _raw_<c> để viết rule
-    fk: tuple[str, str] | None = None       # (cột, bảng tham chiếu) -> cột _fk_ok
+    raw_cols: list[str] = field(default_factory=list)  # giữ _raw_<c> để viết rule
+    fk: tuple[str, str] | None = None  # (cột, bảng tham chiếu) -> cột _fk_ok
     write_mode: WriteMode = "merge"
-    optional: list[str] = field(default_factory=list)   # cột nguồn mới, file cũ có thể thiếu
-    source: str = ""                        # tên bảng bronze / thư mục landing (rỗng = name)
+    optional: list[str] = field(default_factory=list)  # cột nguồn mới, file cũ có thể thiếu
+    source: str = ""  # tên bảng bronze / thư mục landing (rỗng = name)
 
     def __post_init__(self) -> None:
         if self.write_mode not in get_args(WriteMode):
-            raise ValueError(f"{self.name}: write_mode {self.write_mode!r} không hợp lệ, "
-                             f"chọn một trong {get_args(WriteMode)}")
+            raise ValueError(
+                f"{self.name}: write_mode {self.write_mode!r} không hợp lệ, "
+                f"chọn một trong {get_args(WriteMode)}"
+            )
 
     @property
     def bronze(self) -> str:
@@ -108,7 +110,7 @@ D_MDY = "MM/dd/yyyy"
 
 def _lazy(fn: Callable[..., Column]) -> Callable[..., Callable[[], Column]]:
     """Column chỉ tạo được khi có SparkSession -> cấu hình lưu hàm, gọi lúc chạy."""
-    return lambda *a: (lambda: fn(*a))
+    return lambda *a: lambda: fn(*a)
 
 
 _str = _lazy(_blank_to_null)
@@ -117,13 +119,16 @@ _ts = _lazy(to_ts_safe)
 _num = _lazy(to_num)
 
 
-
 BRANCHES = SilverTable(
-    name="ref_branches", source="branches",
+    name="ref_branches",
+    source="branches",
     key=["branchnbr"],
     cast={
-        "branchnbr": _str("branchnbr"), "br_area": _str("br_area"), "br_name": _str("br_name"),
-        "region": _str("region"), "province": _str("province"),
+        "branchnbr": _str("branchnbr"),
+        "br_area": _str("br_area"),
+        "br_name": _str("br_name"),
+        "region": _str("region"),
+        "province": _str("province"),
         "open_date": _date("open_date", D_MDY, "yyyy-MM-dd"),
     },
     rules=[
@@ -133,13 +138,18 @@ BRANCHES = SilverTable(
 )
 
 PRODUCTS = SilverTable(
-    name="ref_products", source="products",
+    name="ref_products",
+    source="products",
     key=["prodcode"],
     cast={
-        "prodcode": _str("prodcode"), "product_name": _str("product_name"),
-        "product_family": _str("product_family"), "mjacctcd": _str("mjacctcd"),
-        "miacctcd": _str("miacctcd"), "product_group": _str("product_group"),
-        "scope": _str("scope"), "term_months": _num("term_months", "int"),
+        "prodcode": _str("prodcode"),
+        "product_name": _str("product_name"),
+        "product_family": _str("product_family"),
+        "mjacctcd": _str("mjacctcd"),
+        "miacctcd": _str("miacctcd"),
+        "product_group": _str("product_group"),
+        "scope": _str("scope"),
+        "term_months": _num("term_months", "int"),
     },
     rules=[
         critical("prodcode_not_null", "prodcode IS NOT NULL"),
@@ -149,14 +159,22 @@ PRODUCTS = SilverTable(
 )
 
 CUSTOMERS = SilverTable(
-    name="core_customers", source="customers",
+    name="core_customers",
+    source="customers",
     key=["customer_id"],
     cast={
-        "customer_id": _str("customer_id"), "cust_type": _str("cust_type"),
-        "full_name": _str("full_name"), "id_no": _str("id_no"),
-        "dob": _date("dob", D_MDY), "gender": _str("gender"), "phone": _str("phone"),
-        "email": _str("email"), "address": _str("address"), "province": _str("province"),
-        "branchnbr": _str("branchnbr"), "segment": _str("segment"),
+        "customer_id": _str("customer_id"),
+        "cust_type": _str("cust_type"),
+        "full_name": _str("full_name"),
+        "id_no": _str("id_no"),
+        "dob": _date("dob", D_MDY),
+        "gender": _str("gender"),
+        "phone": _str("phone"),
+        "email": _str("email"),
+        "address": _str("address"),
+        "province": _str("province"),
+        "branchnbr": _str("branchnbr"),
+        "segment": _str("segment"),
         "monthly_income": _num("monthly_income"),
         "open_date": _date("open_date", D_MDY),
         "updated_at": _ts("updated_at", "yyyy-MM-dd HH:mm:ss"),
@@ -170,25 +188,43 @@ CUSTOMERS = SilverTable(
         Rule("customer_id_not_null", "customer_id IS NOT NULL"),
         critical("customer_key_unique", "_dup_key_count = 1"),
         Rule("dob_valid_format", parsed_if_present("dob")),
-        Rule("id_no_length", "length(id_no) IN (9, 12)", "WARN"),          # CMND 9 / CCCD 12
-        Rule("individual_age_18", "cust_type <> 'CN' OR dob <= add_months(_as_of_date, -216)",
-             "WARN"),
+        Rule("id_no_length", "length(id_no) IN (9, 12)", "WARN"),  # CMND 9 / CCCD 12
+        Rule(
+            "individual_age_18", "cust_type <> 'CN' OR dob <= add_months(_as_of_date, -216)", "WARN"
+        ),
     ],
     write_mode="scd2",
 )
-CUSTOMER_TRACKED = ["cust_type", "full_name", "id_no", "dob", "gender", "phone", "email",
-                    "address", "province", "branchnbr", "segment", "monthly_income"]
+CUSTOMER_TRACKED = [
+    "cust_type",
+    "full_name",
+    "id_no",
+    "dob",
+    "gender",
+    "phone",
+    "email",
+    "address",
+    "province",
+    "branchnbr",
+    "segment",
+    "monthly_income",
+]
 
 ACCOUNTS = SilverTable(
-    name="core_accounts", source="accounts",
+    name="core_accounts",
+    source="accounts",
     key=["account_id"],
     cast={
-        "account_id": _str("account_id"), "customer_id": _str("customer_id"),
-        "branchnbr": _str("branchnbr"), "product_type": _str("product_type"),
-        "currencycd": _str("currencycd"), "status": _str("status"),
+        "account_id": _str("account_id"),
+        "customer_id": _str("customer_id"),
+        "branchnbr": _str("branchnbr"),
+        "product_type": _str("product_type"),
+        "currencycd": _str("currencycd"),
+        "status": _str("status"),
         "open_date": _date("open_date", D_MDY),
         "close_date": _date("close_date", D_MDY),
-        "balance": _num("balance"), "int_rate": _num("int_rate", "decimal(9,5)"),
+        "balance": _num("balance"),
+        "int_rate": _num("int_rate", "decimal(9,5)"),
         "tenor_months": _num("tenor_months", "int"),
     },
     optional=["tenor_months"],
@@ -203,24 +239,36 @@ ACCOUNTS = SilverTable(
 )
 
 LOANS = SilverTable(
-    name="loan_snapshots", source="loans",
-    key=["as_of_date", "acctnbr"],          # snapshot dư nợ theo ngày
+    name="loan_snapshots",
+    source="loans",
+    key=["as_of_date", "acctnbr"],  # snapshot dư nợ theo ngày
     write_mode="replace_day",
     cast={
         "as_of_date": _date("etl_dt", D_MDY),
-        "branchnbr": _str("branchnbr"), "acctnbr": _str("acctnbr"),
-        "customer_id": _str("customer_id"), "scope": _str("scope"),
-        "mjacctcd": _str("mjacctcd"), "miacctcd": _str("miacctcd"),
-        "prodcode": _str("prodcode"), "currencycd": _str("currencycd"),
+        "branchnbr": _str("branchnbr"),
+        "acctnbr": _str("acctnbr"),
+        "customer_id": _str("customer_id"),
+        "scope": _str("scope"),
+        "mjacctcd": _str("mjacctcd"),
+        "miacctcd": _str("miacctcd"),
+        "prodcode": _str("prodcode"),
+        "currencycd": _str("currencycd"),
         "int_rate": _num("int_rate", "decimal(9,5)"),
         "datestart": _date("datestart", f"{D_MDY} HH:mm:ss", D_MDY),
         "datemat": _date("datemat", f"{D_MDY} HH:mm:ss", D_MDY),
         "loan_dur": _num("loan_dur", "int"),
-        "dudau": _num("dudau"), "chovay": _num("chovay"), "thuno": _num("thuno"),
-        "thulai": _num("thulai"), "ducuoi": _num("ducuoi"), "ducuoiqd": _num("ducuoiqd"),
-        "songay_nqh": _num("songay_nqh", "int"), "nhom_no": _num("nhom_no", "int"),
-        "offnbr": _str("offnbr"), "ftp_rate": _num("ftp_rate", "decimal(9,5)"),
-        "acctstatcd": _str("acctstatcd"), "nextdue": _date("nextdue", D_MDY),
+        "dudau": _num("dudau"),
+        "chovay": _num("chovay"),
+        "thuno": _num("thuno"),
+        "thulai": _num("thulai"),
+        "ducuoi": _num("ducuoi"),
+        "ducuoiqd": _num("ducuoiqd"),
+        "songay_nqh": _num("songay_nqh", "int"),
+        "nhom_no": _num("nhom_no", "int"),
+        "offnbr": _str("offnbr"),
+        "ftp_rate": _num("ftp_rate", "decimal(9,5)"),
+        "acctstatcd": _str("acctstatcd"),
+        "nextdue": _date("nextdue", D_MDY),
     },
     raw_cols=["datestart", "ducuoi"],
     rules=[
@@ -238,15 +286,21 @@ LOANS = SilverTable(
 )
 
 TRANSACTIONS = SilverTable(
-    name="core_transactions", source="transactions",
+    name="core_transactions",
+    source="transactions",
     key=["txn_id"],
     cast={
-        "txn_id": _str("txn_id"), "account_id": _str("account_id"),
+        "txn_id": _str("txn_id"),
+        "account_id": _str("account_id"),
         "txn_ts": _ts("txn_ts", "yyyy-MM-dd HH:mm:ss"),
         "value_date": _date("value_date", "yyyy-MM-dd"),
-        "amount": _num("amount"), "dr_cr": _str("dr_cr"), "currencycd": _str("currencycd"),
-        "channel": _str("channel"), "txn_type": _str("txn_type"),
-        "description": _str("description"), "teller_user": _str("teller_user"),
+        "amount": _num("amount"),
+        "dr_cr": _str("dr_cr"),
+        "currencycd": _str("currencycd"),
+        "channel": _str("channel"),
+        "txn_type": _str("txn_type"),
+        "description": _str("description"),
+        "teller_user": _str("teller_user"),
         "branchnbr": _str("branchnbr"),
     },
     raw_cols=["txn_ts"],
@@ -267,10 +321,14 @@ TRANSACTIONS = SilverTable(
 
 # ---- tham chiếu: tỷ giá, chỉ tiêu kế hoạch
 FX_RATES = SilverTable(
-    name="ref_fx_rates", source="fx_rates",
+    name="ref_fx_rates",
+    source="fx_rates",
     key=["rate_date", "currencycd"],
-    cast={"rate_date": _date("rate_date", "yyyy-MM-dd"), "currencycd": _str("currencycd"),
-          "rate_to_vnd": _num("rate_to_vnd", "decimal(18,4)")},
+    cast={
+        "rate_date": _date("rate_date", "yyyy-MM-dd"),
+        "currencycd": _str("currencycd"),
+        "rate_to_vnd": _num("rate_to_vnd", "decimal(18,4)"),
+    },
     rules=[
         critical("fx_key_not_null", "rate_date IS NOT NULL AND currencycd IS NOT NULL"),
         critical("fx_key_unique", "_dup_key_count = 1"),
@@ -279,14 +337,21 @@ FX_RATES = SilverTable(
 )
 
 TARGETS = SilverTable(
-    name="ref_targets", source="targets",
+    name="ref_targets",
+    source="targets",
     key=["metric_code", "period_type", "period", "branchnbr"],
-    cast={"metric_code": _str("metric_code"), "period_type": _str("period_type"),
-          "period": _str("period"), "branchnbr": _str("branchnbr"),
-          "target_value": _num("target_value", "decimal(22,2)")},
+    cast={
+        "metric_code": _str("metric_code"),
+        "period_type": _str("period_type"),
+        "period": _str("period"),
+        "branchnbr": _str("branchnbr"),
+        "target_value": _num("target_value", "decimal(22,2)"),
+    },
     rules=[
-        critical("target_key_not_null", "metric_code IS NOT NULL AND period IS NOT NULL "
-                                    "AND branchnbr IS NOT NULL"),
+        critical(
+            "target_key_not_null",
+            "metric_code IS NOT NULL AND period IS NOT NULL AND branchnbr IS NOT NULL",
+        ),
         critical("target_key_unique", "_dup_key_count = 1"),
         Rule("period_type_known", "period_type IN ('MONTH', 'YEAR')"),
         Rule("target_not_negative", "target_value >= 0", "WARN"),
@@ -295,14 +360,20 @@ TARGETS = SilverTable(
 
 # ---- thẻ tín dụng
 CARDS = SilverTable(
-    name="card_master", source="cards",
+    name="card_master",
+    source="cards",
     key=["card_no"],
     cast={
-        "card_no": _str("card_no"), "customer_id": _str("customer_id"),
-        "cust_type": _str("cust_type"), "branchnbr": _str("branchnbr"),
-        "card_product": _str("card_product"), "card_grade": _str("card_grade"),
-        "credit_limit": _num("credit_limit"), "open_date": _date("open_date", "yyyy-MM-dd"),
-        "status": _str("status"), "close_date": _date("close_date", "yyyy-MM-dd"),
+        "card_no": _str("card_no"),
+        "customer_id": _str("customer_id"),
+        "cust_type": _str("cust_type"),
+        "branchnbr": _str("branchnbr"),
+        "card_product": _str("card_product"),
+        "card_grade": _str("card_grade"),
+        "credit_limit": _num("credit_limit"),
+        "open_date": _date("open_date", "yyyy-MM-dd"),
+        "status": _str("status"),
+        "close_date": _date("close_date", "yyyy-MM-dd"),
         "snapshot_date": _date("snapshot_date", "yyyy-MM-dd"),
         "acquisition_channel": _str("acquisition_channel"),
     },
@@ -316,13 +387,19 @@ CARDS = SilverTable(
 )
 
 CARD_TRANSACTIONS = SilverTable(
-    name="card_transactions_hist", source="card_transactions",
+    name="card_transactions_hist",
+    source="card_transactions",
     key=["txn_id"],
     cast={
-        "txn_id": _str("txn_id"), "card_no": _str("card_no"),
-        "txn_ts": _ts("txn_ts", "yyyy-MM-dd HH:mm:ss"), "amount": _num("amount"),
-        "currencycd": _str("currencycd"), "txn_type": _str("txn_type"), "mcc": _str("mcc"),
-        "merchant_name": _str("merchant_name"), "channel": _str("channel"),
+        "txn_id": _str("txn_id"),
+        "card_no": _str("card_no"),
+        "txn_ts": _ts("txn_ts", "yyyy-MM-dd HH:mm:ss"),
+        "amount": _num("amount"),
+        "currencycd": _str("currencycd"),
+        "txn_type": _str("txn_type"),
+        "mcc": _str("mcc"),
+        "merchant_name": _str("merchant_name"),
+        "channel": _str("channel"),
         "location": _str("location"),
     },
     fk=("card_no", "card_master"),
@@ -333,20 +410,26 @@ CARD_TRANSACTIONS = SilverTable(
         Rule("card_txn_key_unique", "_dup_key_count = 1"),
         Rule("card_txn_amount_positive", "amount > 0"),
         Rule("card_exists", "_fk_ok"),
-        Rule("card_txn_type_known",
-             "txn_type IN ('PURCHASE', 'CASH_ADVANCE', 'INSTALLMENT', 'FLEXI')", "WARN"),
+        Rule(
+            "card_txn_type_known",
+            "txn_type IN ('PURCHASE', 'CASH_ADVANCE', 'INSTALLMENT', 'FLEXI')",
+            "WARN",
+        ),
     ],
     write_mode="append",
 )
 
 CARD_STATEMENTS = SilverTable(
-    name="card_statements_hist", source="card_statements",
+    name="card_statements_hist",
+    source="card_statements",
     key=["stnd_dt", "card_no"],
     cast={
-        "stnd_dt": _date("stnd_dt", "yyyy-MM-dd"), "card_no": _str("card_no"),
+        "stnd_dt": _date("stnd_dt", "yyyy-MM-dd"),
+        "card_no": _str("card_no"),
         "outstanding_balance": _num("outstanding_balance"),
         "revolving_balance": _num("revolving_balance"),
-        "min_payment_due": _num("min_payment_due"), "dpd": _num("dpd", "int"),
+        "min_payment_due": _num("min_payment_due"),
+        "dpd": _num("dpd", "int"),
         "credit_limit": _num("credit_limit"),
     },
     fk=("card_no", "card_master"),
@@ -361,13 +444,16 @@ CARD_STATEMENTS = SilverTable(
 
 # ---- file tổng hợp của hệ thống nguồn (để đối soát với Gold)
 CARD_KPI = SilverTable(
-    name="card_kpi_source", source="card_kpi",
+    name="card_kpi_source",
+    source="card_kpi",
     key=["trx_date", "metric_code"],
     cast={
-        "trx_date": _date("Trx_Date", "yyyy-MM-dd"), "metric_code": _str("Metric_Code"),
+        "trx_date": _date("Trx_Date", "yyyy-MM-dd"),
+        "metric_code": _str("Metric_Code"),
         # "219,627" -> 219627 ; "56.78%" -> 56.78 (đơn vị %)
         "metric_value": lambda: F.expr(
-            "try_cast(regexp_replace(trim(Metric_Value), '[,%]', '') AS decimal(24,4))"),
+            "try_cast(regexp_replace(trim(Metric_Value), '[,%]', '') AS decimal(24,4))"
+        ),
         "is_rate": lambda: F.trim(F.col("Metric_Value")).endswith("%"),
     },
     rules=[
@@ -378,12 +464,16 @@ CARD_KPI = SilverTable(
 )
 
 DEPOSIT_SUMMARY = SilverTable(
-    name="dep_summary_source", source="deposit_summary",
+    name="dep_summary_source",
+    source="deposit_summary",
     key=["stnd_dt", "account_group", "currencycd", "branchnbr"],
     cast={
-        "stnd_dt": _date("STND_DT", "yyyyMMdd"), "account_group": _str("ACCOUNT_GROUP"),
-        "group_class": _str("GROUP_CLASS"), "currencycd": _str("CURRENCY"),
-        "branchnbr": _str("MANAGE_BRANCH"), "region": _str("REGION"),
+        "stnd_dt": _date("STND_DT", "yyyyMMdd"),
+        "account_group": _str("ACCOUNT_GROUP"),
+        "group_class": _str("GROUP_CLASS"),
+        "currencycd": _str("CURRENCY"),
+        "branchnbr": _str("MANAGE_BRANCH"),
+        "region": _str("REGION"),
         "balance_mil_vnd": _num("BAL", "decimal(22,2)"),
         "share_pct": _num("PORT", "decimal(9,2)"),
         "diff_d1_mil_vnd": _num("DIFF_T_T1", "decimal(22,4)"),
@@ -404,18 +494,22 @@ DEPOSIT_SUMMARY = SilverTable(
 # Khi contract xác nhận grain duy nhất: thêm lại critical("ovd_key_unique", "_dup_key_count = 1").
 OVD_DEL_GROUPS = ("0", "1-10", "11-90", "91-180", "181-360", "361+")
 CARD_OVERDUE = SilverTable(
-    name="card_overdue_source", source="card_overdue",
+    name="card_overdue_source",
+    source="card_overdue",
     key=["report_dt", "product_group", "product_name", "mng_br", "sal_br", "del_grp"],
     write_mode="replace_day",
     cast={
-        "report_dt": _date("REPORT_DT", "yyyyMMdd"), "prdt_code": _str("PRDT_CODE"),
-        "product_type": _str("PRODUCT_TYPE"), "product_group": _str("PRODUCT_GROUP"),
+        "report_dt": _date("REPORT_DT", "yyyyMMdd"),
+        "prdt_code": _str("PRDT_CODE"),
+        "product_type": _str("PRODUCT_TYPE"),
+        "product_group": _str("PRODUCT_GROUP"),
         "product_name": _str("PRODUCT_NAME"),
         # mã CN có thể xuất dạng số thực ("7911.0") -> bỏ đuôi .0
         "mng_br": lambda: F.regexp_replace(_blank_to_null("MNG_BR"), r"\.0+$", ""),
         "sal_br": lambda: F.regexp_replace(_blank_to_null("SAL_BR"), r"\.0+$", ""),
         "del_grp": lambda: F.regexp_replace(_blank_to_null("DEL_GRP"), r"\s+", ""),
-        "port_acc": _num("PORT_ACC", "bigint"), "ovd_acc": _num("OVD_ACC", "bigint"),
+        "port_acc": _num("PORT_ACC", "bigint"),
+        "ovd_acc": _num("OVD_ACC", "bigint"),
         "port_bal": _num("PORT_BAL", "decimal(22,2)"),
         "ovd_bal": _num("OVD_BAL", "decimal(22,2)"),
     },
@@ -428,18 +522,25 @@ CARD_OVERDUE = SilverTable(
         Rule("ovd_acc_not_negative", "port_acc >= 0 AND ovd_acc >= 0"),
         Rule("ovd_not_above_portfolio", "ovd_bal <= port_bal", "WARN"),
         Rule("ovd_acc_not_above_portfolio", "ovd_acc <= port_acc", "WARN"),
-        Rule("ovd_del_grp_known",
-             "del_grp IN (" + ", ".join(f"'{g}'" for g in OVD_DEL_GROUPS) + ")", "WARN"),
+        Rule(
+            "ovd_del_grp_known",
+            "del_grp IN (" + ", ".join(f"'{g}'" for g in OVD_DEL_GROUPS) + ")",
+            "WARN",
+        ),
     ],
 )
 
 INSURANCE_POLICIES = SilverTable(
-    name="ins_policies", source="insurance_policies",
+    name="ins_policies",
+    source="insurance_policies",
     key=["policy_id"],
     cast={
-        "policy_id": _str("policy_id"), "customer_id": _str("customer_id"),
-        "product_code": _str("product_code"), "start_date": _date("start_date", "yyyy-MM-dd"),
-        "annual_premium": _num("annual_premium"), "status": _str("status"),
+        "policy_id": _str("policy_id"),
+        "customer_id": _str("customer_id"),
+        "product_code": _str("product_code"),
+        "start_date": _date("start_date", "yyyy-MM-dd"),
+        "annual_premium": _num("annual_premium"),
+        "status": _str("status"),
         "sold_channel": _str("sold_channel"),
     },
     fk=("customer_id", "core_customers"),
@@ -451,21 +552,49 @@ INSURANCE_POLICIES = SilverTable(
     ],
 )
 
-TABLES = {t.name: t for t in [BRANCHES, PRODUCTS, CUSTOMERS, ACCOUNTS, LOANS, TRANSACTIONS,
-                               FX_RATES, TARGETS, CARDS, CARD_TRANSACTIONS, CARD_STATEMENTS,
-                               CARD_KPI, DEPOSIT_SUMMARY, CARD_OVERDUE,
-                               INSURANCE_POLICIES]}
+TABLES = {
+    t.name: t
+    for t in [
+        BRANCHES,
+        PRODUCTS,
+        CUSTOMERS,
+        ACCOUNTS,
+        LOANS,
+        TRANSACTIONS,
+        FX_RATES,
+        TARGETS,
+        CARDS,
+        CARD_TRANSACTIONS,
+        CARD_STATEMENTS,
+        CARD_KPI,
+        DEPOSIT_SUMMARY,
+        CARD_OVERDUE,
+        INSURANCE_POLICIES,
+    ]
+}
 # Thứ tự chạy: bảng tham chiếu trước (FK: accounts -> customers, transactions -> accounts,
 # card_transactions / card_statements -> cards)
-ORDER = ["ref_branches", "ref_products", "core_customers", "core_accounts", "loan_snapshots",
-         "core_transactions", "ref_fx_rates", "ref_targets", "card_master",
-         "card_transactions_hist", "card_statements_hist", "card_kpi_source",
-         "dep_summary_source", "card_overdue_source", "ins_policies"]
+ORDER = [
+    "ref_branches",
+    "ref_products",
+    "core_customers",
+    "core_accounts",
+    "loan_snapshots",
+    "core_transactions",
+    "ref_fx_rates",
+    "ref_targets",
+    "card_master",
+    "card_transactions_hist",
+    "card_statements_hist",
+    "card_kpi_source",
+    "dep_summary_source",
+    "card_overdue_source",
+    "ins_policies",
+]
 
 
 # ---------------------------------------------------------------- các bước
-def latest_delivery(df: DataFrame, table: str,
-                    total: int | None = None) -> tuple[DataFrame, int]:
+def latest_delivery(df: DataFrame, table: str, total: int | None = None) -> tuple[DataFrame, int]:
     """Giữ dòng của file nạp SAU CÙNG (max `_load_ts`, hoà thì tên file lớn hơn) trong từng nhóm
     file của ngày: bảng 1 file / ngày -> cả bảng là 1 nhóm; bảng nhiều nhóm (data contract
     `REQUIRED_FILE_GROUPS`, vd 9 file KPI thẻ) -> mỗi nhóm thay thế riêng.
@@ -475,16 +604,21 @@ def latest_delivery(df: DataFrame, table: str,
         return df, 0
     groups = REQUIRED_FILE_GROUPS.get(table, ())
     base = F.regexp_extract(F.col("_source_file"), r"([^/]*)$", 1)
-    grp = (F.regexp_extract(base, "^(" + "|".join(groups) + ")", 1) if groups else F.lit(""))
-    w = Window.partitionBy("_as_of_date", "_grp") if "_as_of_date" in df.columns \
+    grp = F.regexp_extract(base, "^(" + "|".join(groups) + ")", 1) if groups else F.lit("")
+    w = (
+        Window.partitionBy("_as_of_date", "_grp")
+        if "_as_of_date" in df.columns
         else Window.partitionBy("_grp")
+    )
     # 2 bước cột phẳng (không dùng struct: plan lớn + struct làm optimizer Spark tốn bộ nhớ)
-    kept = (df.withColumn("_grp", grp)
-            .withColumn("_latest", F.max("_load_ts").over(w))
-            .filter(F.col("_load_ts") == F.col("_latest"))
-            .withColumn("_latest", F.max("_source_file").over(w))
-            .filter(F.col("_source_file") == F.col("_latest"))
-            .drop("_grp", "_latest"))
+    kept = (
+        df.withColumn("_grp", grp)
+        .withColumn("_latest", F.max("_load_ts").over(w))
+        .filter(F.col("_load_ts") == F.col("_latest"))
+        .withColumn("_latest", F.max("_source_file").over(w))
+        .filter(F.col("_source_file") == F.col("_latest"))
+        .drop("_grp", "_latest")
+    )
     return kept, (df.count() if total is None else total) - kept.count()
 
 
@@ -505,8 +639,11 @@ def cast_columns(df: DataFrame, spec: SilverTable) -> DataFrame:
     sel += [_blank_to_null(c).alias(f"_raw_{c}") for c in spec.raw_cols]
     sel += [F.col(c) for c in ["_source_file", "_as_of_date", "_load_ts"] if c in df.columns]
     # giữ để kiểm tra SCHEMA_DRIFT (bỏ khỏi bản valid ở helper_cols); bronze cũ không có -> NULL
-    sel.append(F.col("_rescued_data") if "_rescued_data" in df.columns
-               else F.lit(None).cast("string").alias("_rescued_data"))
+    sel.append(
+        F.col("_rescued_data")
+        if "_rescued_data" in df.columns
+        else F.lit(None).cast("string").alias("_rescued_data")
+    )
     out = df.select(*sel)
     if spec.name == "loan_snapshots":
         out = out.withColumn("debt_group_calc", debt_group_col(F.col("songay_nqh")))
@@ -516,8 +653,9 @@ def cast_columns(df: DataFrame, spec: SilverTable) -> DataFrame:
 def add_dup_key_count(df: DataFrame, key: list[str]) -> DataFrame:
     """Số dòng cùng khóa trong lô. NULL key đếm riêng từng dòng (đã có rule not_null)."""
     w = Window.partitionBy(*key)
-    any_null = F.greatest(*[F.col(k).isNull() for k in key]) if len(key) > 1 \
-        else F.col(key[0]).isNull()
+    any_null = (
+        F.greatest(*[F.col(k).isNull() for k in key]) if len(key) > 1 else F.col(key[0]).isNull()
+    )
     return df.withColumn(
         "_dup_key_count", F.when(any_null, F.lit(1)).otherwise(F.count(F.lit(1)).over(w))
     )
@@ -525,8 +663,11 @@ def add_dup_key_count(df: DataFrame, key: list[str]) -> DataFrame:
 
 def add_fk_flag(df: DataFrame, col: str, ref_keys: DataFrame) -> DataFrame:
     """_fk_ok = TRUE nếu df[col] có trong ref_keys (DataFrame 1 cột cùng tên)."""
-    ref = ref_keys.select(F.col(ref_keys.columns[0]).alias("_ref_key")).distinct() \
+    ref = (
+        ref_keys.select(F.col(ref_keys.columns[0]).alias("_ref_key"))
+        .distinct()
         .withColumn("_fk_hit", F.lit(True))
+    )
     return (
         df.join(ref, df[col] == ref["_ref_key"], "left")
         .withColumn("_fk_ok", F.coalesce(F.col("_fk_hit"), F.lit(False)))
@@ -543,9 +684,9 @@ def helper_cols(df: DataFrame) -> list[str]:
 
 @dataclass
 class SilverResult:
-    valid: DataFrame        # sẵn sàng MERGE (đã bỏ cột phụ, có debt_group/is_npl cho loans)
-    quarantine: DataFrame   # mọi cột + _failed_rules
-    checked: DataFrame      # bản trước DQ, để dq_summary
+    valid: DataFrame  # sẵn sàng MERGE (đã bỏ cột phụ, có debt_group/is_npl cho loans)
+    quarantine: DataFrame  # mọi cột + _failed_rules
+    checked: DataFrame  # bản trước DQ, để dq_summary
 
     def known_keys(self, col: str) -> DataFrame:
         """Mọi khóa có trong lô nguồn (kể cả bản ghi bị quarantine vì lỗi thuộc tính khác).
@@ -554,12 +695,15 @@ class SilverResult:
         của một KH CÓ THẬT -> không quarantine theo; chỉ quarantine khi KH không tồn tại.
         """
         return self.checked.select(col).filter(F.col(col).isNotNull()).distinct()
+
     exact_dupes: int
     superseded: int = 0
 
 
 def prepare_silver(
-    bronze: DataFrame, spec: SilverTable, ref_keys: DataFrame | None = None,
+    bronze: DataFrame,
+    spec: SilverTable,
+    ref_keys: DataFrame | None = None,
     total: int | None = None,
 ) -> SilverResult:
     """Toàn bộ logic Silver cho 1 lô bronze (thuần Spark, test được không cần Delta).
@@ -576,10 +720,12 @@ def prepare_silver(
     valid = valid.drop(*helper_cols(valid))
     if spec.name == "loan_snapshots":
         # Silver tính lại nhóm nợ từ DPD (nguồn có thể lệch - rule WARN ghi nhận)
-        valid = valid.withColumn("debt_group", debt_group_col(F.col("songay_nqh"))) \
-            .withColumn("is_npl", F.col("debt_group") >= 3)
-    return SilverResult(valid=valid, quarantine=quarantine, checked=df, exact_dupes=dupes,
-                        superseded=superseded)
+        valid = valid.withColumn("debt_group", debt_group_col(F.col("songay_nqh"))).withColumn(
+            "is_npl", F.col("debt_group") >= 3
+        )
+    return SilverResult(
+        valid=valid, quarantine=quarantine, checked=df, exact_dupes=dupes, superseded=superseded
+    )
 
 
 def quarantine_records(quarantine: DataFrame, table: str, run_id: str) -> DataFrame:
@@ -590,7 +736,8 @@ def quarantine_records(quarantine: DataFrame, table: str, run_id: str) -> DataFr
         F.lit(table).alias("table_name"),
         F.col("_failed_rules").alias("failed_rules"),
         F.to_json(F.struct(*data_cols)).alias("record_json"),
-        F.col("_source_file") if "_source_file" in data_cols
+        F.col("_source_file")
+        if "_source_file" in data_cols
         else F.lit(None).cast("string").alias("_source_file"),
         F.current_timestamp().alias("quarantined_at"),
     )

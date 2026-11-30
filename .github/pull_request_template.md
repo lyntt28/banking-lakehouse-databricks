@@ -8,7 +8,7 @@
 - [ ] Gate đối soát / DQ rule có cần cập nhật?
 
 ## Kiểm thử
-- [ ] `ruff check .`
+- [ ] `ruff check .` and `ruff format --check .`
 - [ ] `pytest -m "not integration"` (unit)
 - [ ] `pytest -m integration` nếu đổi `src/lakehouse/pipelines/` hoặc logic Silver/Gold
 - [ ] Test mới cho bug / kịch bản lỗi (nếu sửa sự cố: thêm regression test)

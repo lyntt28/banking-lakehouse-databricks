@@ -32,8 +32,18 @@ from lakehouse.bi.lakeview.deposit import DEP_COLORS, deposit_dashboard
 from lakehouse.bi.lakeview.ops import ops_dashboard
 from lakehouse.bi.lakeview.overdue import OVD_COLORS, overdue_dashboard
 
-__all__ = ["CARD_COLORS", "DEP_COLORS", "OVD_COLORS", "DASHBOARDS", "build_all", "write_all",
-           "card_dashboard", "deposit_dashboard", "ops_dashboard", "overdue_dashboard"]
+__all__ = [
+    "CARD_COLORS",
+    "DEP_COLORS",
+    "OVD_COLORS",
+    "DASHBOARDS",
+    "build_all",
+    "write_all",
+    "card_dashboard",
+    "deposit_dashboard",
+    "ops_dashboard",
+    "overdue_dashboard",
+]
 
 DASHBOARDS = {
     "card_business.lvdash.json": card_dashboard,

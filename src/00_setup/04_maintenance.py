@@ -49,7 +49,7 @@ day = check_date(day)
 # serverless có thể không cho đổi 2 cấu hình này -> vẫn đo, ghi chú trong kết quả
 with contextlib.suppress(Exception):
     spark.conf.set("spark.databricks.io.cache.enabled", "false")
-with contextlib.suppress(Exception):   # cấu hình của SQL warehouse
+with contextlib.suppress(Exception):  # cấu hình của SQL warehouse
     spark.sql("SET use_cached_result = false")
 
 # COMMAND ----------
@@ -83,15 +83,26 @@ if mode == "benchmark":
     after_files = {t: table_stats(t) for t in existing}
     results += run_benchmarks("after", run_id)
 
-    res = spark.createDataFrame(results, "run_id string, phase string, query string, "
-                                         "median_s double, min_s double")
-    res.withColumn("run_ts", F.current_timestamp()).write.mode("append") \
-        .saveAsTable(f"{catalog}.ops.perf_benchmark")
-    display(res.groupBy("query").pivot("phase", ["before", "after"]).agg(F.first("median_s"))
-            .withColumn("speedup_x", F.round(F.col("before") / F.col("after"), 2)))
+    res = spark.createDataFrame(
+        results, "run_id string, phase string, query string, median_s double, min_s double"
+    )
+    res.withColumn("run_ts", F.current_timestamp()).write.mode("append").saveAsTable(
+        f"{catalog}.ops.perf_benchmark"
+    )
+    display(
+        res.groupBy("query")
+        .pivot("phase", ["before", "after"])
+        .agg(F.first("median_s"))
+        .withColumn("speedup_x", F.round(F.col("before") / F.col("after"), 2))
+    )
     files = [(t, *before_files[t], *after_files[t]) for t in sorted(existing)]
-    display(spark.createDataFrame(files, "table string, files_before long, bytes_before long, "
-                                         "files_after long, bytes_after long"))
+    display(
+        spark.createDataFrame(
+            files,
+            "table string, files_before long, bytes_before long, "
+            "files_after long, bytes_after long",
+        )
+    )
 else:
     # gắn lại CLUSTER BY (gold ghi đè một số bảng) + OPTIMIZE + VACUUM.
     # Giữ khoá ghi: VACUUM không được xoá file mà RESTORE (rollback Gold) của job khác cần.
@@ -99,7 +110,10 @@ else:
 
     compact = {t for t in compaction_tables() if spark.catalog.tableExists(f"{catalog}.{t}")}
     with writer_lock(spark, catalog, "maintenance"):
-        for sql in (compaction_statements(catalog, compact) + cluster_statements(catalog, existing)
-                    + vacuum_statements(catalog, existing=existing)):
+        for sql in (
+            compaction_statements(catalog, compact)
+            + cluster_statements(catalog, existing)
+            + vacuum_statements(catalog, existing=existing)
+        ):
             print(sql)
             spark.sql(sql)

@@ -147,7 +147,7 @@ Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD 
 
 ## CI/CD
 - **CI** (`.github/workflows/ci.yml`, every PR): gitleaks secret scan over the full git history,
-  ruff, unit + integration pytest on local Spark, Vega-Lite compile; `bundle validate` only once
+  ruff lint + `ruff format --check`, unit + integration pytest on local Spark, Vega-Lite compile; `bundle validate` only once
   `CD_ENABLED=true` (shows as skipped before).
 - **Monitoring**: job `banking_monitor_daily`, independent of the daily job, fails (→ email) when
   Gold is stale or a DQ rule's failure rate spikes against its own history (`docs/runbook.md`).
@@ -187,7 +187,7 @@ tools/                  benchmark_dashboards.py (SQL Warehouse benchmark), compi
 # local tests
 # requires Python 3.11 (see .python-version) and Java 17
 pip install -r requirements-dev.txt
-ruff check . && pytest -q
+ruff check . && ruff format --check . && pytest -q
 
 # fake data locally (10% volume)
 python -m data_generator.generate --out ./data/landing --days 3 --scale 0.1

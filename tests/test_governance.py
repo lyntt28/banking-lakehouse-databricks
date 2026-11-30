@@ -18,18 +18,24 @@ SQL = statements("bank_test")
 
 
 def _eval(spark, expr: str, val, dtype: str):
-    return spark.sql(f"SELECT {expr} AS r FROM (SELECT CAST(? AS {dtype}) AS val)",
-                     args=[val]).first().r
+    return (
+        spark.sql(f"SELECT {expr} AS r FROM (SELECT CAST(? AS {dtype}) AS val)", args=[val])
+        .first()
+        .r
+    )
 
 
-@pytest.mark.parametrize("kind,val,expected", [
-    ("phone", "0912345678", "*******678"),
-    ("id_no", "012345678901", "********8901"),
-    ("email", "user12@example.com", "u***@example.com"),
-    ("name", "NGUYEN VAN AN", "N*** V*** A***"),
-    ("address", "12 DUONG SO 3", "***"),
-    ("phone", None, None),
-])
+@pytest.mark.parametrize(
+    "kind,val,expected",
+    [
+        ("phone", "0912345678", "*******678"),
+        ("id_no", "012345678901", "********8901"),
+        ("email", "user12@example.com", "u***@example.com"),
+        ("name", "NGUYEN VAN AN", "N*** V*** A***"),
+        ("address", "12 DUONG SO 3", "***"),
+        ("phone", None, None),
+    ],
+)
 def test_mask_hides_pii_for_other_users(spark, kind, val, expected):
     assert _eval(spark, mask_body(kind, privileged="false"), val, MASKS[kind].dtype) == expected
 
@@ -50,12 +56,15 @@ def test_privileged_users_see_raw_value(spark, kind):
 
 
 def test_branch_filter(spark):
-    spark.createDataFrame([("a@bank.vn", "101"), ("a@bank.vn", "102"), ("b@bank.vn", "1")],
-                          "user_email string, branchnbr string").createOrReplaceTempView("ub_map")
+    spark.createDataFrame(
+        [("a@bank.vn", "101"), ("a@bank.vn", "102"), ("b@bank.vn", "1")],
+        "user_email string, branchnbr string",
+    ).createOrReplaceTempView("ub_map")
 
     def sees(user, branch, all_branches="false"):
-        body = branch_filter_body("x", all_branches=all_branches, user_expr=f"'{user}'",
-                                  mapping="ub_map")
+        body = branch_filter_body(
+            "x", all_branches=all_branches, user_expr=f"'{user}'", mapping="ub_map"
+        )
         return spark.sql(f"SELECT {body} AS r FROM (SELECT '{branch}' AS branchnbr_val)").first().r
 
     assert sees("a@bank.vn", "101") and sees("a@bank.vn", "102")
@@ -68,16 +77,20 @@ def test_every_pii_column_gets_mask_and_tag():
     for table, cols in PII_COLUMNS.items():
         for col, kind in cols.items():
             fn = MASKS[kind].function
-            assert (f"ALTER TABLE bank_test.{table} ALTER COLUMN {col} "
-                    f"SET MASK bank_test.ops.{fn}") in SQL
-            assert f"ALTER TABLE bank_test.{table} ALTER COLUMN {col} SET TAGS ('pii' = '{kind}')" \
+            assert (
+                f"ALTER TABLE bank_test.{table} ALTER COLUMN {col} SET MASK bank_test.ops.{fn}"
+            ) in SQL
+            assert (
+                f"ALTER TABLE bank_test.{table} ALTER COLUMN {col} SET TAGS ('pii' = '{kind}')"
                 in SQL
+            )
 
 
 def test_row_filter_on_branch_tables():
     for t in BRANCH_FILTERED:
-        assert (f"ALTER TABLE bank_test.{t} SET ROW FILTER bank_test.ops.branch_filter "
-                "ON (branchnbr)") in SQL
+        assert (
+            f"ALTER TABLE bank_test.{t} SET ROW FILTER bank_test.ops.branch_filter ON (branchnbr)"
+        ) in SQL
 
 
 def test_least_privilege_grants():
@@ -85,15 +98,22 @@ def test_least_privilege_grants():
     assert "TO `branch_users`" in joined
     # branch_users chỉ đọc gold_serving, không đụng gold / silver / bronze / ops data
     bu = [s for s in SQL if s.endswith("TO `branch_users`") and "ON SCHEMA" in s]
-    assert {s.split("ON SCHEMA ")[1].split(" ")[0] for s in bu} == {"bank_test.gold_serving",
-                                                                    "bank_test.ops"}
+    assert {s.split("ON SCHEMA ")[1].split(" ")[0] for s in bu} == {
+        "bank_test.gold_serving",
+        "bank_test.ops",
+    }
     assert all("MODIFY" not in s for s in SQL if "risk_analysts" in s or "branch_users" in s)
     # nhóm đọc giới hạn không có SELECT cả schema gold (branch_users) / ops (cả hai)
-    for g, schema in [("branch_users", "gold"), ("branch_users", "gold_serving"),
-                      ("branch_users", "ops"), ("risk_analysts", "gold"),
-                      ("risk_analysts", "ops")]:
-        assert not any(f"ON SCHEMA bank_test.{schema} TO `{g}`" in s and "SELECT" in s
-                       for s in SQL), (g, schema)
+    for g, schema in [
+        ("branch_users", "gold"),
+        ("branch_users", "gold_serving"),
+        ("branch_users", "ops"),
+        ("risk_analysts", "gold"),
+        ("risk_analysts", "ops"),
+    ]:
+        assert not any(
+            f"ON SCHEMA bank_test.{schema} TO `{g}`" in s and "SELECT" in s for s in SQL
+        ), (g, schema)
     assert all(f"GRANT USE CATALOG ON CATALOG bank_test TO `{g}`" in SQL for g in GROUPS)
 
 
@@ -113,8 +133,11 @@ def test_restricted_tables_never_granted_to_limited_groups():
 def test_branch_users_only_get_row_filtered_or_dimension_tables():
     from lakehouse.admin.governance import BRANCH_FILTERED
 
-    granted = {s.split("ON TABLE bank_test.")[1].split(" ")[0] for s in SQL
-               if s.startswith("GRANT SELECT ON TABLE") and s.endswith("`branch_users`")}
+    granted = {
+        s.split("ON TABLE bank_test.")[1].split(" ")[0]
+        for s in SQL
+        if s.startswith("GRANT SELECT ON TABLE") and s.endswith("`branch_users`")
+    }
     base = set(BRANCH_FILTERED) | {"gold.dim_date", "gold.dim_branch", "gold.dim_product"}
     # CHỈ view gold_serving.* của đúng các bảng đó (lọc dòng vẫn áp dụng qua bảng gốc)
     allowed = {t.replace("gold.", "gold_serving.", 1) for t in base}
@@ -127,8 +150,11 @@ def test_consumers_never_read_raw_gold_tables():
 
     views = {f"gold.{v[2]}" for v in VIEWS}
     for g in ("risk_analysts", "branch_users"):
-        tables = {s.split("ON TABLE bank_test.")[1].split(" ")[0] for s in SQL
-                  if s.startswith("GRANT SELECT ON TABLE") and s.endswith(f"`{g}`")}
+        tables = {
+            s.split("ON TABLE bank_test.")[1].split(" ")[0]
+            for s in SQL
+            if s.startswith("GRANT SELECT ON TABLE") and s.endswith(f"`{g}`")
+        }
         raw_gold = {t for t in tables if t.startswith("gold.")} - views
         assert not raw_gold, (g, raw_gold)
     assert all(f"GRANT SELECT ON TABLE bank_test.{v} TO `risk_analysts`" in SQL for v in views)

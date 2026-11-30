@@ -20,7 +20,8 @@ def test_cluster_then_optimize_each_table():
 def test_skips_missing_tables():
     assert cluster_statements("c", existing={"gold.dim_customer"}) == [
         "ALTER TABLE c.gold.dim_customer CLUSTER BY (customer_id)",
-        "OPTIMIZE c.gold.dim_customer"]
+        "OPTIMIZE c.gold.dim_customer",
+    ]
 
 
 def test_vacuum_keeps_at_least_7_days():
@@ -48,6 +49,8 @@ def test_compaction_covers_every_published_gold_table():
 
     assert {f"gold.{t}" for t in PUBLISHED_TABLES} <= set(compaction_tables())
     sql = compaction_statements("bank_dev", {"gold.dim_date"})
-    assert sql == ["ALTER TABLE bank_dev.gold.dim_date SET TBLPROPERTIES ("
-                   "'delta.autoOptimize.optimizeWrite' = 'true', "
-                   "'delta.autoOptimize.autoCompact' = 'true')"]
+    assert sql == [
+        "ALTER TABLE bank_dev.gold.dim_date SET TBLPROPERTIES ("
+        "'delta.autoOptimize.optimizeWrite' = 'true', "
+        "'delta.autoOptimize.autoCompact' = 'true')"
+    ]

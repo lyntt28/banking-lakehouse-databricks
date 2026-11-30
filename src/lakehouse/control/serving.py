@@ -51,8 +51,10 @@ def _pointer(catalog: str) -> str:
 
 def active_by_date_sql(catalog: str) -> str:
     """(as_of_date, batch_id) đang dùng: dòng kích hoạt mới nhất của mỗi ngày."""
-    return (f"SELECT as_of_date, max_by(run_id, published_at) AS batch_id "
-            f"FROM {_pointer(catalog)} GROUP BY as_of_date")
+    return (
+        f"SELECT as_of_date, max_by(run_id, published_at) AS batch_id "
+        f"FROM {_pointer(catalog)} GROUP BY as_of_date"
+    )
 
 
 def latest_batch_sql(catalog: str) -> str:
@@ -70,29 +72,37 @@ def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
     src = fq(catalog, "gold", table)
     ptr = _pointer(catalog)
     cols = ", ".join(f"s.`{c}`" for c in columns if c not in HIDDEN_COLS)
-    data_only = (f" AND NOT coalesce(s.{MARKER_COL}, false)" if MARKER_COL in columns else "")
+    data_only = f" AND NOT coalesce(s.{MARKER_COL}, false)" if MARKER_COL in columns else ""
     kind = TABLE_KIND[table]
     if kind == "daily":
-        active = (f"SELECT p.as_of_date, max_by(p.run_id, p.published_at) AS batch_id "
-                  f"FROM {ptr} p JOIN (SELECT DISTINCT as_of_date, {BATCH_COL} FROM {src}) b "
-                  f"ON p.as_of_date = b.as_of_date AND p.run_id = b.{BATCH_COL} "
-                  "GROUP BY p.as_of_date")
-        body = (f"SELECT {cols} FROM {src} s JOIN ({active}) a "
-                f"ON s.as_of_date = a.as_of_date AND s.{BATCH_COL} = a.batch_id{data_only}")
+        active = (
+            f"SELECT p.as_of_date, max_by(p.run_id, p.published_at) AS batch_id "
+            f"FROM {ptr} p JOIN (SELECT DISTINCT as_of_date, {BATCH_COL} FROM {src}) b "
+            f"ON p.as_of_date = b.as_of_date AND p.run_id = b.{BATCH_COL} "
+            "GROUP BY p.as_of_date"
+        )
+        body = (
+            f"SELECT {cols} FROM {src} s JOIN ({active}) a "
+            f"ON s.as_of_date = a.as_of_date AND s.{BATCH_COL} = a.batch_id{data_only}"
+        )
     elif kind == "snapshot":
-        latest = (f"(SELECT max_by(run_id, published_at) FROM {ptr} WHERE run_id IN "
-                  f"(SELECT DISTINCT {BATCH_COL} FROM {src}))")
+        latest = (
+            f"(SELECT max_by(run_id, published_at) FROM {ptr} WHERE run_id IN "
+            f"(SELECT DISTINCT {BATCH_COL} FROM {src}))"
+        )
         body = f"SELECT {cols} FROM {src} s WHERE s.{BATCH_COL} = {latest}{data_only}"
     else:
-        body = (f"SELECT {cols} FROM {src} s WHERE s.{BATCH_COL} IN "
-                f"(SELECT run_id FROM {_pointer(catalog)})")
+        body = (
+            f"SELECT {cols} FROM {src} s WHERE s.{BATCH_COL} IN "
+            f"(SELECT run_id FROM {_pointer(catalog)})"
+        )
     return body
 
 
 # Chỉ CREATE lại view khi định nghĩa đổi (cột mới, code đổi) hoặc view bị thiếu. Hash định nghĩa
 # của mọi view lưu ở ops.serving_views -> mỗi ngày chỉ 1 truy vấn đọc hash + 2 lệnh SHOW TABLES,
 # không hỏi metastore từng view (trên serverless mỗi lần hỏi ~1 giây, x ~26 view).
-VIEW_HASH_PROP = "lakehouse.sql_hash"     # vẫn ghi vào view để tra cứu bằng SHOW TBLPROPERTIES
+VIEW_HASH_PROP = "lakehouse.sql_hash"  # vẫn ghi vào view để tra cứu bằng SHOW TBLPROPERTIES
 VIEW_STATE_TABLE = "serving_views"
 VIEW_STATE_DDL = """CREATE TABLE IF NOT EXISTS {table} (
     view_name STRING, sql_hash STRING, updated_at TIMESTAMP) USING DELTA"""
@@ -102,17 +112,21 @@ def _sql_hash(sql: str) -> str:
     return hashlib.sha256(sql.encode()).hexdigest()[:16]
 
 
-def views_to_refresh(wanted: dict[str, str], existing: set[str],
-                     known_hashes: dict[str, str]) -> list[str]:
+def views_to_refresh(
+    wanted: dict[str, str], existing: set[str], known_hashes: dict[str, str]
+) -> list[str]:
     """View cần tạo lại: chưa có, hoặc hash định nghĩa khác lần tạo trước (thuần Python)."""
-    return [name for name, body in wanted.items()
-            if name not in existing or known_hashes.get(name) != _sql_hash(body)]
+    return [
+        name
+        for name, body in wanted.items()
+        if name not in existing or known_hashes.get(name) != _sql_hash(body)
+    ]
 
 
 @dataclass(frozen=True)
 class ViewRefresh:
-    present: list[str]   # bảng Gold đã có view gold_serving
-    changed: list[str]   # view vừa được tạo / thay (cần kiểm tra lại)
+    present: list[str]  # bảng Gold đã có view gold_serving
+    changed: list[str]  # view vừa được tạo / thay (cần kiểm tra lại)
 
 
 def create_serving_views(spark, catalog: str) -> ViewRefresh:
@@ -135,13 +149,20 @@ def create_serving_views(spark, catalog: str) -> ViewRefresh:
 
     changed = views_to_refresh(wanted, set(list_tables(spark, serving)), known)
     for name in changed:
-        spark.sql(f"CREATE OR REPLACE VIEW {fq(catalog, 'gold_serving', name)} "
-                  f"TBLPROPERTIES ('{VIEW_HASH_PROP}' = '{_sql_hash(wanted[name])}') "
-                  f"AS {wanted[name]}")
-    if changed:   # 1 commit cho mọi view vừa tạo lại
+        spark.sql(
+            f"CREATE OR REPLACE VIEW {fq(catalog, 'gold_serving', name)} "
+            f"TBLPROPERTIES ('{VIEW_HASH_PROP}' = '{_sql_hash(wanted[name])}') "
+            f"AS {wanted[name]}"
+        )
+    if changed:  # 1 commit cho mọi view vừa tạo lại
         rows = [(n, _sql_hash(wanted[n])) for n in changed]
-        merge_upsert(spark.createDataFrame(rows, "view_name string, sql_hash string")
-                     .withColumn("updated_at", F.current_timestamp()), state, ["view_name"])
+        merge_upsert(
+            spark.createDataFrame(rows, "view_name string, sql_hash string").withColumn(
+                "updated_at", F.current_timestamp()
+            ),
+            state,
+            ["view_name"],
+        )
     return ViewRefresh([t for t in TABLE_KIND if t in wanted], changed)
 
 
@@ -154,13 +175,15 @@ def ensure_batch_column(spark, catalog: str, table: str) -> None:
     spark.sql(f"ALTER TABLE {target} ADD COLUMNS ({BATCH_COL} STRING)")
     ptr = _pointer(catalog)
     has_ptr = spark.catalog.tableExists(ptr) and spark.table(ptr).limit(1).count() > 0
-    if not has_ptr:   # chưa từng publish: tạo dòng kích hoạt 'legacy' cho dữ liệu sẵn có
+    if not has_ptr:  # chưa từng publish: tạo dòng kích hoạt 'legacy' cho dữ liệu sẵn có
         spark.sql(f"UPDATE {target} SET {BATCH_COL} = '{LEGACY_BATCH}'")
         return
     if TABLE_KIND[table] == "daily":
-        spark.sql(f"MERGE INTO {target} t USING ({active_by_date_sql(catalog)}) a "
-                  f"ON t.as_of_date = a.as_of_date WHEN MATCHED THEN UPDATE SET "
-                  f"t.{BATCH_COL} = a.batch_id")
+        spark.sql(
+            f"MERGE INTO {target} t USING ({active_by_date_sql(catalog)}) a "
+            f"ON t.as_of_date = a.as_of_date WHEN MATCHED THEN UPDATE SET "
+            f"t.{BATCH_COL} = a.batch_id"
+        )
     else:
         latest = spark.sql(latest_batch_sql(catalog)[1:-1]).first()[0]
         spark.sql(f"UPDATE {target} SET {BATCH_COL} = '{latest}'")
@@ -171,15 +194,29 @@ def with_marker(df: DataFrame, kind: str, day_s: str | None) -> DataFrame:
     spark = df.sparkSession
     if kind == "daily" and not day_s:
         raise ValueError("Bảng daily cần ngày của batch để ghi dòng đánh dấu")
-    marker = spark.range(1).select(*[
-        (F.lit(day_s).cast(f.dataType) if kind == "daily" and f.name == "as_of_date"
-         else F.lit(None).cast(f.dataType)).alias(f.name) for f in df.schema])
-    return (df.withColumn(MARKER_COL, F.lit(False))
-            .unionByName(marker.withColumn(MARKER_COL, F.lit(True))))
+    marker = spark.range(1).select(
+        *[
+            (
+                F.lit(day_s).cast(f.dataType)
+                if kind == "daily" and f.name == "as_of_date"
+                else F.lit(None).cast(f.dataType)
+            ).alias(f.name)
+            for f in df.schema
+        ]
+    )
+    return df.withColumn(MARKER_COL, F.lit(False)).unionByName(
+        marker.withColumn(MARKER_COL, F.lit(True))
+    )
 
 
-def write_batch(df: DataFrame, catalog: str, table: str, batch_id: str,
-                key: list[str] | None = None, day_s: str | None = None) -> None:
+def write_batch(
+    df: DataFrame,
+    catalog: str,
+    table: str,
+    batch_id: str,
+    key: list[str] | None = None,
+    day_s: str | None = None,
+) -> None:
     """Ghi THÊM dòng của batch (không xoá / ghi đè dòng đang được đọc). Bảng daily / snapshot
     ghi kèm dòng đánh dấu trong cùng commit (xem MARKER_COL)."""
     spark = df.sparkSession
@@ -193,8 +230,7 @@ def write_batch(df: DataFrame, catalog: str, table: str, batch_id: str,
     elif TABLE_KIND[table] == "append":
         merge_upsert(df, target, key or [], insert_only=True)
     else:
-        df.write.format("delta").mode("append").option("mergeSchema", "true") \
-            .saveAsTable(target)
+        df.write.format("delta").mode("append").option("mergeSchema", "true").saveAsTable(target)
 
 
 def candidate(spark, catalog: str, table: str, day_s: str, batch_id: str) -> DataFrame:
@@ -209,15 +245,21 @@ def candidate(spark, catalog: str, table: str, day_s: str, batch_id: str) -> Dat
         return t.filter(F.col(BATCH_COL) == batch_id).drop(BATCH_COL)
     if kind == "append":
         active = spark.sql(f"SELECT run_id FROM {_pointer(catalog)}")
-        return (t.join(active, t[BATCH_COL] == active.run_id, "left")
-                .filter((F.col(BATCH_COL) == batch_id) | F.col("run_id").isNotNull())
-                .drop("run_id", BATCH_COL))
+        return (
+            t.join(active, t[BATCH_COL] == active.run_id, "left")
+            .filter((F.col(BATCH_COL) == batch_id) | F.col("run_id").isNotNull())
+            .drop("run_id", BATCH_COL)
+        )
     day = F.lit(day_s).cast("date")
-    active = spark.sql(active_by_date_sql(catalog)).withColumnRenamed("as_of_date", "_d") \
+    active = (
+        spark.sql(active_by_date_sql(catalog))
+        .withColumnRenamed("as_of_date", "_d")
         .withColumnRenamed("batch_id", "_b")
+    )
     j = t.join(active, (t.as_of_date == active._d) & (t[BATCH_COL] == active._b), "left")
-    keep = ((F.col("as_of_date") == day) & (F.col(BATCH_COL) == batch_id)) | \
-        ((F.col("as_of_date") != day) & F.col("_b").isNotNull())
+    keep = ((F.col("as_of_date") == day) & (F.col(BATCH_COL) == batch_id)) | (
+        (F.col("as_of_date") != day) & F.col("_b").isNotNull()
+    )
     return j.filter(keep).drop("_d", "_b", BATCH_COL)
 
 
@@ -226,19 +268,20 @@ def is_activated(spark, catalog: str, batch_id: str) -> bool:
     ptr = _pointer(catalog)
     if not spark.catalog.tableExists(ptr):
         return False
-    return spark.sql(f"SELECT 1 FROM {ptr} WHERE run_id = '{batch_id}' LIMIT 1").first() \
-        is not None
+    return spark.sql(f"SELECT 1 FROM {ptr} WHERE run_id = '{batch_id}' LIMIT 1").first() is not None
 
 
-KEEP_BATCHES = 2   # batch đang dùng + batch đang dùng ngay trước (cho truy vấn đang chạy)
+KEEP_BATCHES = 2  # batch đang dùng + batch đang dùng ngay trước (cho truy vấn đang chạy)
 
 
 def kept_batches(spark, catalog: str, batch_id: str, day_s: str | None = None) -> set[str]:
     """Batch được giữ: KEEP_BATCHES batch kích hoạt mới nhất (của ngày `day_s`, hoặc toàn bảng
     nếu None) + batch vừa kích hoạt."""
     where = f"WHERE as_of_date = DATE'{check_date(day_s)}' " if day_s else ""
-    rows = spark.sql(f"SELECT run_id FROM {_pointer(catalog)} {where}"
-                     f"ORDER BY published_at DESC LIMIT {KEEP_BATCHES}").collect()
+    rows = spark.sql(
+        f"SELECT run_id FROM {_pointer(catalog)} {where}"
+        f"ORDER BY published_at DESC LIMIT {KEEP_BATCHES}"
+    ).collect()
     return {r.run_id for r in rows} | {batch_id}
 
 
@@ -254,8 +297,9 @@ def stale_batches_of_day(spark, catalog: str, day_s: str, keep: set[str]) -> set
     return {r.run_id for r in spark.sql(sql).collect()} - keep
 
 
-def cleanup_superseded(spark, catalog: str, table: str, day_s: str, batch_id: str,
-                       keep: set[str] | None = None) -> None:
+def cleanup_superseded(
+    spark, catalog: str, table: str, day_s: str, batch_id: str, keep: set[str] | None = None
+) -> None:
     """Sau khi kích hoạt: xoá batch lỗi (chưa từng kích hoạt) và batch cũ hơn batch đang dùng
     ngay trước. Giữ batch ngay trước: truy vấn đang chạy có thể vẫn đọc con trỏ cũ (xem
     serving_view_body); lần publish sau sẽ dọn nó. `batch_id` (batch vừa kích hoạt) luôn được
@@ -263,7 +307,7 @@ def cleanup_superseded(spark, catalog: str, table: str, day_s: str, batch_id: st
     target = fq(catalog, "gold", table)
     kind = TABLE_KIND[table]
     if kind == "append" or not spark.catalog.tableExists(target):
-        return   # append: fact bất biến, dòng của batch cũ vẫn là dữ liệu đúng -> giữ
+        return  # append: fact bất biến, dòng của batch cũ vẫn là dữ liệu đúng -> giữ
     if keep is None:
         keep = kept_batches(spark, catalog, batch_id, day_s if kind == "daily" else None)
     keep_sql = ", ".join(f"'{b}'" for b in sorted(keep))
@@ -284,8 +328,9 @@ def cleanup_after_activation(spark, catalog: str, day_s: str, batch_id: str) -> 
     cleaned = []
     for t, kind in TABLE_KIND.items():
         if kind == "snapshot" or (kind == "daily" and daily_stale):
-            cleanup_superseded(spark, catalog, t, day_s, batch_id,
-                               keep_all if kind == "snapshot" else keep_day)
+            cleanup_superseded(
+                spark, catalog, t, day_s, batch_id, keep_all if kind == "snapshot" else keep_day
+            )
             cleaned.append(t)
     return cleaned
 
@@ -295,8 +340,11 @@ OVERDUE_CALENDAR = "overdue_report_calendar"
 DEPOSIT_CALENDAR = "deposit_report_calendar"
 CARD_CALENDAR = "card_report_calendar"
 # view lịch báo cáo -> bảng Gold quyết định "ngày đã publish" của dashboard đó
-CALENDARS = {OVERDUE_CALENDAR: "card_mart_overdue_daily", DEPOSIT_CALENDAR: "dep_mart_trend",
-             CARD_CALENDAR: "card_mart_kpi_daily"}
+CALENDARS = {
+    OVERDUE_CALENDAR: "card_mart_overdue_daily",
+    DEPOSIT_CALENDAR: "dep_mart_trend",
+    CARD_CALENDAR: "card_mart_kpi_daily",
+}
 
 
 def published_dates_sql(catalog: str, table: str) -> str:
@@ -304,9 +352,11 @@ def published_dates_sql(catalog: str, table: str) -> str:
     `serving_view_body` daily) -> chỉ ngày publish thành công, không phải mọi ngày ở landing /
     Bronze. Chỉ đọc 2 cột (as_of_date, batch_id) của bảng Gold + con trỏ (nhỏ)."""
     src = fq(catalog, "gold", table)
-    return (f"SELECT DISTINCT p.as_of_date FROM {_pointer(catalog)} p "
-            f"JOIN (SELECT DISTINCT as_of_date, {BATCH_COL} FROM {src}) b "
-            f"ON p.as_of_date = b.as_of_date AND p.run_id = b.{BATCH_COL}")
+    return (
+        f"SELECT DISTINCT p.as_of_date FROM {_pointer(catalog)} p "
+        f"JOIN (SELECT DISTINCT as_of_date, {BATCH_COL} FROM {src}) b "
+        f"ON p.as_of_date = b.as_of_date AND p.run_id = b.{BATCH_COL}"
+    )
 
 
 def report_calendar_body(dates_sql: str) -> str:

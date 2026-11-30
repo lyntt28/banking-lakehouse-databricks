@@ -15,8 +15,10 @@ def test_sources_cover_all_generated_tables(tmp_path):
 
 
 def test_autoloader_options_keep_strings_and_rescue():
-    opts = autoloader_options(Source("card_kpi", "csv", {"header": "true", "sep": "\t"}),
-                              "/Volumes/c/ops/checkpoints/card_kpi/schema")
+    opts = autoloader_options(
+        Source("card_kpi", "csv", {"header": "true", "sep": "\t"}),
+        "/Volumes/c/ops/checkpoints/card_kpi/schema",
+    )
     assert opts["cloudFiles.format"] == "csv"
     assert opts["cloudFiles.inferColumnTypes"] == "false"
     assert opts["cloudFiles.schemaEvolutionMode"] == "rescue"
@@ -25,8 +27,10 @@ def test_autoloader_options_keep_strings_and_rescue():
 
 def test_add_bronze_metadata(spark):
     df = spark.createDataFrame(
-        [("1", "/Volumes/c/landing/raw_files/loans/as_of_date=2026-11-02/loans.csv"),
-         ("2", "/tmp/no_partition/file.csv")],
+        [
+            ("1", "/Volumes/c/landing/raw_files/loans/as_of_date=2026-11-02/loans.csv"),
+            ("2", "/tmp/no_partition/file.csv"),
+        ],
         "id string, p string",
     )
     out = add_bronze_metadata(df, F.col("p")).collect()
@@ -41,8 +45,8 @@ def test_rows_ingested_from_stream_progress():
 
     from lakehouse.transforms.bronze import rows_ingested
 
-    assert rows_ingested([{"numInputRows": 10}, {"numInputRows": 5}]) == 15      # Spark cổ điển
-    assert rows_ingested([SimpleNamespace(numInputRows=7)]) == 7                 # Spark Connect
+    assert rows_ingested([{"numInputRows": 10}, {"numInputRows": 5}]) == 15  # Spark cổ điển
+    assert rows_ingested([SimpleNamespace(numInputRows=7)]) == 7  # Spark Connect
     assert rows_ingested([]) == 0
     # serverless: thuộc tính None, số dòng nằm trong .json
     assert rows_ingested([SimpleNamespace(numInputRows=None, json='{"numInputRows": 4}')]) == 4

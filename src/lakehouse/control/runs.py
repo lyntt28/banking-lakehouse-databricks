@@ -78,9 +78,13 @@ CREATE TABLE IF NOT EXISTS {table} (
 ) USING DELTA
 """
 
-OPS_DDL = {"publish_versions": PUBLISH_VERSIONS_DDL,
-           "pipeline_runs": PIPELINE_RUNS_DDL, "published_batches": PUBLISHED_BATCHES_DDL,
-           "task_runs": TASK_RUNS_DDL, "file_manifest": FILE_MANIFEST_DDL}
+OPS_DDL = {
+    "publish_versions": PUBLISH_VERSIONS_DDL,
+    "pipeline_runs": PIPELINE_RUNS_DDL,
+    "published_batches": PUBLISHED_BATCHES_DDL,
+    "task_runs": TASK_RUNS_DDL,
+    "file_manifest": FILE_MANIFEST_DDL,
+}
 
 
 def ensure_ops_tables(spark, catalog: str) -> None:
@@ -89,29 +93,41 @@ def ensure_ops_tables(spark, catalog: str) -> None:
         spark.sql(ddl.format(table=fq(catalog, "ops", name)))
 
 
-def run_row(as_of_date: str, layer: str, run_id: str, status: str,
-            message: str = "") -> tuple:
+def run_row(as_of_date: str, layer: str, run_id: str, status: str, message: str = "") -> tuple:
     return (check_date(as_of_date), layer, run_id, status, message)
 
 
-def record_run(spark, catalog: str, as_of_date: str, layer: str, run_id: str,
-               status: str, message: str = "") -> None:
+def record_run(
+    spark, catalog: str, as_of_date: str, layer: str, run_id: str, status: str, message: str = ""
+) -> None:
     """Ghi 1 dòng trạng thái (append-only, giữ lịch sử mọi lần chạy để audit)."""
     df = spark.createDataFrame(
         [run_row(as_of_date, layer, run_id, status, message[:2000])],
         "as_of_date string, layer string, run_id string, status string, message string",
     )
-    (df.select(F.col("as_of_date").cast("date"), "layer", "run_id", "status",
-               F.current_timestamp().alias("started_at"),
-               F.when(F.col("status") != "RUNNING", F.current_timestamp())
-               .cast("timestamp").alias("finished_at"),
-               "message")
-     .write.format("delta").mode("append").saveAsTable(fq(catalog, "ops", "pipeline_runs")))
+    (
+        df.select(
+            F.col("as_of_date").cast("date"),
+            "layer",
+            "run_id",
+            "status",
+            F.current_timestamp().alias("started_at"),
+            F.when(F.col("status") != "RUNNING", F.current_timestamp())
+            .cast("timestamp")
+            .alias("finished_at"),
+            "message",
+        )
+        .write.format("delta")
+        .mode("append")
+        .saveAsTable(fq(catalog, "ops", "pipeline_runs"))
+    )
 
 
 # Bảng dùng để suy ra watermark lần đầu nâng cấp (đã có dữ liệu nhưng chưa có pipeline_runs)
-BOOTSTRAP = {"silver": ("silver.loan_snapshots", "as_of_date"),
-             "gold": ("gold.loan_mart_overdue_daily", "as_of_date")}
+BOOTSTRAP = {
+    "silver": ("silver.loan_snapshots", "as_of_date"),
+    "gold": ("gold.loan_mart_overdue_daily", "as_of_date"),
+}
 
 
 def gold_missing_days(spark, catalog: str) -> list[str]:
@@ -122,11 +138,15 @@ def gold_missing_days(spark, catalog: str) -> list[str]:
     t = fq(catalog, "ops", "pipeline_runs")
     if not spark.catalog.tableExists(t):
         return []
-    return [str(r[0]) for r in spark.sql(
-        f"SELECT DISTINCT s.as_of_date FROM {t} s LEFT ANTI JOIN "
-        f"(SELECT as_of_date FROM {t} WHERE layer = 'gold' AND status = 'SUCCESS') g "
-        "ON s.as_of_date = g.as_of_date "
-        "WHERE s.layer = 'silver' AND s.status = 'SUCCESS' ORDER BY s.as_of_date").collect()]
+    return [
+        str(r[0])
+        for r in spark.sql(
+            f"SELECT DISTINCT s.as_of_date FROM {t} s LEFT ANTI JOIN "
+            f"(SELECT as_of_date FROM {t} WHERE layer = 'gold' AND status = 'SUCCESS') g "
+            "ON s.as_of_date = g.as_of_date "
+            "WHERE s.layer = 'silver' AND s.status = 'SUCCESS' ORDER BY s.as_of_date"
+        ).collect()
+    ]
 
 
 def watermark(spark, catalog: str, layer: str) -> str | None:
@@ -134,8 +154,9 @@ def watermark(spark, catalog: str, layer: str) -> str | None:
         raise ValueError(f"layer không hợp lệ: {layer}")
     t = fq(catalog, "ops", "pipeline_runs")
     if spark.catalog.tableExists(t):
-        v = spark.sql(f"SELECT max(as_of_date) FROM {t} WHERE layer = '{layer}' "
-                      "AND status = 'SUCCESS'").first()[0]
+        v = spark.sql(
+            f"SELECT max(as_of_date) FROM {t} WHERE layer = '{layer}' AND status = 'SUCCESS'"
+        ).first()[0]
         if v:
             return str(v)
     table, col = BOOTSTRAP[layer]
@@ -149,19 +170,25 @@ def watermark(spark, catalog: str, layer: str) -> str | None:
 def assert_reset_allowed(catalog: str) -> None:
     """reset (drop Silver/Gold) chỉ cho dev/test. Prod phải backfill qua staging + gate."""
     if catalog.lower().endswith("_prod") or catalog.lower() == "prod":
-        raise PermissionError(f"reset=true bị cấm trên {catalog}: dùng backfill thường "
-                              "(staging -> gate -> publish), xem docs/runbook.md")
+        raise PermissionError(
+            f"reset=true bị cấm trên {catalog}: dùng backfill thường "
+            "(staging -> gate -> publish), xem docs/runbook.md"
+        )
 
 
 def assert_fresh(latest_published, today: str, max_age_days: int) -> None:
     """Batch Gold mới nhất phải trong max_age_days ngày (ML không chạy trên data cũ)."""
     if latest_published is None:
         raise RuntimeError("Chưa có batch Gold nào được publish (ops.published_batches rỗng)")
-    age = (date.fromisoformat(check_date(today))
-           - date.fromisoformat(check_date(str(latest_published)))).days
+    age = (
+        date.fromisoformat(check_date(today))
+        - date.fromisoformat(check_date(str(latest_published)))
+    ).days
     if age > max_age_days:
-        raise RuntimeError(f"Gold cũ {age} ngày (batch mới nhất {latest_published}) > "
-                           f"{max_age_days}: job daily lỗi/trễ? Dừng để không dùng dữ liệu cũ")
+        raise RuntimeError(
+            f"Gold cũ {age} ngày (batch mới nhất {latest_published}) > "
+            f"{max_age_days}: job daily lỗi/trễ? Dừng để không dùng dữ liệu cũ"
+        )
 
 
 def table_version(spark, table: str) -> int | None:
@@ -171,14 +198,21 @@ def table_version(spark, table: str) -> int | None:
     return spark.sql(f"DESCRIBE HISTORY {table} LIMIT 1").first()["version"]
 
 
-def record_versions(spark, catalog: str, run_id: str, as_of_date: str, layer: str,
-                    tables: list[str]) -> None:
+def record_versions(
+    spark, catalog: str, run_id: str, as_of_date: str, layer: str, tables: list[str]
+) -> None:
     rows = [(run_id, check_date(as_of_date), layer, t, table_version(spark, t)) for t in tables]
     if not rows:
         return
-    (spark.createDataFrame(rows, "run_id string, as_of_date string, layer string, "
-                                 "table_name string, version_before long")
-     .withColumn("as_of_date", F.col("as_of_date").cast("date"))
-     .withColumn("captured_at", F.current_timestamp())
-     .write.format("delta").mode("append").saveAsTable(fq(catalog, "ops", "publish_versions")))
-
+    (
+        spark.createDataFrame(
+            rows,
+            "run_id string, as_of_date string, layer string, "
+            "table_name string, version_before long",
+        )
+        .withColumn("as_of_date", F.col("as_of_date").cast("date"))
+        .withColumn("captured_at", F.current_timestamp())
+        .write.format("delta")
+        .mode("append")
+        .saveAsTable(fq(catalog, "ops", "publish_versions"))
+    )

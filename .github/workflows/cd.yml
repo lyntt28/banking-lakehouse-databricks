@@ -47,6 +47,7 @@ jobs:
           java-version: "17"
       - run: pip install -r requirements-dev.txt
       - run: ruff check .
+      - run: ruff format --check .
       - run: pytest -q
 
   cd-disabled:

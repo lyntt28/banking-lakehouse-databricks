@@ -17,8 +17,9 @@ class BranchFailed(RuntimeError):
         super().__init__("; ".join(f"{k}: {type(e).__name__}: {e}" for k, e in errors.items()))
 
 
-def run_branches(branches: dict[str, Callable[[], None]], parallel: bool = True,
-                 max_workers: int | None = None) -> None:
+def run_branches(
+    branches: dict[str, Callable[[], None]], parallel: bool = True, max_workers: int | None = None
+) -> None:
     """Chạy từng nhánh; parallel=False chạy tuần tự (debug / máy nhỏ).
     Sau khi MỌI nhánh dừng: 1 nhánh lỗi -> raise đúng exception gốc (giữ loại lỗi cho xử lý
     phía trên, vd LockLost); nhiều nhánh lỗi -> BranchFailed (`.errors` = lỗi từng nhánh)."""
@@ -29,12 +30,13 @@ def run_branches(branches: dict[str, Callable[[], None]], parallel: bool = True,
                 fn()
             except Exception as e:  # noqa: BLE001
                 errors[name] = e
-                break       # tuần tự: dừng ở nhánh lỗi đầu tiên như trước
+                break  # tuần tự: dừng ở nhánh lỗi đầu tiên như trước
     else:
-        with ThreadPoolExecutor(max_workers=max_workers or len(branches),
-                                thread_name_prefix="gold") as pool:
+        with ThreadPoolExecutor(
+            max_workers=max_workers or len(branches), thread_name_prefix="gold"
+        ) as pool:
             futures = {name: pool.submit(fn) for name, fn in branches.items()}
-        for name, f in futures.items():      # pool đã đóng = mọi nhánh đã xong
+        for name, f in futures.items():  # pool đã đóng = mọi nhánh đã xong
             if f.exception() is not None:
                 errors[name] = f.exception()
     if len(errors) == 1:

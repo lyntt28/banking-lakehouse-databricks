@@ -65,7 +65,7 @@ for src in SOURCES:
     # theo lịch sử -> mỗi lần đếm là 1 lần quét toàn bảng)
     n = rows_ingested(q.recentProgress)
     results.append((src.table, n))
-    shown = "?" if n is None else f"{n:,}"     # None: stream không báo số dòng
+    shown = "?" if n is None else f"{n:,}"  # None: stream không báo số dòng
     print(f"{target:<45} {shown:>10} new rows")
 
 # COMMAND ----------
@@ -73,9 +73,11 @@ for src in SOURCES:
 # Kiểm tra: số dòng theo bảng và theo ngày
 display(spark.createDataFrame(results, "table string, new_rows long"))
 # 7 ngày gần nhất của loans (lọc theo _as_of_date: không quét toàn bộ lịch sử)
-display(spark.sql(f"""
+display(
+    spark.sql(f"""
   SELECT _as_of_date, count(*) AS rows, count(DISTINCT _source_file) AS files
   FROM {catalog}.bronze.loans
   WHERE _as_of_date >= (SELECT max(_as_of_date) FROM {catalog}.bronze.loans) - INTERVAL 7 DAYS
   GROUP BY _as_of_date ORDER BY _as_of_date
-"""))
+""")
+)

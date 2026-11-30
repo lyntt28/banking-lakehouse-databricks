@@ -24,8 +24,11 @@ def list_tables(spark, schema: str) -> list[str]:
 
     Bỏ temp view của session: cột đầu (schema: `namespace` / `database` tuỳ bản Spark) rỗng.
     Không chỉ dựa vào isTemporary: với DeltaCatalog, temp view vẫn trả isTemporary=False."""
-    return sorted(r.tableName for r in spark.sql(f"SHOW TABLES IN {schema}").collect()
-                  if r[0] and not r.isTemporary)
+    return sorted(
+        r.tableName
+        for r in spark.sql(f"SHOW TABLES IN {schema}").collect()
+        if r[0] and not r.isTemporary
+    )
 
 
 def merge_upsert(df: DataFrame, target: str, key: list[str], insert_only: bool = False) -> None:
@@ -49,19 +52,22 @@ def overwrite_date(df: DataFrame, target: str, date_col: str, as_of_date: str) -
     if not table_exists(spark, target):
         df.write.format("delta").saveAsTable(target)
         return
-    (df.write.format("delta").mode("overwrite")
-     .option("replaceWhere", f"{date_col} = DATE'{as_of_date}'")
-     .option("mergeSchema", "true")   # mart thêm cột mới không làm hỏng bảng đã có
-     .saveAsTable(target))
+    (
+        df.write.format("delta")
+        .mode("overwrite")
+        .option("replaceWhere", f"{date_col} = DATE'{as_of_date}'")
+        .option("mergeSchema", "true")  # mart thêm cột mới không làm hỏng bảng đã có
+        .saveAsTable(target)
+    )
 
 
 def overwrite(df: DataFrame, target: str) -> None:
-    df.write.format("delta").mode("overwrite").option("overwriteSchema", "true") \
-        .saveAsTable(target)
+    df.write.format("delta").mode("overwrite").option("overwriteSchema", "true").saveAsTable(target)
 
 
-def scd2_upsert(df: DataFrame, target: str, key: str, tracked: list[str],
-                effective_date: str) -> None:
+def scd2_upsert(
+    df: DataFrame, target: str, key: str, tracked: list[str], effective_date: str
+) -> None:
     """SCD2 vào target; lần đầu tạo bảng rỗng có cột kỹ thuật rồi MERGE như mọi lần."""
     from pyspark.sql import functions as F
 
@@ -69,10 +75,13 @@ def scd2_upsert(df: DataFrame, target: str, key: str, tracked: list[str],
     if not table_exists(spark, target):
         from lakehouse.common.scd2 import add_row_hash
 
-        empty = (add_row_hash(df, tracked).limit(0)
-                 .withColumn("valid_from", F.lit(None).cast("date"))
-                 .withColumn("valid_to", F.lit(None).cast("date"))
-                 .withColumn("is_current", F.lit(None).cast("boolean")))
+        empty = (
+            add_row_hash(df, tracked)
+            .limit(0)
+            .withColumn("valid_from", F.lit(None).cast("date"))
+            .withColumn("valid_to", F.lit(None).cast("date"))
+            .withColumn("is_current", F.lit(None).cast("boolean"))
+        )
         empty.write.format("delta").saveAsTable(target)
     effective_date = check_date(effective_date)
     current = spark.table(target).filter("is_current")

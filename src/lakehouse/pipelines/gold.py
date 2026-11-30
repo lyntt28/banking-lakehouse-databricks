@@ -36,9 +36,21 @@ from lakehouse.pipelines import gold_steps as steps
 from lakehouse.pipelines.gold_steps import GateFailed, as_money, gate_errors
 
 # GateFailed / as_money / gate_errors định nghĩa ở gold_steps, xuất lại ở đây cho người gọi.
-__all__ = ["PUBLISHED_TABLES", "GateFailed", "GoldConfig", "NotReproducible", "PublishState",
-           "ServingViewsInvalid", "as_money", "assert_reproducible", "build_and_publish",
-           "gate_errors", "pending_days", "run", "run_day"]
+__all__ = [
+    "PUBLISHED_TABLES",
+    "GateFailed",
+    "GoldConfig",
+    "NotReproducible",
+    "PublishState",
+    "ServingViewsInvalid",
+    "as_money",
+    "assert_reproducible",
+    "build_and_publish",
+    "gate_errors",
+    "pending_days",
+    "run",
+    "run_day",
+]
 
 
 @dataclass(frozen=True)
@@ -65,6 +77,7 @@ class NotReproducible(RuntimeError):
 @dataclass
 class PublishState:
     """Trạng thái publish, để `run` biết lỗi xảy ra trước hay sau khi kích hoạt batch."""
+
     activated: bool = False
 
 
@@ -81,15 +94,18 @@ def assert_reproducible(day: str, silver_watermark: str | None) -> None:
     if silver_watermark is None or day > silver_watermark:
         raise NotReproducible(
             f"Không dựng Gold {day}: Silver chưa SUCCESS ngày này (Silver đang ở "
-            f"{silver_watermark or 'chưa có ngày nào'}). Chạy Silver ngày {day} trước")
+            f"{silver_watermark or 'chưa có ngày nào'}). Chạy Silver ngày {day} trước"
+        )
     if day < silver_watermark:
         raise NotReproducible(
             f"Không dựng Gold {day}: Silver đã ở {silver_watermark}. Dựng lại ngày cũ = replay "
-            "Silver + Gold từ ngày đó (dev/test: 05_backfill reset=true), xem docs/runbook.md")
+            "Silver + Gold từ ngày đó (dev/test: 05_backfill reset=true), xem docs/runbook.md"
+        )
 
 
-def serving_view_errors(expected: list[str], present: list[str],
-                        broken: dict[str, str]) -> list[str]:
+def serving_view_errors(
+    expected: list[str], present: list[str], broken: dict[str, str]
+) -> list[str]:
     errors = [f"thiếu view gold_serving.{t}" for t in expected if t not in present]
     errors += [f"view gold_serving.{t} lỗi: {e}" for t, e in broken.items()]
     return errors
@@ -106,14 +122,23 @@ def pending_days(spark: SparkSession, cfg: GoldConfig) -> list[str]:
         return [check_date(cfg.as_of_date)]
     wm = watermark(spark, cfg.catalog, "gold")
     cond = f"AND as_of_date > DATE'{check_date(wm)}'" if wm else ""
-    return [str(r[0]) for r in spark.sql(
-        f"SELECT DISTINCT as_of_date FROM {cfg.t('ops', 'pipeline_runs')} "
-        f"WHERE layer = 'silver' AND status = 'SUCCESS' {cond} ORDER BY as_of_date").collect()]
+    return [
+        str(r[0])
+        for r in spark.sql(
+            f"SELECT DISTINCT as_of_date FROM {cfg.t('ops', 'pipeline_runs')} "
+            f"WHERE layer = 'silver' AND status = 'SUCCESS' {cond} ORDER BY as_of_date"
+        ).collect()
+    ]
 
 
 # ---------------------------------------------------------------- 1 ngày: build -> activate
-def build_and_publish(spark: SparkSession, cfg: GoldConfig, day_s: str,
-                      rec: StepRecorder, state: PublishState | None = None) -> dict:
+def build_and_publish(
+    spark: SparkSession,
+    cfg: GoldConfig,
+    day_s: str,
+    rec: StepRecorder,
+    state: PublishState | None = None,
+) -> dict:
     state = state if state is not None else PublishState()
     ctx = steps.DayContext(spark, cfg.catalog, day_s, rec.run_id)
 
@@ -126,20 +151,28 @@ def build_and_publish(spark: SparkSession, cfg: GoldConfig, day_s: str,
         log("gold_gate", as_of_date=day_s, run_id=rec.run_id, **checks)
 
     with rec.step("gold:publish") as s:
-        ensure_held(spark, cfg.catalog)   # mất khoá ghi -> dừng trước khi ghi Gold
-        record_versions(spark, cfg.catalog, rec.run_id, day_s, "gold",
-                        [cfg.t("gold", t) for t in PUBLISHED_TABLES])
+        ensure_held(spark, cfg.catalog)  # mất khoá ghi -> dừng trước khi ghi Gold
+        record_versions(
+            spark,
+            cfg.catalog,
+            rec.run_id,
+            day_s,
+            "gold",
+            [cfg.t("gold", t) for t in PUBLISHED_TABLES],
+        )
         steps.publish_dims(ctx, st)
         # 3 nhánh ghi bảng khác nhau -> chạy song song được. Lần đầu (bảng Gold chưa có) chạy
         # tuần tự: tạo bảng đồng thời trên metastore dễ đụng nhau (bảng mới schema rỗng).
         all_exist = all(ctx.gold_exists(t) for t in PUBLISHED_TABLES)
-        run_branches({name: (lambda fn=fn: fn(ctx, st)) for name, fn in steps.BRANCHES.items()},
-                     parallel=cfg.parallel and all_exist)
+        run_branches(
+            {name: (lambda fn=fn: fn(ctx, st)) for name, fn in steps.BRANCHES.items()},
+            parallel=cfg.parallel and all_exist,
+        )
         if mismatch := publish_mismatch(ctx.written):
             raise RuntimeError(f"Publish lệch danh mục control/gold_tables.py: {mismatch}")
         s.rows_out = st.n_fact_loan
 
-        ensure_held(spark, cfg.catalog)   # mất khoá giữa chừng -> KHÔNG kích hoạt (rollback)
+        ensure_held(spark, cfg.catalog)  # mất khoá giữa chừng -> KHÔNG kích hoạt (rollback)
         # Câu lệnh CUỐI của bước publish; mọi lỗi sau đây không được rollback Gold.
         steps.activate(ctx, checks)
         state.activated = True
@@ -163,8 +196,7 @@ def refresh_serving_views(spark: SparkSession, cfg: GoldConfig) -> list[str]:
     return views.changed
 
 
-def _after_activation(spark: SparkSession, cfg: GoldConfig, day: str,
-                      rec: StepRecorder) -> None:
+def _after_activation(spark: SparkSession, cfg: GoldConfig, day: str, rec: StepRecorder) -> None:
     """Dọn batch cũ + view. Lỗi dọn dẹp không làm sai dữ liệu người đọc thấy -> chỉ ghi log
     (lần chạy sau dọn tiếp); lỗi view -> raise (người đọc có thể không thấy cột / bảng mới).
     Cả 2 bước ghi vào ops.task_runs như mọi bước khác."""
@@ -177,8 +209,15 @@ def _after_activation(spark: SparkSession, cfg: GoldConfig, day: str,
         s.rows_out = len(refresh_serving_views(spark, cfg))
 
 
-def _record_failure(spark: SparkSession, cfg: GoldConfig, day: str, rec: StepRecorder,
-                    msg: str, event: str, **fields) -> None:
+def _record_failure(
+    spark: SparkSession,
+    cfg: GoldConfig,
+    day: str,
+    rec: StepRecorder,
+    msg: str,
+    event: str,
+    **fields,
+) -> None:
     rec.flush(spark, cfg.t("ops", "task_runs"))
     record_run(spark, cfg.catalog, day, "gold", rec.run_id, "FAILED", msg)
     log(event, as_of_date=day, run_id=rec.run_id, **fields)
@@ -196,15 +235,17 @@ def run_day(spark: SparkSession, cfg: GoldConfig, day: str) -> None:
         # -> hỏi lại con trỏ, không tin riêng biến state.activated
         activated = state.activated or sv.is_activated(spark, cfg.catalog, rec.run_id)
         msg = f"{type(e).__name__}: {e}" + rollback_after_failure(
-            spark, cfg.catalog, "gold", day, rec.run_id, activated)
-        _record_failure(spark, cfg, day, rec, msg, "gold_failed", activated=activated,
-                        error=str(e))
+            spark, cfg.catalog, "gold", day, rec.run_id, activated
+        )
+        _record_failure(spark, cfg, day, rec, msg, "gold_failed", activated=activated, error=str(e))
         raise
     try:
         _after_activation(spark, cfg, day, rec)
     except Exception as e:
-        msg = (f"{type(e).__name__}: {e} | batch ĐÃ kích hoạt, view gold_serving cần sửa "
-               "rồi chạy 03_gold/02_dashboard_views")
+        msg = (
+            f"{type(e).__name__}: {e} | batch ĐÃ kích hoạt, view gold_serving cần sửa "
+            "rồi chạy 03_gold/02_dashboard_views"
+        )
         _record_failure(spark, cfg, day, rec, msg, "gold_serving_views_failed", error=str(e))
         raise
     rec.flush(spark, cfg.t("ops", "task_runs"))

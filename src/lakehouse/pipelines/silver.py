@@ -59,7 +59,7 @@ TZ = ZoneInfo("Asia/Ho_Chi_Minh")
 @dataclass(frozen=True)
 class SilverConfig:
     catalog: str
-    as_of_date: str = ""        # trống = mọi ngày sau watermark
+    as_of_date: str = ""  # trống = mọi ngày sau watermark
     max_fail_pct: float = 5.0
     # lịch: trước daily_from chỉ đòi snapshot cuối tháng (lịch sử); trống = tự suy ra
     daily_from: str = ""
@@ -67,7 +67,7 @@ class SilverConfig:
     # có file của hôm qua; thiếu trước sla_hour (giờ VN) -> WAITING, quá giờ -> FAILED
     expected_lag_days: int | None = None
     sla_hour: int = 9
-    now: str = ""               # giờ hiện tại (ISO, giờ VN) - chỉ để test; trống = giờ thật
+    now: str = ""  # giờ hiện tại (ISO, giờ VN) - chỉ để test; trống = giờ thật
     # kiểm tra các bảng cùng tầng khoá ngoại song song (và 3 nhánh Gold, xem daily.py).
     # MẶC ĐỊNH TẮT như GoldConfig.parallel: bật sau khi đo trên Databricks.
     parallel: bool = False
@@ -123,8 +123,10 @@ def ensure_tables(spark: SparkSession, cfg: SilverConfig) -> None:
     if "as_of_date" not in spark.table(quarantine).columns:
         # bảng tạo trước khi có cột as_of_date: thêm cột, suy ngày từ thư mục file nguồn (1 lần)
         spark.sql(f"ALTER TABLE {quarantine} ADD COLUMNS (as_of_date DATE)")
-        spark.sql(f"UPDATE {quarantine} SET as_of_date = to_date(regexp_extract("
-                  "_source_file, 'as_of_date=([0-9]{4}-[0-9]{2}-[0-9]{2})', 1))")
+        spark.sql(
+            f"UPDATE {quarantine} SET as_of_date = to_date(regexp_extract("
+            "_source_file, 'as_of_date=([0-9]{4}-[0-9]{2}-[0-9]{2})', 1))"
+        )
 
 
 # ---------------------------------------------------------------- quy tắc (thuần Python)
@@ -147,30 +149,52 @@ def reconciliation_ok(n_bronze: int, n_valid: int, n_quarantine: int, res: Silve
 
 # ---------------------------------------------------------------- 1) manifest
 def bronze_for_day(spark: SparkSession, cfg: SilverConfig, day: str) -> dict[str, DataFrame]:
-    return {name: spark.table(cfg.t("bronze", TABLES[name].bronze))
-            .filter(F.col("_as_of_date") == F.lit(day).cast("date")) for name in ORDER}
+    return {
+        name: spark.table(cfg.t("bronze", TABLES[name].bronze)).filter(
+            F.col("_as_of_date") == F.lit(day).cast("date")
+        )
+        for name in ORDER
+    }
 
 
 def build_manifest(spark: SparkSession, bronze: dict[str, DataFrame], day: str) -> DataFrame:
     rows = []
     for name, df in bronze.items():
-        stats = (df.groupBy("_source_file").agg(F.count("*").alias("n"),
-                                                F.min("_load_ts").alias("ts")).collect())
+        stats = (
+            df.groupBy("_source_file")
+            .agg(F.count("*").alias("n"), F.min("_load_ts").alias("ts"))
+            .collect()
+        )
         files = sorted(r["_source_file"] for r in stats)
         n = sum(r["n"] for r in stats)
         first = min((r["ts"] for r in stats if r["ts"] is not None), default=None)
-        rows.append((day, name, name in required_tables(ORDER),
-                     manifest_status(name, files, ORDER), len(files), n, files, first))
-    return (spark.createDataFrame(
-        rows, "as_of_date string, table_name string, required boolean, status string, "
-              "file_count long, rows long, source_files array<string>, "
-              "first_loaded_at timestamp")
+        rows.append(
+            (
+                day,
+                name,
+                name in required_tables(ORDER),
+                manifest_status(name, files, ORDER),
+                len(files),
+                n,
+                files,
+                first,
+            )
+        )
+    return (
+        spark.createDataFrame(
+            rows,
+            "as_of_date string, table_name string, required boolean, status string, "
+            "file_count long, rows long, source_files array<string>, "
+            "first_loaded_at timestamp",
+        )
         .withColumn("as_of_date", F.col("as_of_date").cast("date"))
-        .withColumn("checked_at", F.current_timestamp()))
+        .withColumn("checked_at", F.current_timestamp())
+    )
 
 
-def check_manifest(spark: SparkSession, cfg: SilverConfig, bronze: dict[str, DataFrame],
-                   day: str) -> dict[str, int]:
+def check_manifest(
+    spark: SparkSession, cfg: SilverConfig, bronze: dict[str, DataFrame], day: str
+) -> dict[str, int]:
     """Ghi ops.file_manifest; thiếu / chưa đủ file -> SourceFilesMissing. Trả về số dòng
     bronze của từng bảng."""
     manifest = build_manifest(spark, bronze, day)
@@ -180,11 +204,14 @@ def check_manifest(spark: SparkSession, cfg: SilverConfig, bronze: dict[str, Dat
     if missing := missing_tables(counts, ORDER):
         raise SourceFilesMissing(f"{day}: thiếu file nguồn {missing} (chờ file về)")
     files = {r.table_name: r.source_files for r in rows}
-    partial = {t: missing_file_groups(t, files[t])
-               for t in incomplete_tables({r.table_name: r.status for r in rows})}
+    partial = {
+        t: missing_file_groups(t, files[t])
+        for t in incomplete_tables({r.table_name: r.status for r in rows})
+    }
     if partial:
-        raise SourceFilesMissing(f"{day}: file nguồn chưa đủ theo data contract {partial} "
-                                 "(chờ nguồn gửi đủ)")
+        raise SourceFilesMissing(
+            f"{day}: file nguồn chưa đủ theo data contract {partial} (chờ nguồn gửi đủ)"
+        )
     return counts
 
 
@@ -193,13 +220,14 @@ def check_manifest(spark: SparkSession, cfg: SilverConfig, bronze: dict[str, Dat
 class TableCheck:
     name: str
     n_bronze: int
-    n_valid: int            # số dòng đã ghi vào silver_stage
+    n_valid: int  # số dòng đã ghi vào silver_stage
     result: SilverResult
-    summary: DataFrame      # kết quả từng rule DQ (DataFrame nhỏ, dữ liệu đã ở driver)
+    summary: DataFrame  # kết quả từng rule DQ (DataFrame nhỏ, dữ liệu đã ở driver)
 
 
-def _ref_keys(spark: SparkSession, cfg: SilverConfig, table: str,
-              checked: dict[str, TableCheck]) -> DataFrame:
+def _ref_keys(
+    spark: SparkSession, cfg: SilverConfig, table: str, checked: dict[str, TableCheck]
+) -> DataFrame:
     """Khóa tham chiếu cho FK = khóa đã có ở silver + khóa xuất hiện trong lô hôm nay."""
     col = TABLES[table].key[0]
     target = cfg.t("silver", table)
@@ -210,8 +238,14 @@ def _ref_keys(spark: SparkSession, cfg: SilverConfig, table: str,
     return keys.distinct()
 
 
-def check_table(spark: SparkSession, cfg: SilverConfig, name: str, bronze: DataFrame,
-                n_bronze: int, checked: dict[str, TableCheck]) -> TableCheck:
+def check_table(
+    spark: SparkSession,
+    cfg: SilverConfig,
+    name: str,
+    bronze: DataFrame,
+    n_bronze: int,
+    checked: dict[str, TableCheck],
+) -> TableCheck:
     """Ép kiểu + DQ 1 bảng, ghi bản ứng viên vào silver_stage (đóng băng kết quả)."""
     spec = TABLES[name]
     ref = _ref_keys(spark, cfg, spec.fk[1], checked) if spec.fk else None
@@ -222,9 +256,14 @@ def check_table(spark: SparkSession, cfg: SilverConfig, name: str, bronze: DataF
     return TableCheck(name, n_bronze, spark.table(stage).count(), res, summary)
 
 
-def check_tables(spark: SparkSession, cfg: SilverConfig, bronze: dict[str, DataFrame],
-                 counts: dict[str, int], rec: StepRecorder,
-                 checked: dict[str, TableCheck]) -> None:
+def check_tables(
+    spark: SparkSession,
+    cfg: SilverConfig,
+    bronze: dict[str, DataFrame],
+    counts: dict[str, int],
+    rec: StepRecorder,
+    checked: dict[str, TableCheck],
+) -> None:
     """Kiểm tra mọi bảng có dữ liệu trong ngày, theo tầng khoá ngoại. Kết quả điền vào
     `checked` (cả khi 1 bảng lỗi giữa chừng, các bảng đã xong vẫn có mặt)."""
 
@@ -235,6 +274,7 @@ def check_tables(spark: SparkSession, cfg: SilverConfig, bronze: dict[str, DataF
                 tc = check_table(spark, cfg, name, bronze[name], counts[name], checked)
                 s.rows_out = tc.n_valid
             checked[name] = tc
+
         return go
 
     for level in dependency_levels(ORDER, TABLES):
@@ -248,32 +288,49 @@ def check_tables(spark: SparkSession, cfg: SilverConfig, bronze: dict[str, DataF
 
 
 # ---------------------------------------------------------------- 3) ghi kết quả DQ
-def record_dq(spark: SparkSession, cfg: SilverConfig, day: str, run_id: str,
-              checked: dict[str, TableCheck]) -> dict[str, int]:
+def record_dq(
+    spark: SparkSession, cfg: SilverConfig, day: str, run_id: str, checked: dict[str, TableCheck]
+) -> dict[str, int]:
     """Ghi kết quả rule + bản ghi cách ly của cả ngày (thay bản của lần chạy trước cùng ngày).
     Trả về số dòng cách ly từng bảng, đếm từ bảng đã ghi."""
     if not checked:
         return {}
     tables = [checked[n] for n in ORDER if n in checked]
     summaries = reduce(DataFrame.unionByName, [tc.summary for tc in tables])
-    (summaries.select(F.lit(run_id).alias("run_id"), F.current_timestamp().alias("run_ts"), "*")
-     .write.format("delta").mode("append").saveAsTable(cfg.t("ops", "dq_results")))
+    (
+        summaries.select(F.lit(run_id).alias("run_id"), F.current_timestamp().alias("run_ts"), "*")
+        .write.format("delta")
+        .mode("append")
+        .saveAsTable(cfg.t("ops", "dq_results"))
+    )
 
-    quarantine = reduce(DataFrame.unionByName, [
-        quarantine_records(tc.result.quarantine, tc.name, run_id) for tc in tables])
+    quarantine = reduce(
+        DataFrame.unionByName,
+        [quarantine_records(tc.result.quarantine, tc.name, run_id) for tc in tables],
+    )
     target = cfg.t("ops", "dq_quarantine")
-    overwrite_date(quarantine.withColumn("as_of_date", F.lit(day).cast("date")), target,
-                   "as_of_date", day)
-    n_quarantine = {r.table_name: r.n for r in spark.table(target)
-                    .filter((F.col("as_of_date") == F.lit(day).cast("date"))
-                            & (F.col("run_id") == run_id))
-                    .groupBy("table_name").agg(F.count("*").alias("n")).collect()}
+    overwrite_date(
+        quarantine.withColumn("as_of_date", F.lit(day).cast("date")), target, "as_of_date", day
+    )
+    n_quarantine = {
+        r.table_name: r.n
+        for r in spark.table(target)
+        .filter((F.col("as_of_date") == F.lit(day).cast("date")) & (F.col("run_id") == run_id))
+        .groupBy("table_name")
+        .agg(F.count("*").alias("n"))
+        .collect()
+    }
     return {tc.name: n_quarantine.get(tc.name, 0) for tc in tables}
 
 
 # ---------------------------------------------------------------- 4) gate
-def gate(cfg: SilverConfig, day: str, run_id: str, checked: dict[str, TableCheck],
-         n_quarantine: dict[str, int]) -> list[tuple]:
+def gate(
+    cfg: SilverConfig,
+    day: str,
+    run_id: str,
+    checked: dict[str, TableCheck],
+    n_quarantine: dict[str, int],
+) -> list[tuple]:
     """Ngưỡng DQ từng rule rồi đối soát số dòng, theo thứ tự ORDER (lỗi đầu tiên dừng ngày).
     Trả về báo cáo (bảng, bronze, silver, quarantine, trùng, khớp)."""
     report = []
@@ -282,18 +339,20 @@ def gate(cfg: SilverConfig, day: str, run_id: str, checked: dict[str, TableCheck
         res = tc.result
         breached = breached_rules(tc.summary, TABLES[name].dq_rules, cfg.max_fail_pct)
         if breached:
-            raise DQGateFailed(f"DQ gate: {name} vượt ngưỡng: {'; '.join(breached)} "
-                               f"(run_id={run_id}, xem ops.dq_results)")
+            raise DQGateFailed(
+                f"DQ gate: {name} vượt ngưỡng: {'; '.join(breached)} "
+                f"(run_id={run_id}, xem ops.dq_results)"
+            )
         n_quar = n_quarantine[name]
         ok = reconciliation_ok(tc.n_bronze, tc.n_valid, n_quar, res)
         report.append((name, tc.n_bronze, tc.n_valid, n_quar, res.exact_dupes, ok))
         if res.superseded:
-            log("file_superseded", table=name, as_of_date=day, run_id=run_id,
-                rows=res.superseded)
+            log("file_superseded", table=name, as_of_date=day, run_id=run_id, rows=res.superseded)
         if not ok:
             raise ReconciliationFailed(
                 f"Đối soát lệch {name}: bronze={tc.n_bronze} silver={tc.n_valid} "
-                f"quarantine={n_quar} dupes={res.exact_dupes} superseded={res.superseded}")
+                f"quarantine={n_quar} dupes={res.exact_dupes} superseded={res.superseded}"
+            )
     return report
 
 
@@ -306,20 +365,21 @@ def write_silver(valid: DataFrame, spec: SilverTable, target: str, day: str) -> 
         overwrite_date(valid, target, spec.key[0], day)
     elif spec.write_mode in ("merge", "append"):
         merge_upsert(valid, target, spec.key, insert_only=spec.write_mode == "append")
-    else:   # SilverTable đã kiểm tra write_mode; nhánh này chặn code thêm mode mà quên ở đây
+    else:  # SilverTable đã kiểm tra write_mode; nhánh này chặn code thêm mode mà quên ở đây
         raise ValueError(f"{spec.name}: write_mode {spec.write_mode!r} chưa được hỗ trợ")
 
 
-def publish(spark: SparkSession, cfg: SilverConfig, day: str, run_id: str,
-            tables: list[str]) -> None:
+def publish(
+    spark: SparkSession, cfg: SilverConfig, day: str, run_id: str, tables: list[str]
+) -> None:
     """silver_stage -> silver. Lưu version Delta trước khi ghi để RESTORE được nếu lỗi hạ tầng
     giữa chừng (ops.publish_versions, incident runbook)."""
-    ensure_held(spark, cfg.catalog)   # mất khoá ghi -> dừng trước khi ghi Silver
-    record_versions(spark, cfg.catalog, run_id, day, "silver",
-                    [cfg.t("silver", n) for n in tables])
+    ensure_held(spark, cfg.catalog)  # mất khoá ghi -> dừng trước khi ghi Silver
+    record_versions(spark, cfg.catalog, run_id, day, "silver", [cfg.t("silver", n) for n in tables])
     for name in tables:
-        write_silver(spark.table(cfg.t("silver_stage", name)), TABLES[name],
-                     cfg.t("silver", name), day)
+        write_silver(
+            spark.table(cfg.t("silver_stage", name)), TABLES[name], cfg.t("silver", name), day
+        )
 
 
 # ---------------------------------------------------------------- 1 ngày
@@ -348,8 +408,14 @@ def process_day(spark: SparkSession, cfg: SilverConfig, day: str, rec: StepRecor
     return report
 
 
-def _record_end(spark: SparkSession, cfg: SilverConfig, day: str, rec: StepRecorder,
-                status: str, message: str = "") -> None:
+def _record_end(
+    spark: SparkSession,
+    cfg: SilverConfig,
+    day: str,
+    rec: StepRecorder,
+    status: str,
+    message: str = "",
+) -> None:
     rec.flush(spark, cfg.t("ops", "task_runs"))
     record_run(spark, cfg.catalog, day, "silver", rec.run_id, status, message)
 
@@ -362,8 +428,11 @@ def run_day(spark: SparkSession, cfg: SilverConfig, day: str) -> bool:
     try:
         process_day(spark, cfg, day, rec)
     except SourceFilesMissing as e:
-        if cfg.expected_lag_days is not None and missing_status(
-                day, cfg.now_local(), cfg.expected_lag_days, cfg.sla_hour) == "WAITING":
+        if (
+            cfg.expected_lag_days is not None
+            and missing_status(day, cfg.now_local(), cfg.expected_lag_days, cfg.sla_hour)
+            == "WAITING"
+        ):
             # chưa tới hạn SLA: chờ file về, không báo lỗi; lần chạy sau xử lý tiếp
             _record_end(spark, cfg, day, rec, "WAITING", str(e))
             log("silver_waiting", as_of_date=day, run_id=rec.run_id, error=str(e))
@@ -376,7 +445,8 @@ def run_day(spark: SparkSession, cfg: SilverConfig, day: str) -> bool:
         # version trước publish -> Silver không trộn ngày mới / cũ giữa các bảng.
         # Chỉ RESTORE khi còn giữ khoá ghi (safe_rollback).
         msg = f"{type(e).__name__}: {e}" + rollback_after_failure(
-            spark, cfg.catalog, "silver", day, rec.run_id)
+            spark, cfg.catalog, "silver", day, rec.run_id
+        )
         _record_end(spark, cfg, day, rec, "FAILED", msg)
         log("silver_failed", as_of_date=day, run_id=rec.run_id, error=str(e))
         raise
@@ -394,18 +464,27 @@ def run(spark: SparkSession, cfg: SilverConfig) -> list[str]:
 
 def _run(spark: SparkSession, cfg: SilverConfig) -> list[str]:
     ensure_tables(spark, cfg)
-    bronze_dates = [r[0] for r in spark.table(cfg.t("bronze", "loans"))
-                    .select("_as_of_date").distinct().collect()]
+    bronze_dates = [
+        r[0]
+        for r in spark.table(cfg.t("bronze", "loans")).select("_as_of_date").distinct().collect()
+    ]
     wm = watermark(spark, cfg.catalog, "silver")
     if cfg.as_of_date and wm and cfg.as_of_date < wm:
-        raise OutOfOrder(f"Silver đã ở {wm}: không chạy lại {cfg.as_of_date} (sẽ ghi đè snapshot "
-                         "mới bằng snapshot cũ). Dựng lại = replay từ ngày đó, xem runbook")
-    days = pending_dates(bronze_dates, wm, cfg.as_of_date or None,
-                         daily_from=cfg.daily_from or None, expected_until=cfg.expected_until())
+        raise OutOfOrder(
+            f"Silver đã ở {wm}: không chạy lại {cfg.as_of_date} (sẽ ghi đè snapshot "
+            "mới bằng snapshot cũ). Dựng lại = replay từ ngày đó, xem runbook"
+        )
+    days = pending_dates(
+        bronze_dates,
+        wm,
+        cfg.as_of_date or None,
+        daily_from=cfg.daily_from or None,
+        expected_until=cfg.expected_until(),
+    )
     log("silver_pending", catalog=cfg.catalog, days=days)
     done = []
     for day in days:
         if not run_day(spark, cfg, day):
-            break       # WAITING: dừng ở ngày thiếu file, không nhảy qua
-        done.append(day)   # ngày sau chỉ chạy khi ngày trước SUCCESS (SCD2 cần đúng thứ tự)
+            break  # WAITING: dừng ở ngày thiếu file, không nhảy qua
+        done.append(day)  # ngày sau chỉ chạy khi ngày trước SUCCESS (SCD2 cần đúng thứ tự)
     return done

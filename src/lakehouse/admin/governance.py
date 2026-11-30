@@ -28,46 +28,76 @@ from dataclasses import dataclass
 from lakehouse.bi.dashboard_views import VIEWS
 
 GROUPS = ["bank_admins", "data_engineers", "risk_analysts", "branch_users"]
-PII_READERS = ["bank_admins", "data_engineers"]      # thấy dữ liệu gốc
+PII_READERS = ["bank_admins", "data_engineers"]  # thấy dữ liệu gốc
 ALL_BRANCHES = ["bank_admins", "data_engineers", "risk_analysts"]
 
 # schema -> {group: [privileges]}
 SCHEMA_GRANTS: dict[str, dict[str, list[str]]] = {
     "landing": {"data_engineers": ["USE SCHEMA", "READ VOLUME", "WRITE VOLUME"]},
     "bronze": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"]},
-    "silver": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
-               "risk_analysts": ["USE SCHEMA", "SELECT"]},
+    "silver": {
+        "data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
+        "risk_analysts": ["USE SCHEMA", "SELECT"],
+    },
     # risk_analysts: chỉ USE SCHEMA để đọc view dashboard gold.v_* (cấp theo view bên dưới)
-    "gold": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
-             "risk_analysts": ["USE SCHEMA"]},
+    "gold": {
+        "data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
+        "risk_analysts": ["USE SCHEMA"],
+    },
     # view batch đang dùng (lakehouse.control.serving): dashboard / người đọc chỉ đọc ở đây
-    "gold_serving": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
-                     "risk_analysts": ["USE SCHEMA", "SELECT"],
-                     "branch_users": ["USE SCHEMA"]},
+    "gold_serving": {
+        "data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
+        "risk_analysts": ["USE SCHEMA", "SELECT"],
+        "branch_users": ["USE SCHEMA"],
+    },
     "silver_stage": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"]},
     "gold_stage": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"]},
-    "ops": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE",
-                               "READ VOLUME", "WRITE VOLUME"],
-            "risk_analysts": ["USE SCHEMA"]},
+    "ops": {
+        "data_engineers": [
+            "USE SCHEMA",
+            "SELECT",
+            "MODIFY",
+            "CREATE TABLE",
+            "READ VOLUME",
+            "WRITE VOLUME",
+        ],
+        "risk_analysts": ["USE SCHEMA"],
+    },
 }
 
 # bảng nhạy cảm: không nhóm đọc giới hạn nào được cấp (kiểm tra bằng test)
 RESTRICTED_TABLES = ["ops.dq_quarantine", "ops.user_branch"]
 
 # bảng gold có cột branchnbr -> lọc dòng theo chi nhánh cho branch_users
-BRANCH_FILTERED = ["gold.loan_fact_daily", "gold.core_fact_transaction", "gold.dim_customer",
-                   "gold.loan_mart_overdue_daily", "gold.dep_mart_daily",
-                   "gold.cust_mart_360", "gold.card_mart_kpi_daily",
-                   "gold.fact_deposit_daily", "gold.fact_card_daily",
-                   "gold.fact_card_transaction", "gold.dim_card"]
+BRANCH_FILTERED = [
+    "gold.loan_fact_daily",
+    "gold.core_fact_transaction",
+    "gold.dim_customer",
+    "gold.loan_mart_overdue_daily",
+    "gold.dep_mart_daily",
+    "gold.cust_mart_360",
+    "gold.card_mart_kpi_daily",
+    "gold.fact_deposit_daily",
+    "gold.fact_card_daily",
+    "gold.fact_card_transaction",
+    "gold.dim_card",
+]
 
 # group -> bảng được SELECT (cấp theo bảng)
 TABLE_GRANTS: dict[str, list[str]] = {
-    "risk_analysts": ["ops.dq_results", "ops.recon_card_kpi", "ops.recon_deposit",
-                      "ops.pipeline_runs", "ops.published_batches", "ops.task_runs",
-                      "ops.file_manifest"],
-    "branch_users": [t.replace("gold.", "gold_serving.", 1) for t in BRANCH_FILTERED
-                     + ["gold.dim_date", "gold.dim_branch", "gold.dim_product"]],
+    "risk_analysts": [
+        "ops.dq_results",
+        "ops.recon_card_kpi",
+        "ops.recon_deposit",
+        "ops.pipeline_runs",
+        "ops.published_batches",
+        "ops.task_runs",
+        "ops.file_manifest",
+    ],
+    "branch_users": [
+        t.replace("gold.", "gold_serving.", 1)
+        for t in BRANCH_FILTERED + ["gold.dim_date", "gold.dim_branch", "gold.dim_product"]
+    ],
 }
 # view dashboard (lakehouse.bi.dashboard_views) nằm ở schema gold nhưng đọc gold_serving
 TABLE_GRANTS["risk_analysts"] += [f"gold.{name}" for _, _, name, _, _ in VIEWS]
@@ -84,46 +114,70 @@ TABLE_REVOKES: dict[str, list[str]] = {
 
 @dataclass(frozen=True)
 class Mask:
-    function: str       # tên hàm trong schema ops
-    dtype: str          # kiểu dữ liệu của cột
-    masked: str         # biểu thức SQL trên tham số `val` cho người KHÔNG được xem PII
+    function: str  # tên hàm trong schema ops
+    dtype: str  # kiểu dữ liệu của cột
+    masked: str  # biểu thức SQL trên tham số `val` cho người KHÔNG được xem PII
 
 
 MASKS = {
     # 0912345678 -> *******678
-    "phone": Mask("mask_phone", "STRING",
-                  "CASE WHEN val IS NULL THEN NULL "
-                  "ELSE concat(repeat('*', greatest(length(val) - 3, 0)), right(val, 3)) END"),
+    "phone": Mask(
+        "mask_phone",
+        "STRING",
+        "CASE WHEN val IS NULL THEN NULL "
+        "ELSE concat(repeat('*', greatest(length(val) - 3, 0)), right(val, 3)) END",
+    ),
     # 012345678901 -> ********8901
-    "id_no": Mask("mask_id_no", "STRING",
-                  "CASE WHEN val IS NULL THEN NULL "
-                  "ELSE concat(repeat('*', greatest(length(val) - 4, 0)), right(val, 4)) END"),
+    "id_no": Mask(
+        "mask_id_no",
+        "STRING",
+        "CASE WHEN val IS NULL THEN NULL "
+        "ELSE concat(repeat('*', greatest(length(val) - 4, 0)), right(val, 4)) END",
+    ),
     # user123@example.com -> u***@example.com
-    "email": Mask("mask_email", "STRING",
-                  "CASE WHEN val IS NULL OR instr(val, '@') = 0 THEN val "
-                  "ELSE concat(left(val, 1), '***', substr(val, instr(val, '@'))) END"),
+    "email": Mask(
+        "mask_email",
+        "STRING",
+        "CASE WHEN val IS NULL OR instr(val, '@') = 0 THEN val "
+        "ELSE concat(left(val, 1), '***', substr(val, instr(val, '@'))) END",
+    ),
     # NGUYEN VAN AN -> N*** V*** A***
-    "name": Mask("mask_name", "STRING",
-                 "CASE WHEN val IS NULL THEN NULL ELSE array_join(transform(split(val, ' '), "
-                 "w -> concat(left(w, 1), '***')), ' ') END"),
+    "name": Mask(
+        "mask_name",
+        "STRING",
+        "CASE WHEN val IS NULL THEN NULL ELSE array_join(transform(split(val, ' '), "
+        "w -> concat(left(w, 1), '***')), ' ') END",
+    ),
     "address": Mask("mask_address", "STRING", "CASE WHEN val IS NULL THEN NULL ELSE '***' END"),
     # ngày sinh -> chỉ giữ năm (01/01/yyyy), đủ cho phân tích theo tuổi
-    "dob": Mask("mask_dob", "DATE",
-                "CASE WHEN val IS NULL THEN NULL ELSE make_date(year(val), 1, 1) END"),
+    "dob": Mask(
+        "mask_dob", "DATE", "CASE WHEN val IS NULL THEN NULL ELSE make_date(year(val), 1, 1) END"
+    ),
     "income": Mask("mask_income", "DECIMAL(22,2)", "CAST(NULL AS DECIMAL(22,2))"),
 }
 
 # bảng -> {cột: loại mask}
 PII_COLUMNS: dict[str, dict[str, str]] = {
-    "silver.core_customers": {"full_name": "name", "id_no": "id_no", "phone": "phone",
-                         "email": "email", "address": "address", "dob": "dob",
-                         "monthly_income": "income"},
-    "gold.dim_customer": {"full_name": "name", "id_no": "id_no", "phone": "phone",
-                          "email": "email", "address": "address", "dob": "dob",
-                          "monthly_income": "income"},
+    "silver.core_customers": {
+        "full_name": "name",
+        "id_no": "id_no",
+        "phone": "phone",
+        "email": "email",
+        "address": "address",
+        "dob": "dob",
+        "monthly_income": "income",
+    },
+    "gold.dim_customer": {
+        "full_name": "name",
+        "id_no": "id_no",
+        "phone": "phone",
+        "email": "email",
+        "address": "address",
+        "dob": "dob",
+        "monthly_income": "income",
+    },
     "gold.cust_mart_360": {"full_name": "name", "monthly_income": "income"},
 }
-
 
 
 def _members(groups: list[str]) -> str:
@@ -142,37 +196,52 @@ def mask_body(kind: str, privileged: str | None = None) -> str:
 
 def mask_function_sql(catalog: str, kind: str) -> str:
     m = MASKS[kind]
-    return (f"CREATE OR REPLACE FUNCTION {catalog}.ops.{m.function}(val {m.dtype}) "
-            f"RETURNS {m.dtype} RETURN {mask_body(kind)}")
+    return (
+        f"CREATE OR REPLACE FUNCTION {catalog}.ops.{m.function}(val {m.dtype}) "
+        f"RETURNS {m.dtype} RETURN {mask_body(kind)}"
+    )
 
 
-def branch_filter_body(catalog: str, all_branches: str | None = None,
-                       user_expr: str = "current_user()", mapping: str | None = None) -> str:
+def branch_filter_body(
+    catalog: str,
+    all_branches: str | None = None,
+    user_expr: str = "current_user()",
+    mapping: str | None = None,
+) -> str:
     """TRUE nếu người dùng xem được mọi chi nhánh, hoặc chi nhánh được gán trong ops.user_branch.
     `all_branches` / `user_expr` / `mapping` chỉ đổi khi test (Spark local không có UC)."""
     table = mapping or f"{catalog}.ops.user_branch"
-    return (f"{all_branches or _members(ALL_BRANCHES)} OR EXISTS (SELECT 1 FROM "
-            f"{table} ub WHERE ub.user_email = {user_expr} "
-            f"AND ub.branchnbr = branchnbr_val)")
+    return (
+        f"{all_branches or _members(ALL_BRANCHES)} OR EXISTS (SELECT 1 FROM "
+        f"{table} ub WHERE ub.user_email = {user_expr} "
+        f"AND ub.branchnbr = branchnbr_val)"
+    )
 
 
 def _access_statements(catalog: str) -> list[str]:
     """Quyền vào catalog / schema theo nhóm."""
     out = [f"GRANT USE CATALOG ON CATALOG {catalog} TO `{g}`" for g in GROUPS]
     out.append(f"GRANT ALL PRIVILEGES ON CATALOG {catalog} TO `bank_admins`")
-    out += [f"GRANT {', '.join(privs)} ON SCHEMA {catalog}.{schema} TO `{group}`"
-            for schema, grants in SCHEMA_GRANTS.items() for group, privs in grants.items()]
+    out += [
+        f"GRANT {', '.join(privs)} ON SCHEMA {catalog}.{schema} TO `{group}`"
+        for schema, grants in SCHEMA_GRANTS.items()
+        for group, privs in grants.items()
+    ]
     return out
 
 
 def _function_statements(catalog: str) -> list[str]:
     """Bảng user -> chi nhánh, hàm che cột, hàm lọc dòng + quyền EXECUTE."""
     # bảng ánh xạ người dùng -> chi nhánh (do admin cập nhật)
-    out = [f"CREATE TABLE IF NOT EXISTS {catalog}.ops.user_branch "
-           "(user_email STRING NOT NULL, branchnbr STRING NOT NULL)"]
+    out = [
+        f"CREATE TABLE IF NOT EXISTS {catalog}.ops.user_branch "
+        "(user_email STRING NOT NULL, branchnbr STRING NOT NULL)"
+    ]
     out += [mask_function_sql(catalog, k) for k in MASKS]
-    out.append(f"CREATE OR REPLACE FUNCTION {catalog}.ops.branch_filter(branchnbr_val STRING) "
-               f"RETURNS BOOLEAN RETURN {branch_filter_body(catalog)}")
+    out.append(
+        f"CREATE OR REPLACE FUNCTION {catalog}.ops.branch_filter(branchnbr_val STRING) "
+        f"RETURNS BOOLEAN RETURN {branch_filter_body(catalog)}"
+    )
     # người dùng cuối cần EXECUTE để hàm chạy trong ngữ cảnh của họ
     out += [f"GRANT EXECUTE ON SCHEMA {catalog}.ops TO `{g}`" for g in GROUPS]
     return out
@@ -183,37 +252,54 @@ def _protection_statements(catalog: str) -> list[str]:
     out = []
     for table, cols in PII_COLUMNS.items():
         for col, kind in cols.items():
-            out.append(f"ALTER TABLE {catalog}.{table} ALTER COLUMN {col} "
-                       f"SET MASK {catalog}.ops.{MASKS[kind].function}")
-            out.append(f"ALTER TABLE {catalog}.{table} ALTER COLUMN {col} "
-                       f"SET TAGS ('pii' = '{kind}')")
-    out += [f"ALTER TABLE {catalog}.{table} SET ROW FILTER {catalog}.ops.branch_filter "
-            "ON (branchnbr)" for table in BRANCH_FILTERED]
+            out.append(
+                f"ALTER TABLE {catalog}.{table} ALTER COLUMN {col} "
+                f"SET MASK {catalog}.ops.{MASKS[kind].function}"
+            )
+            out.append(
+                f"ALTER TABLE {catalog}.{table} ALTER COLUMN {col} SET TAGS ('pii' = '{kind}')"
+            )
+    out += [
+        f"ALTER TABLE {catalog}.{table} SET ROW FILTER {catalog}.ops.branch_filter ON (branchnbr)"
+        for table in BRANCH_FILTERED
+    ]
     return out
 
 
 def _table_grant_statements(catalog: str) -> list[str]:
     """SELECT theo bảng + thu hồi quyền thừa."""
-    out = [f"GRANT SELECT ON TABLE {catalog}.{table} TO `{group}`"
-           for group, tables in TABLE_GRANTS.items() for table in tables]
-    out += [f"REVOKE {', '.join(privs)} ON SCHEMA {catalog}.{schema} FROM `{group}`"
-            for schema, revokes in SCHEMA_REVOKES.items() for group, privs in revokes.items()]
-    out += [f"REVOKE SELECT ON TABLE {catalog}.{table} FROM `{group}`"
-            for group, tables in TABLE_REVOKES.items() for table in tables]
+    out = [
+        f"GRANT SELECT ON TABLE {catalog}.{table} TO `{group}`"
+        for group, tables in TABLE_GRANTS.items()
+        for table in tables
+    ]
+    out += [
+        f"REVOKE {', '.join(privs)} ON SCHEMA {catalog}.{schema} FROM `{group}`"
+        for schema, revokes in SCHEMA_REVOKES.items()
+        for group, privs in revokes.items()
+    ]
+    out += [
+        f"REVOKE SELECT ON TABLE {catalog}.{table} FROM `{group}`"
+        for group, tables in TABLE_REVOKES.items()
+        for table in tables
+    ]
     return out
 
 
 def statements(catalog: str) -> list[str]:
     """Toàn bộ câu lệnh governance theo thứ tự chạy. Chạy lại an toàn.
     SELECT theo bảng cấp SAU khi mask / row filter đã gắn -> không có khoảnh khắc lộ dữ liệu."""
-    return (_access_statements(catalog) + _function_statements(catalog)
-            + _protection_statements(catalog) + _table_grant_statements(catalog))
+    return (
+        _access_statements(catalog)
+        + _function_statements(catalog)
+        + _protection_statements(catalog)
+        + _table_grant_statements(catalog)
+    )
 
 
 def target_tables() -> set[str]:
     """Bảng mà governance cần tồn tại trước khi chạy (để notebook bỏ qua bảng chưa có)."""
-    return set(PII_COLUMNS) | set(BRANCH_FILTERED) | {t for ts in TABLE_GRANTS.values()
-                                                          for t in ts}
+    return set(PII_COLUMNS) | set(BRANCH_FILTERED) | {t for ts in TABLE_GRANTS.values() for t in ts}
 
 
 def assert_pipeline_identity(spark, catalog: str) -> None:

@@ -32,21 +32,25 @@ BENCHMARKS: dict[str, str] = {
     "overdue_one_branch_30d": (
         "SELECT as_of_date, sum(overdue_balance) / sum(portfolio_balance) AS ratio "
         "FROM {catalog}.gold.loan_mart_overdue_daily WHERE branchnbr = '101' "
-        "AND as_of_date BETWEEN DATE'{day}' - INTERVAL 30 DAYS AND DATE'{day}' GROUP BY 1"),
+        "AND as_of_date BETWEEN DATE'{day}' - INTERVAL 30 DAYS AND DATE'{day}' GROUP BY 1"
+    ),
     "loan_book_one_day": (
         "SELECT debt_group, count(*), sum(balance_vnd) FROM {catalog}.gold.loan_fact_daily "
-        "WHERE as_of_date = DATE'{day}' GROUP BY 1"),
+        "WHERE as_of_date = DATE'{day}' GROUP BY 1"
+    ),
     "account_history": (
         "SELECT * FROM {catalog}.gold.core_fact_transaction WHERE account_id = "
         "(SELECT min(account_id) FROM {catalog}.gold.core_fact_transaction "
-        "WHERE value_date = DATE'{day}')"),
+        "WHERE value_date = DATE'{day}')"
+    ),
     # Overdue dashboard: cách cũ (tổng hợp toàn lịch sử rồi mới chọn ngày) vs cách mới (chọn
     # ngày từ lịch báo cáo rồi mới lọc mart). So sánh thời gian, bytes / files scanned.
     "overdue_dashboard_old_history_scan": (
         "WITH day AS (SELECT as_of_date, sum(ovd_bal) ovd, sum(port_bal) port "
         "FROM {catalog}.gold_serving.card_mart_overdue_daily GROUP BY as_of_date) "
         "SELECT * FROM day WHERE as_of_date IN (DATE'{day}', "
-        "(SELECT max(as_of_date) FROM day WHERE as_of_date < DATE'{day}'))"),
+        "(SELECT max(as_of_date) FROM day WHERE as_of_date < DATE'{day}'))"
+    ),
     "overdue_dashboard_new_calendar_first": (
         "WITH cur AS (SELECT report_date, previous_date "
         "FROM {catalog}.gold_serving.overdue_report_calendar WHERE report_date = "
@@ -55,9 +59,9 @@ BENCHMARKS: dict[str, str] = {
         "d AS (SELECT report_date AS d FROM cur UNION SELECT previous_date FROM cur) "
         "SELECT f.as_of_date, sum(f.ovd_bal) ovd, sum(f.port_bal) port "
         "FROM {catalog}.gold_serving.card_mart_overdue_daily f JOIN d ON f.as_of_date = d.d "
-        "GROUP BY f.as_of_date"),
-    "customer_lookup": (
-        "SELECT * FROM {catalog}.gold.dim_customer WHERE customer_id = '1000042'"),
+        "GROUP BY f.as_of_date"
+    ),
+    "customer_lookup": ("SELECT * FROM {catalog}.gold.dim_customer WHERE customer_id = '1000042'"),
 }
 
 
@@ -75,8 +79,10 @@ def cluster_statements(catalog: str, existing: set[str] | None = None) -> list[s
 
 # Bảng ghi nhỏ, thường xuyên (mỗi ngày append 1 batch, cộng dòng marker) -> nhiều file nhỏ:
 # vd loan_mart_overdue_daily 19 file / 154 KB. Gom file ngay lúc ghi thay vì chờ OPTIMIZE tuần.
-COMPACTION_PROPS = {"delta.autoOptimize.optimizeWrite": "true",
-                    "delta.autoOptimize.autoCompact": "true"}
+COMPACTION_PROPS = {
+    "delta.autoOptimize.optimizeWrite": "true",
+    "delta.autoOptimize.autoCompact": "true",
+}
 
 
 def compaction_tables() -> list[str]:
@@ -87,16 +93,23 @@ def compaction_tables() -> list[str]:
 def compaction_statements(catalog: str, existing: set[str] | None = None) -> list[str]:
     """Bật optimized write + auto compaction (idempotent)."""
     props = ", ".join(f"'{k}' = '{v}'" for k, v in COMPACTION_PROPS.items())
-    return [f"ALTER TABLE {catalog}.{t} SET TBLPROPERTIES ({props})"
-            for t in compaction_tables() if existing is None or t in existing]
+    return [
+        f"ALTER TABLE {catalog}.{t} SET TBLPROPERTIES ({props})"
+        for t in compaction_tables()
+        if existing is None or t in existing
+    ]
 
 
-def vacuum_statements(catalog: str, retain_hours: int = 168,
-                      existing: set[str] | None = None) -> list[str]:
+def vacuum_statements(
+    catalog: str, retain_hours: int = 168, existing: set[str] | None = None
+) -> list[str]:
     if retain_hours < 168:
         raise ValueError("Giữ tối thiểu 7 ngày (168h) để time travel / đọc đồng thời an toàn")
-    return [f"VACUUM {catalog}.{t} RETAIN {retain_hours} HOURS" for t in CLUSTERING
-            if existing is None or t in existing]
+    return [
+        f"VACUUM {catalog}.{t} RETAIN {retain_hours} HOURS"
+        for t in CLUSTERING
+        if existing is None or t in existing
+    ]
 
 
 def benchmark_sql(catalog: str, day: str) -> dict[str, str]:

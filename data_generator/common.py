@@ -13,8 +13,10 @@ USD_RATE = 25_400
 
 HO = "NGUYEN TRAN LE PHAM HOANG HUYNH PHAN VU VO DANG BUI DO HO NGO DUONG LY".split()
 DEM = "VAN THI MINH NGOC THANH HOANG QUOC DUC KIM BAO GIA XUAN".split()
-TEN = ("AN BINH CHI DUNG GIANG HA HAI HANH HIEU HOA HUNG KHANH LAN LINH LONG MAI NAM NGA "
-       "PHONG PHUONG QUAN SON TAM THAO THU TRANG TUAN VY YEN").split()
+TEN = (
+    "AN BINH CHI DUNG GIANG HA HAI HANH HIEU HOA HUNG KHANH LAN LINH LONG MAI NAM NGA "
+    "PHONG PHUONG QUAN SON TAM THAO THU TRANG TUAN VY YEN"
+).split()
 DN = ["CTY TNHH", "CTY CP", "DNTN", "CTY TNHH MTV", "HTX"]
 LV = ["TM", "SX", "XD", "DV", "VT", "TM & DV", "XNK"]
 
@@ -36,8 +38,15 @@ BRANCH_BY_NBR = {b[0]: b for b in BRANCHES}
 # prodcode, mjacctcd, miacctcd, tensp, nhomsp, scope (TC=tổ chức / CN=cá nhân), term (tháng)
 LOAN_PRODUCTS = [
     ("SKD", "CML", "LN01", "Cho vay bo sung von luu dong", "Nhom SP tai tro TMTN", "TC", 12),
-    ("DADT", "CML", "LN02", "Cho vay du an dau tu", "Nhom SP tai tro du an va dau tu TSCD",
-     "TC", 60),
+    (
+        "DADT",
+        "CML",
+        "LN02",
+        "Cho vay du an dau tu",
+        "Nhom SP tai tro du an va dau tu TSCD",
+        "TC",
+        60,
+    ),
     ("KTG", "CML", "LN05", "Tai tro thuong mai trong nuoc", "Nhom SP tai tro TMTN", "TC", 6),
     ("MNHA", "CNS", "LN04", "Cho vay mua nha de o", "Nhom SP cho vay tieu dung", "CN", 240),
     ("MOTO", "CNS", "LN06", "Cho vay mua o to", "Nhom SP cho vay tieu dung", "CN", 60),
@@ -58,7 +67,7 @@ DEPOSIT_DERIVED = [
     ("STUDYSAVE", "Study Saving Account", "1-CASA"),
 ]
 DEPOSIT_ALL = DEPOSIT_PRODUCTS + DEPOSIT_DERIVED
-TENORS = [1, 3, 6, 12, 24, 36]                       # kỳ hạn TD / ISA (tháng)
+TENORS = [1, 3, 6, 12, 24, 36]  # kỳ hạn TD / ISA (tháng)
 TENOR_RATE = {1: 0.030, 3: 0.034, 6: 0.045, 12: 0.052, 24: 0.055, 36: 0.057}
 # card_product, card_grade, hạn mức min/max (VND)
 CARD_PRODUCTS = [
@@ -82,8 +91,11 @@ MCC = [
     ("8220", "Education", ["RMIT", "BRITISH COUNCIL", "ILA"]),
     ("6011", "Cash", ["ATM"]),
 ]
-INSURANCE_PRODUCTS = [("LIFE_SAVING", 12_000_000, 60_000_000), ("HEALTH", 5_000_000, 25_000_000),
-                      ("INVEST_LINKED", 20_000_000, 120_000_000)]
+INSURANCE_PRODUCTS = [
+    ("LIFE_SAVING", 12_000_000, 60_000_000),
+    ("HEALTH", 5_000_000, 25_000_000),
+    ("INVEST_LINKED", 20_000_000, 120_000_000),
+]
 
 
 def hit(rnd: random.Random, rate: float = ERROR_RATE) -> bool:

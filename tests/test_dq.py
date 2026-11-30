@@ -11,10 +11,10 @@ RULES = [
 
 def _df(spark):
     rows = [
-        ("L1", 100.0, 10.0),   # hợp lệ
-        ("L2", -5.0, 10.0),    # FAIL: dư nợ âm
-        (None, 50.0, 12.0),    # FAIL: thiếu loan_id
-        ("L4", 70.0, 55.0),    # WARN: lãi suất bất thường -> vẫn đi tiếp
+        ("L1", 100.0, 10.0),  # hợp lệ
+        ("L2", -5.0, 10.0),  # FAIL: dư nợ âm
+        (None, 50.0, 12.0),  # FAIL: thiếu loan_id
+        ("L4", 70.0, 55.0),  # WARN: lãi suất bất thường -> vẫn đi tiếp
     ]
     return spark.createDataFrame(
         rows, "loan_id string, outstanding_balance double, interest_rate double"
@@ -48,14 +48,18 @@ def test_summary_and_stop_threshold(spark):
     assert by_rule["balance_non_negative"].fail_pct == 25.0
     assert by_rule["rate_reasonable"].status == "WARN"
     assert breached_rules(summary, RULES, max_fail_pct=5.0) == [
-        "loan_id_not_null 25.0% > 5.0%", "balance_non_negative 25.0% > 5.0%"]
+        "loan_id_not_null 25.0% > 5.0%",
+        "balance_non_negative 25.0% > 5.0%",
+    ]
     assert breached_rules(summary, RULES, max_fail_pct=30.0) == []
 
 
 def test_critical_rule_stops_even_below_default_threshold(spark):
     """1 dòng vi phạm rule critical (0%) phải dừng, dù tỷ lệ lỗi chung < ngưỡng mặc định."""
-    rules = [critical("loan_id_not_null", "loan_id IS NOT NULL"),
-             Rule("balance_non_negative", "outstanding_balance >= 0")]
+    rules = [
+        critical("loan_id_not_null", "loan_id IS NOT NULL"),
+        Rule("balance_non_negative", "outstanding_balance >= 0"),
+    ]
     summary = dq_summary(_df(spark), rules, "silver.loan_snapshots")
     breached = breached_rules(summary, rules, max_fail_pct=30.0)
     assert breached == ["loan_id_not_null 25.0% > 0.0%"]

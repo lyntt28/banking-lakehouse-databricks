@@ -33,8 +33,7 @@ def daily_start(received: list[str]) -> str | None:
     days = sorted({check_date(str(d)) for d in received})
     have = set(days)
     for d in days:
-        if not _is_month_end(d) or \
-                (date.fromisoformat(d) + timedelta(days=1)).isoformat() in have:
+        if not _is_month_end(d) or (date.fromisoformat(d) + timedelta(days=1)).isoformat() in have:
             return d
     return days[-1] if days else None
 
@@ -43,8 +42,9 @@ def _is_month_end(d: str) -> bool:
     return (date.fromisoformat(d) + timedelta(days=1)).day == 1
 
 
-def expected_dates(start: str, end: str, daily_from: str | None,
-                   holidays: frozenset[str] = frozenset()) -> list[str]:
+def expected_dates(
+    start: str, end: str, daily_from: str | None, holidays: frozenset[str] = frozenset()
+) -> list[str]:
     """Ngày nguồn PHẢI gửi file trong [start, end]: trước `daily_from` chỉ ngày cuối tháng
     (lịch snapshot lịch sử), từ `daily_from` mọi ngày nghiệp vụ (lịch xử lý hằng ngày)."""
     out = business_dates(start, end, holidays)
@@ -53,11 +53,14 @@ def expected_dates(start: str, end: str, daily_from: str | None,
     return [d for d in out if d >= daily_from or _is_month_end(d)]
 
 
-def pending_dates(bronze_dates: list[str], watermark: str | None,
-                  requested: str | None = None,
-                  holidays: frozenset[str] = frozenset(),
-                  daily_from: str | None = None,
-                  expected_until: str | None = None) -> list[str]:
+def pending_dates(
+    bronze_dates: list[str],
+    watermark: str | None,
+    requested: str | None = None,
+    holidays: frozenset[str] = frozenset(),
+    daily_from: str | None = None,
+    expected_until: str | None = None,
+) -> list[str]:
     """Danh sách ngày cần xử lý (tăng dần).
 
     - requested: chạy đúng 1 ngày (rerun / backfill thủ công).
@@ -109,6 +112,6 @@ def corrected_days(last_loaded: dict[str, object], silver_done_at: dict[str, obj
     last_loaded:    ngày -> _load_ts lớn nhất trong Bronze (mọi bảng nguồn)
     silver_done_at: ngày -> finished_at của lần Silver SUCCESS gần nhất
     """
-    return sorted(d for d, done in silver_done_at.items()
-                  if d in last_loaded and last_loaded[d] > done)
-
+    return sorted(
+        d for d, done in silver_done_at.items() if d in last_loaded and last_loaded[d] > done
+    )

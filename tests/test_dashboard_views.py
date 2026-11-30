@@ -14,16 +14,22 @@ AS_OF = "2026-11-01"
 @pytest.fixture(scope="module")
 def marts(spark, results):
     r = {t: x.valid for t, x in results.items()}
-    cust = r["core_customers"].withColumn("valid_from", F.lit(AS_OF).cast("date")) \
-        .withColumn("valid_to", F.lit(None).cast("date")).withColumn("is_current", F.lit(True))
+    cust = (
+        r["core_customers"]
+        .withColumn("valid_from", F.lit(AS_OF).cast("date"))
+        .withColumn("valid_to", F.lit(None).cast("date"))
+        .withColumn("is_current", F.lit(True))
+    )
     dim_customer = g.build_dim_customer(cust)
     dim_product = g.build_dim_product(r["ref_products"])
     fact_loan = g.build_fact_loan_daily(r["loan_snapshots"], dim_customer)
     overdue = g.build_mart_loan_overdue_daily(fact_loan, dim_product)
-    card_daily = gc.build_mart_card_kpi_daily(r["card_master"], r["card_transactions_hist"],
-                                              r["card_statements_hist"], AS_OF)
-    trend = gd.build_mart_deposit_trend(r["core_accounts"], dim_product, r["ref_fx_rates"],
-                                        r["ref_branches"], AS_OF)
+    card_daily = gc.build_mart_card_kpi_daily(
+        r["card_master"], r["card_transactions_hist"], r["card_statements_hist"], AS_OF
+    )
+    trend = gd.build_mart_deposit_trend(
+        r["core_accounts"], dim_product, r["ref_fx_rates"], r["ref_branches"], AS_OF
+    )
     m = {
         "dim_branch": g.build_dim_branch(r["ref_branches"]),
         "loan_mart_overdue_daily": overdue,
@@ -31,20 +37,26 @@ def marts(spark, results):
         "card_mart_kpi_daily": card_daily,
         "card_mart_spend_mix": gc.build_mart_card_spend_mix(r["card_transactions_hist"], AS_OF),
         "card_mart_kpi_monthly": gc.build_mart_card_kpi_monthly(
-            card_daily, AS_OF, using_mtd=gc.using_members_by_month(
-                r["card_transactions_hist"], r["card_master"])),
+            card_daily,
+            AS_OF,
+            using_mtd=gc.using_members_by_month(r["card_transactions_hist"], r["card_master"]),
+        ),
         "dep_mart_trend": trend,
         "dep_mart_monthly": gd.build_mart_deposit_monthly(trend, AS_OF),
-        "dep_mart_by_tenor": gd.build_mart_deposit_by_tenor(r["core_accounts"], dim_product,
-                                                                r["ref_fx_rates"], AS_OF),
-        "dep_mart_casa_customer": gd.build_mart_casa_customer(r["core_accounts"], dim_product,
-                                                          dim_customer, AS_OF),
-        "dep_mart_new_accounts": gd.build_mart_deposit_new_accounts(r["core_accounts"])
-        .withColumn("as_of_date", F.lit(AS_OF).cast("date")),
+        "dep_mart_by_tenor": gd.build_mart_deposit_by_tenor(
+            r["core_accounts"], dim_product, r["ref_fx_rates"], AS_OF
+        ),
+        "dep_mart_casa_customer": gd.build_mart_casa_customer(
+            r["core_accounts"], dim_product, dim_customer, AS_OF
+        ),
+        "dep_mart_new_accounts": gd.build_mart_deposit_new_accounts(r["core_accounts"]).withColumn(
+            "as_of_date", F.lit(AS_OF).cast("date")
+        ),
         "ref_targets": r["ref_targets"],
         # batch Gold đang phục vụ (view đọc ngày từ đây, không lấy max ngày của từng mart)
-        "published_batches": spark.createDataFrame([(AS_OF,)], "d string")
-        .select(F.col("d").cast("date").alias("as_of_date")),
+        "published_batches": spark.createDataFrame([(AS_OF,)], "d string").select(
+            F.col("d").cast("date").alias("as_of_date")
+        ),
     }
     for name, df in m.items():
         # chốt dữ liệu (cắt lineage): trên Databricks mart là bảng thật; ở test DataFrame lười
@@ -97,7 +109,7 @@ def test_card_kpi_view_values(spark, marts):
     r = spark.sql(_local(sql)).first()
     total = marts["card_mart_kpi_daily"].agg(F.sum("eop_members")).first()[0]
     assert r.customer_base == total
-    assert r.new_vs_month_target_pct is not None   # có chỉ tiêu tháng 11/2026
+    assert r.new_vs_month_target_pct is not None  # có chỉ tiêu tháng 11/2026
 
 
 def test_deposit_table_shares_sum_to_100(spark, marts):

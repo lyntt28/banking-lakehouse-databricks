@@ -42,7 +42,7 @@ def markdown_table(md: str, heading: str) -> list[list[str]]:
     if not section:
         raise ValueError(f"data_dictionary.md thiếu mục '## {heading}'")
     rows = [line for line in section.group(1).splitlines() if line.startswith("|")]
-    return [[_plain(c) for c in r.strip("|").split("|")] for r in rows[2:]]   # bỏ header + ---
+    return [[_plain(c) for c in r.strip("|").split("|")] for r in rows[2:]]  # bỏ header + ---
 
 
 def _table_names(cell: str) -> list[str]:
@@ -69,9 +69,13 @@ def ops_comments(md: str) -> dict[str, str]:
 
 
 def silver_comments() -> dict[str, str]:
-    return {f"silver.{name}": (f"Silver từ bronze.{spec.bronze}: ép kiểu, khử trùng, qua DQ gate. "
-                               f"Khoá: {', '.join(spec.key)}. Ghi: {spec.write_mode}.")
-            for name, spec in SILVER_TABLES.items()}
+    return {
+        f"silver.{name}": (
+            f"Silver từ bronze.{spec.bronze}: ép kiểu, khử trùng, qua DQ gate. "
+            f"Khoá: {', '.join(spec.key)}. Ghi: {spec.write_mode}."
+        )
+        for name, spec in SILVER_TABLES.items()
+    }
 
 
 def column_glossary(md: str) -> dict[str, str]:
@@ -81,8 +85,9 @@ def column_glossary(md: str) -> dict[str, str]:
 def table_comments(md: str) -> dict[str, str]:
     """Mọi bảng cần mô tả, kể cả view gold_serving.<bảng Gold>."""
     gold = gold_comments(md)
-    views = {f"gold_serving.{t.split('.', 1)[1]}": c for t, c in gold.items()
-             if t.startswith("gold.")}
+    views = {
+        f"gold_serving.{t.split('.', 1)[1]}": c for t, c in gold.items() if t.startswith("gold.")
+    }
     return {**silver_comments(), **gold, **views, **ops_comments(md)}
 
 
@@ -106,15 +111,19 @@ def _sql_str(text: str) -> str:
     return "'" + text.replace("\\", "\\\\").replace("'", "\\'") + "'"
 
 
-def comment_statements(full_name: str, table: str, desired: str | None,
-                       glossary: dict[str, str], current: CurrentDocs) -> list[str]:
+def comment_statements(
+    full_name: str, table: str, desired: str | None, glossary: dict[str, str], current: CurrentDocs
+) -> list[str]:
     """Câu lệnh để mô tả bảng / cột khớp `desired` / glossary; [] nếu đã khớp.
     `table` = 'schema.bảng' (tra PII), `full_name` = tên đầy đủ có catalog."""
     out = []
     if desired and current.comment != desired:
-        out.append(f"ALTER VIEW {full_name} SET TBLPROPERTIES ('comment' = {_sql_str(desired)})"
-                   if current.is_view else f"COMMENT ON TABLE {full_name} IS {_sql_str(desired)}")
-    if current.is_view:      # cột của view kế thừa từ SELECT; đổi cột phải tạo lại view
+        out.append(
+            f"ALTER VIEW {full_name} SET TBLPROPERTIES ('comment' = {_sql_str(desired)})"
+            if current.is_view
+            else f"COMMENT ON TABLE {full_name} IS {_sql_str(desired)}"
+        )
+    if current.is_view:  # cột của view kế thừa từ SELECT; đổi cột phải tạo lại view
         return out
     for col, now in current.columns.items():
         want = column_comment(table, col, glossary)
@@ -129,8 +138,9 @@ def current_docs(spark, full_name: str) -> CurrentDocs | None:
         return None
     t = spark.catalog.getTable(full_name)
     is_view = t.tableType == "VIEW"
-    columns = {} if is_view else {c.name: c.description
-                                  for c in spark.catalog.listColumns(full_name)}
+    columns = (
+        {} if is_view else {c.name: c.description for c in spark.catalog.listColumns(full_name)}
+    )
     return CurrentDocs(is_view, t.description, columns)
 
 
@@ -154,8 +164,10 @@ def apply(spark, catalog: str, md: str, dry_run: bool = False) -> list[str]:
 def undocumented_tables(md: str) -> list[str]:
     """Bảng / view code tạo ra mà data dictionary chưa mô tả (test chặn quên cập nhật docs):
     bảng Gold được publish, bảng của job ML, view lịch báo cáo, bảng ops do control/* tạo."""
-    expected = ([f"gold.{t}" for t in [*PUBLISHED_TABLES, *ML_TABLES]]
-                + [f"gold_serving.{v}" for v in CALENDARS]
-                + [f"ops.{t}" for t in [*OPS_DDL, LOCK_TABLE, VIEW_STATE_TABLE]])
+    expected = (
+        [f"gold.{t}" for t in [*PUBLISHED_TABLES, *ML_TABLES]]
+        + [f"gold_serving.{v}" for v in CALENDARS]
+        + [f"ops.{t}" for t in [*OPS_DDL, LOCK_TABLE, VIEW_STATE_TABLE]]
+    )
     documented = table_comments(md)
     return [t for t in expected if t not in documented]
