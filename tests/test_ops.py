@@ -56,11 +56,12 @@ def test_gate_passes_only_when_everything_reconciles():
 
 
 def test_gold_refuses_day_older_than_silver():
-    assert_reproducible("2026-11-02", "2026-11-02")
-    assert_reproducible("2026-11-03", "2026-11-02")
-    assert_reproducible("2026-11-01", None)
-    with pytest.raises(NotReproducible):
-        assert_reproducible("2026-11-01", "2026-11-02")
+    assert_reproducible("2026-11-02", "2026-11-02")   # đúng ngày Silver đang ở -> được
+    for day, wm in [("2026-11-01", "2026-11-02"),       # Silver đã tiến qua
+                    ("2026-11-03", "2026-11-02"),       # Silver chưa xử lý ngày này
+                    ("2026-11-01", None)]:              # chưa có ngày Silver nào
+        with pytest.raises(NotReproducible):
+            assert_reproducible(day, wm)
 
 
 def test_log_is_one_json_line(capsys):
@@ -142,3 +143,29 @@ def test_gate_blocks_overdue_reconciliation_mismatch():
     assert gate_errors(checks) == []
     errors = gate_errors({**checks, "recon_overdue_bad": ["ovd_bal"]})
     assert len(errors) == 1 and "Overdue" in errors[0] and "ovd_bal" in errors[0]
+
+
+def test_rollback_only_when_lock_held_and_not_activated():
+    from common.batch import rollback_decision
+
+    assert rollback_decision(lock_held=True, activated=False) == "rollback"
+    assert rollback_decision(lock_held=True, activated=True) == "skip_activated"
+    # mất khoá: không RESTORE dù chưa kích hoạt (job khác có thể đã ghi sau mình)
+    assert rollback_decision(lock_held=False, activated=False) == "skip_lock_lost"
+    assert rollback_decision(lock_held=False, activated=True) == "skip_lock_lost"
+
+
+def test_gate_catches_branch_offsets_and_empty_day():
+    from decimal import Decimal
+
+    from common.gold_cards import mismatched_keys
+
+    silver = {"A": {"bal": Decimal(100)}, "B": {"bal": Decimal(200)}}
+    gold = {"A": {"bal": Decimal(150)}, "B": {"bal": Decimal(150)}}       # tổng vẫn 300
+    assert mismatched_keys(silver, gold) == ["A", "B"]
+    assert mismatched_keys(silver, {**gold, "A": {"bal": Decimal(100)},
+                                    "B": {"bal": Decimal(200)}}) == []
+    assert mismatched_keys({"A": {"bal": Decimal(1)}}, {}) == ["A"]         # thiếu bên Gold
+    assert any("chi nhánh" in e for e in gate_errors({**OK, "balance_bad_branches": ["A"]}))
+    # 2 bên cùng rỗng: tổng 0 = 0 nhưng không được coi là đối soát thành công
+    assert any("không có khoản vay" in e for e in gate_errors({**OK, "silver_loan_rows": 0}))

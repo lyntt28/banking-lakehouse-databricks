@@ -295,7 +295,9 @@ def deposit_reconciliation(mart_deposit: DataFrame, deposit_summary: DataFrame,
         mart_deposit.join(rate, ["as_of_date", "currencycd"], "left")
         .withColumn("account_group", gmap[F.col("product_type")])
         .groupBy("as_of_date", "account_group", "currencycd", "branchnbr")
-        .agg(F.sum(F.col("balance") * F.col("rate_to_vnd") / 1e6).alias("gold_mil_vnd"))
+        # Decimal: balance (decimal) x tỷ giá (decimal) / 10^6 (số nguyên) -> không qua double
+        .agg(F.sum((F.col("balance") * F.col("rate_to_vnd") / F.lit(1_000_000))
+                   .cast("decimal(38,6)")).alias("gold_mil_vnd"))
     )
     src = deposit_summary.select(F.col("stnd_dt").alias("as_of_date"), "account_group",
                                  "currencycd", "branchnbr",
@@ -327,21 +329,43 @@ def build_mart_card_overdue_daily(src: DataFrame) -> DataFrame:
 OVD_MEASURES = ("port_acc", "ovd_acc", "port_bal", "ovd_bal")
 
 
-def overdue_reconciliation(silver: DataFrame, gold: DataFrame) -> dict[str, dict]:
-    """Đối soát Silver (card_overdue_source, 1 ngày) vs Gold (card_mart_overdue_daily, cùng
-    ngày): tổng 4 chỉ tiêu phải khớp TUYỆT ĐỐI. Một lần agg mỗi bên; tiền giữ Decimal (Spark
-    decimal -> Python Decimal), không qua float. Trả về {measure: {silver, gold, match}}."""
+def _decimal(v, name: str):
     from decimal import Decimal
 
-    def totals(df: DataFrame) -> dict:
-        row = df.agg(*[F.sum(m).alias(m) for m in OVD_MEASURES]).first()
-        out = {}
-        for m in OVD_MEASURES:
-            v = row[m] if row is not None else None
-            if isinstance(v, float):
-                raise TypeError(f"{m}: số tiền / số lượng phải là DECIMAL / BIGINT, không float")
-            out[m] = Decimal(v) if v is not None else Decimal(0)
-        return out
+    if isinstance(v, float):
+        raise TypeError(f"{name}: số tiền / số lượng phải là DECIMAL / BIGINT, không float")
+    return Decimal(v) if v is not None else Decimal(0)
 
-    s, g = totals(silver), totals(gold)
-    return {m: {"silver": s[m], "gold": g[m], "match": s[m] == g[m]} for m in OVD_MEASURES}
+
+def totals_by(df: DataFrame, key: str, measures: tuple[str, ...]) -> dict[str, dict]:
+    """{giá trị key: {measure: Decimal}} trong MỘT lần agg. Dùng cho đối soát theo chi nhánh
+    (vài chục nhóm -> collect nhỏ). Tiền giữ Decimal, không qua float."""
+    rows = df.groupBy(key).agg(*[F.sum(m).alias(m) for m in measures]).collect()
+    return {r[key]: {m: _decimal(r[m], m) for m in measures} for r in rows}
+
+
+def mismatched_keys(silver: dict[str, dict], gold: dict[str, dict]) -> list[str]:
+    """Nhóm (vd chi nhánh) lệch giữa 2 bên, kể cả nhóm chỉ có ở 1 bên. Đúng tổng nhưng sai
+    từng chi nhánh (A +50, B -50) vẫn bị bắt."""
+    from decimal import Decimal
+
+    zero = {m: Decimal(0) for v in (*silver.values(), *gold.values()) for m in v}
+    return sorted(str(k) for k in set(silver) | set(gold)
+                  if silver.get(k, zero) != gold.get(k, zero))
+
+
+def overdue_reconciliation(silver: DataFrame, gold: DataFrame) -> dict[str, dict]:
+    """Đối soát Silver (card_overdue_source, 1 ngày) vs Gold (card_mart_overdue_daily, cùng
+    ngày): 4 chỉ tiêu phải khớp TUYỆT ĐỐI cho TỪNG chi nhánh quản lý (mng_br), không chỉ tổng.
+    Trả về {measure: {silver, gold (tổng), bad_branches, match}}."""
+    s = totals_by(silver, "mng_br", OVD_MEASURES)
+    g = totals_by(gold, "mng_br", OVD_MEASURES)
+    out = {}
+    for m in OVD_MEASURES:
+        sm = {k: {m: v[m]} for k, v in s.items()}
+        gm = {k: {m: v[m]} for k, v in g.items()}
+        bad = mismatched_keys(sm, gm)
+        out[m] = {"silver": sum((v[m] for v in sm.values()), _decimal(0, m)),
+                  "gold": sum((v[m] for v in gm.values()), _decimal(0, m)),
+                  "bad_branches": bad, "match": not bad}
+    return out
