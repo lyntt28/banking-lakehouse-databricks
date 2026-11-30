@@ -194,3 +194,48 @@ def test_gold_missing_days_finds_gap_between_published_days(spark):
         assert gold_missing_days(spark, "") == ["2026-11-02"]
     finally:
         spark.sql("DROP SCHEMA IF EXISTS ops CASCADE")
+
+
+def test_correction_waiting_does_not_build_gold(monkeypatch):
+    """Regression: Silver của ngày sửa trả về WAITING (file sửa chưa đủ) -> KHÔNG dựng Gold từ
+    Silver cũ, dừng lần chạy."""
+    from lakehouse.pipelines.silver import SilverConfig
+
+    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03",
+                                     corrections=["2026-11-03"], gold_missing=[])
+    monkeypatch.setattr(daily.silver, "run",
+                        lambda spark, cfg: calls.append(("silver", cfg.as_of_date)) and [])
+    assert daily._run(None, SilverConfig(catalog="c")) == []
+    assert calls == [("silver", "2026-11-03")]          # không có ("gold", ...)
+
+
+def test_retry_only_infrastructure_errors():
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import DQGateFailed
+
+    waits, attempts = [], []
+
+    def flaky():
+        attempts.append(1)
+        if len(attempts) == 1:
+            raise OSError("storage timeout")
+        return ["2026-11-03"]
+
+    assert daily.run_with_retries(flaky, attempts=2, wait_s=5, sleep=waits.append) == \
+        ["2026-11-03"]
+    assert waits == [5]
+
+    def dq_fail():
+        attempts.append(1)
+        raise DQGateFailed("vượt ngưỡng")
+
+    attempts.clear()
+    with pytest.raises(DQGateFailed):
+        daily.run_with_retries(dq_fail, attempts=3, wait_s=5, sleep=waits.append)
+    assert len(attempts) == 1                                # lỗi nghiệp vụ: không thử lại
+
+    def always_down():
+        raise OSError("down")
+
+    with pytest.raises(OSError):
+        daily.run_with_retries(always_down, attempts=2, wait_s=1, sleep=lambda s: None)

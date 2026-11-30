@@ -70,3 +70,10 @@ def add_bronze_metadata(df: DataFrame, path: Column) -> DataFrame:
         .withColumn("_as_of_date", as_of_date_from_path(path))
         .withColumn("_load_ts", F.current_timestamp())
     )
+
+
+def rows_ingested(progress: list) -> int:
+    """Tổng số dòng vừa nạp từ `StreamingQuery.recentProgress` (thay cho count() cả bảng Bronze).
+    Spark cổ điển trả list dict; Spark Connect (serverless) trả object có thuộc tính."""
+    return sum(int(p["numInputRows"] if isinstance(p, dict) else p.numInputRows)
+               for p in progress)

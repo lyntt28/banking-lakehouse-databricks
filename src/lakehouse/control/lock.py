@@ -102,17 +102,20 @@ def renew(spark, catalog: str, owner: str, ttl_hours: int = DEFAULT_TTL_HOURS,
 
 
 def ensure_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> None:
-    """Gọi ngay trước commit quan trọng. Không giữ khoá trong process (vd: unit test gọi thẳng
-    hàm publish) -> bỏ qua."""
+    """Gọi ngay trước commit quan trọng: gia hạn khoá nếu process đang giữ; ngược lại LockLost.
+
+    Fail-closed: process KHÔNG giữ khoá (gọi thẳng hàm publish mà không qua `writer_lock`) cũng
+    dừng, vì không có gì chứng minh không có job khác đang ghi cùng lúc."""
     held = _held.get((catalog, lock_name))
-    if held:
-        renew(spark, catalog, held[1], held[2], lock_name)
+    if not held:
+        raise LockLost(f"Process không giữ khoá {lock_name}: mọi lệnh ghi Silver / Gold phải "
+                       "chạy trong `writer_lock` (pipelines.*.run làm việc này)")
+    renew(spark, catalog, held[1], held[2], lock_name)
 
 
 def still_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> bool:
     """Job này còn giữ khoá không (gia hạn nếu còn). Dùng trước thao tác dọn dẹp như RESTORE:
-    mất khoá -> job khác có thể đã ghi, RESTORE sẽ xoá dữ liệu của job đó.
-    Không giữ khoá trong process (unit test gọi thẳng hàm) -> True, như `ensure_held`."""
+    mất khoá / không giữ khoá -> job khác có thể đã ghi, RESTORE sẽ xoá dữ liệu của job đó."""
     try:
         ensure_held(spark, catalog, lock_name)
         return True
