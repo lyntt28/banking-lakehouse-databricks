@@ -1,7 +1,7 @@
 import pytest
 
-from common.governance import BRANCH_FILTERED
-from common.maintenance import (
+from lakehouse.admin.governance import BRANCH_FILTERED
+from lakehouse.admin.maintenance import (
     CLUSTERING,
     benchmark_sql,
     cluster_statements,

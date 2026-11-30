@@ -88,13 +88,13 @@ Deployment   : Declarative Automation Bundles (DAB) + GitHub Actions
 ```
 databricks.yml          Bundle: variables + targets dev / test / prod
 resources/jobs.yml      Job banking_lakehouse_daily (tasks + retries)
-data_generator/         Fake core-banking data (15 source feeds, see `src/common/bronze.py`) with injected errors
+data_generator/         Fake core-banking data (15 source feeds, see `src/lakehouse/transforms/bronze.py`) with injected errors
 src/00_setup/           Catalog, schemas, volume, ops tables; sample data generation
 src/01_bronze/          Auto Loader ingestion
 src/02_silver/          Typing, DQ gate, quarantine, MERGE / SCD2
 src/03_gold/            Star schema (dim/fact) and dashboard marts
 src/04_ml/              Insurance cross-sell: features, training, MLflow, scoring
-src/common/             Reusable logic: bronze, silver, gold, gold_cards, dq, scd2, banking, delta_io
+src/lakehouse/             Reusable logic: bronze, silver, gold, gold_cards, dq, scd2, banking, delta_io
 tests/                  pytest unit tests (local Spark)
 docs/decisions.md       Architecture decision records (ADR-001..017)
 docs/star_schema.md     Gold star schema: dims, facts, grain, keys

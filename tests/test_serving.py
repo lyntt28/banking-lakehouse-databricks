@@ -4,7 +4,7 @@ nguồn gửi file sửa cho ngày ĐÃ publish (2 batch cùng as_of_date)."""
 import pytest
 from pyspark.sql import functions as F
 
-from common import serving as sv
+from lakehouse.control import serving as sv
 
 D1, D2 = "2026-11-01", "2026-11-02"
 
@@ -188,7 +188,7 @@ def test_view_sql_kinds():
     sql = sv.serving_view_sql("c", "core_fact_transaction", ["txn_id", "batch_id"])
     assert "IN (SELECT run_id FROM c.ops.published_batches)" in sql
     assert "`batch_id`" not in sql
-    from pipelines.gold import PUBLISHED_TABLES
+    from lakehouse.pipelines.gold import PUBLISHED_TABLES
     assert set(PUBLISHED_TABLES) == set(sv.TABLE_KIND)
 
 

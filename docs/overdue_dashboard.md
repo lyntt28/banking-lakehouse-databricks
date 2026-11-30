@@ -1,6 +1,6 @@
 # Overdue Dashboard — business rules, data flow, runbook
 
-Dashboard: `dashboards/loan_overdue.lvdash.json` (generated from `src/common/lakeview/overdue.py`).
+Dashboard: `dashboards/loan_overdue.lvdash.json` (generated from `src/lakehouse/bi/lakeview/overdue.py`).
 Source file: `credit_card_overdue_YYYYMMDD.txt` → `silver.card_overdue_source` →
 `gold.card_mart_overdue_daily` → `gold_serving.card_mart_overdue_daily` +
 `gold_serving.overdue_report_calendar`.

@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from common.parallel import BranchFailed, run_branches
+from lakehouse.common.parallel import BranchFailed, run_branches
 
 
 def test_branches_run_concurrently():

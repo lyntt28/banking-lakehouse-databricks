@@ -8,11 +8,11 @@ import pytest
 from dashboard_sql import localize
 from pyspark.sql import functions as F
 
-from common import gold as g
-from common import gold_cards as gc
-from common import gold_deposit as gd
-from common import serving as sv
-from common.lakeview import CARD_COLORS, build_all
+from lakehouse.bi.lakeview import CARD_COLORS, build_all
+from lakehouse.control import serving as sv
+from lakehouse.transforms import gold as g
+from lakehouse.transforms import gold_cards as gc
+from lakehouse.transforms import gold_deposit as gd
 
 AS_OF = "2026-11-01"
 DASHES = build_all("")
@@ -211,7 +211,7 @@ def test_section_order_matches_original():
 
 def test_bundle_files_up_to_date():
     """dashboards/*.lvdash.json phải khớp với generator.
-    Sinh lại: PYTHONPATH=src python -m common.lakeview dashboards"""
+    Sinh lại: PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards"""
     import json
     from pathlib import Path
 
@@ -219,13 +219,13 @@ def test_bundle_files_up_to_date():
     for name, body in build_all("").items():
         on_disk = json.loads((root / name).read_text(encoding="utf-8"))
         assert on_disk == body, (f"{name} cũ - chạy: "
-                                 "PYTHONPATH=src python -m common.lakeview dashboards")
+                                 "PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards")
 
 
 def test_one_palette_across_dashboards():
     """Một bảng màu chung (core): mọi màu trong mọi dashboard thuộc bảng màu đã kiểm tra;
     cùng thực thể cùng màu (vd Digital / CASA / Overdue amount = S1)."""
-    from common.lakeview import core
+    from lakehouse.bi.lakeview import core
 
     allowed = set(core.SERIES) | {core.NEUTRAL, core.TEXT, core.S1_LIGHT, core.S2_LIGHT,
                                   core.S3_LIGHT} | set(core.SEVERITY)
@@ -268,7 +268,7 @@ def test_filters_bound_on_every_page():
 
 def test_custom_viz_fields_exist_in_datasets(spark, tables):
     """Spec Vega-Lite chỉ đọc cột có thật trong dataset tương ứng; thẻ KPI có đủ dòng."""
-    from common.lakeview.custom_viz import catalog
+    from lakehouse.bi.lakeview.custom_viz import catalog
 
     for w in catalog():
         ds = next(d for d in DASHES[f"{w.dashboard}.lvdash.json"]["datasets"]
@@ -282,10 +282,10 @@ def test_custom_viz_fields_exist_in_datasets(spark, tables):
 
 
 def test_custom_viz_specs_up_to_date(tmp_path):
-    """dashboards/custom_viz phải khớp generator (PYTHONPATH=src python -m common.lakeview)."""
+    """dashboards/custom_viz phải khớp generator (python -m lakehouse.bi.lakeview)."""
     from pathlib import Path
 
-    from common.lakeview.custom_viz import write_specs
+    from lakehouse.bi.lakeview.custom_viz import write_specs
 
     root = Path(__file__).resolve().parents[1] / "dashboards" / "custom_viz"
     for p in write_specs(tmp_path):

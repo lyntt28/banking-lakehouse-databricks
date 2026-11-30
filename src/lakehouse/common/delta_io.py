@@ -7,9 +7,12 @@ from __future__ import annotations
 
 from pyspark.sql import DataFrame
 
-from common.dates import check_date
-from common.scd2 import apply_scd2, build_scd2_staging
-from common.silver import merge_condition
+from lakehouse.common.dates import check_date
+from lakehouse.common.scd2 import apply_scd2, build_scd2_staging
+
+
+def merge_condition(key: list[str]) -> str:
+    return " AND ".join(f"t.`{k}` = s.`{k}`" for k in key)
 
 
 def table_exists(spark, name: str) -> bool:
@@ -55,7 +58,7 @@ def scd2_upsert(df: DataFrame, target: str, key: str, tracked: list[str],
 
     spark = df.sparkSession
     if not table_exists(spark, target):
-        from common.scd2 import add_row_hash
+        from lakehouse.common.scd2 import add_row_hash
 
         empty = (add_row_hash(df, tracked).limit(0)
                  .withColumn("valid_from", F.lit(None).cast("date"))

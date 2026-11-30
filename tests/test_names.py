@@ -1,6 +1,6 @@
 import pytest
 
-from common.names import check_identifier, fq
+from lakehouse.common.names import check_identifier, fq
 
 
 def test_fq_with_and_without_catalog():

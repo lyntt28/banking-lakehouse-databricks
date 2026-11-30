@@ -52,7 +52,7 @@ def _write_bronze(spark, frames, skip_d2_transactions=False):
 
 
 def table_version(spark, name):
-    from common.batch import table_version as v
+    from lakehouse.control.runs import table_version as v
 
     return v(spark, name)
 
@@ -70,12 +70,12 @@ def _tables(spark, schema):
 def baseline(spark, tmp_path_factory):
     from pyspark.sql import functions as F
 
-    from common.bronze import SOURCES, add_bronze_metadata
     from data_generator.generate import Sizes, generate
-    from pipelines.gold import GoldConfig
-    from pipelines.gold import run as gold_run
-    from pipelines.silver import SilverConfig
-    from pipelines.silver import run as silver_run
+    from lakehouse.pipelines.gold import GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
+    from lakehouse.pipelines.silver import SilverConfig
+    from lakehouse.pipelines.silver import run as silver_run
+    from lakehouse.transforms.bronze import SOURCES, add_bronze_metadata
     from tests.conftest import SMALL_SIZES
 
     out = tmp_path_factory.mktemp("landing_e2e")
@@ -160,22 +160,22 @@ def _checksum(spark, table):
 
 
 def _gold_fingerprint(spark):
-    from pipelines.gold import PUBLISHED_TABLES
+    from lakehouse.pipelines.gold import PUBLISHED_TABLES
 
     # so cái người đọc thấy: bảng gold gốc còn giữ batch đang dùng ngay trước (serving.py)
     return {t: _checksum(spark, f"gold_serving.{t}") for t in PUBLISHED_TABLES}
 
 
 def _silver_fingerprint(spark):
-    from common.silver import ORDER
+    from lakehouse.transforms.silver import ORDER
 
     return {t: _checksum(spark, f"silver.{t}") for t in ORDER}
 
 
 def _assert_integrity(spark):
     """Khóa nghiệp vụ không trùng + SCD2 nhất quán (sau mọi lần chạy / chạy lại)."""
-    from common.gold import GOLD_KEYS
-    from common.silver import ORDER, TABLES
+    from lakehouse.transforms.gold import GOLD_KEYS
+    from lakehouse.transforms.silver import ORDER, TABLES
 
     for t, key in GOLD_KEYS.items():
         k = ", ".join(key)
@@ -205,8 +205,8 @@ def _assert_integrity(spark):
 def test_1_missing_file_stops_at_that_day_then_late_file_is_picked_up(spark, baseline):
     from pyspark.sql import functions as F
 
-    from pipelines import daily
-    from pipelines.silver import SilverConfig, SourceFilesMissing
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import SilverConfig, SourceFilesMissing
 
     _write_bronze(spark, baseline["frames"], skip_d2_transactions=True)
 
@@ -249,9 +249,9 @@ def test_1_missing_file_stops_at_that_day_then_late_file_is_picked_up(spark, bas
 
 
 def test_3_rerun_is_idempotent(spark, published):
-    from pipelines.gold import GoldConfig
-    from pipelines.gold import run as gold_run
-    from pipelines.silver import SilverConfig, run
+    from lakehouse.pipelines.gold import GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
+    from lakehouse.pipelines.silver import SilverConfig, run
 
     assert run(spark, SilverConfig(catalog="")) == []             # không có ngày mới
     run(spark, SilverConfig(catalog="", as_of_date=D2))
@@ -266,8 +266,8 @@ def test_3_rerun_is_idempotent(spark, published):
 def test_3b_failure_midway_leaves_silver_untouched_then_rerun_recovers(spark, published,
                                                                        monkeypatch):
     """Bảng thứ N lỗi DQ: các bảng trước KHÔNG được ghi (stage rồi mới publish)."""
-    import pipelines.silver as ps
-    from pipelines.silver import DQGateFailed, SilverConfig, run
+    import lakehouse.pipelines.silver as ps
+    from lakehouse.pipelines.silver import DQGateFailed, SilverConfig, run
 
     real = ps.breached_rules
     monkeypatch.setattr(ps, "breached_rules", lambda summary, rules, pct: (
@@ -287,8 +287,8 @@ def test_3b_failure_midway_leaves_silver_untouched_then_rerun_recovers(spark, pu
 def test_3c_failure_midway_through_silver_publish_is_rolled_back(spark, published,
                                                                  monkeypatch):
     """Lỗi hạ tầng khi MERGE bảng Silver thứ N: bảng 1..N-1 đã ghi phải được RESTORE."""
-    import pipelines.silver as ps
-    from pipelines.silver import SilverConfig, run
+    import lakehouse.pipelines.silver as ps
+    from lakehouse.pipelines.silver import SilverConfig, run
 
     real = ps.merge_upsert
 
@@ -314,9 +314,9 @@ def test_3c_failure_midway_through_silver_publish_is_rolled_back(spark, publishe
 def test_4_duplicate_file_does_not_double_count(spark, published):
     from pyspark.sql import functions as F
 
-    from pipelines.gold import GoldConfig
-    from pipelines.gold import run as gold_run
-    from pipelines.silver import SilverConfig, run
+    from lakehouse.pipelines.gold import GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
+    from lakehouse.pipelines.silver import SilverConfig, run
 
     dup = spark.table("bronze.loans").filter(F.col("_as_of_date") == F.lit(D2).cast("date")) \
         .withColumn("_source_file", F.concat(F.col("_source_file"), F.lit(".resent")))
@@ -334,8 +334,8 @@ def test_4_duplicate_file_does_not_double_count(spark, published):
 def test_5_reconciliation_failure_keeps_serving_gold(spark, published):
     from pyspark.sql import functions as F
 
-    from pipelines.gold import PUBLISHED_TABLES, GateFailed, GoldConfig
-    from pipelines.gold import run as gold_run
+    from lakehouse.pipelines.gold import PUBLISHED_TABLES, GateFailed, GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
 
     n_pub = spark.table("ops.published_batches").count()
     # nguồn gửi file tổng hợp tiền gửi lệch -> đối soát phải chặn publish
@@ -367,9 +367,9 @@ def test_5_reconciliation_failure_keeps_serving_gold(spark, published):
 def test_5b_failure_midway_through_gold_publish_is_rolled_back(spark, published, monkeypatch):
     """Lỗi hạ tầng khi đang ghi bảng Gold thứ N/18: mọi bảng đã ghi phải được RESTORE,
     published_batches không có dòng mới -> dashboard vẫn ở batch cũ, không trộn mới / cũ."""
-    import pipelines.gold as pg
-    from pipelines.gold import GoldConfig
-    from pipelines.gold import run as gold_run
+    import lakehouse.pipelines.gold as pg
+    from lakehouse.pipelines.gold import GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
 
     n_pub = spark.table("ops.published_batches").count()
     real = pg.sv.write_batch
@@ -397,9 +397,9 @@ def test_5b_failure_midway_through_gold_publish_is_rolled_back(spark, published,
 def test_5c_failure_after_activation_does_not_rollback(spark, published, monkeypatch):
     """Lỗi NGAY SAU khi kích hoạt batch: không được RESTORE Gold (con trỏ đã trỏ batch mới,
     RESTORE sẽ làm gold_serving trỏ vào batch không còn dữ liệu). Run báo FAILED."""
-    import pipelines.gold as pg
-    from pipelines.gold import GoldConfig
-    from pipelines.gold import run as gold_run
+    import lakehouse.pipelines.gold as pg
+    from lakehouse.pipelines.gold import GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
 
     n_pub = spark.table("ops.published_batches").count()
     real = pg.build_and_publish
@@ -428,9 +428,9 @@ def test_5c2_activation_committed_but_client_saw_error_does_not_rollback(spark, 
                                                                           monkeypatch):
     """Commit kích hoạt đã thành công nhưng client nhận lỗi TRƯỚC khi kịp ghi nhận
     (state.activated vẫn False): job phải hỏi lại con trỏ và KHÔNG RESTORE Gold."""
-    import pipelines.gold as pg
-    from pipelines.gold import GoldConfig
-    from pipelines.gold import run as gold_run
+    import lakehouse.pipelines.gold as pg
+    from lakehouse.pipelines.gold import GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
 
     n_pub = spark.table("ops.published_batches").count()
     real = pg.build_and_publish
@@ -453,10 +453,10 @@ def test_5c3_lock_lost_then_failure_does_not_restore_other_jobs_data(spark, publ
                                                                      monkeypatch):
     """Khoá hết hạn giữa lúc publish, job khác lấy khoá, rồi job cũ gặp lỗi: job cũ KHÔNG được
     RESTORE (sẽ xoá dữ liệu job mới ghi). Batch dở của job cũ chưa kích hoạt -> vô hình."""
-    import pipelines.gold as pg
-    from common import lock
-    from pipelines.gold import GoldConfig
-    from pipelines.gold import run as gold_run
+    import lakehouse.pipelines.gold as pg
+    from lakehouse.control import lock
+    from lakehouse.pipelines.gold import GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
 
     n_pub = spark.table("ops.published_batches").count()
     real = pg.sv.write_batch
@@ -494,9 +494,9 @@ def test_5c3_lock_lost_then_failure_does_not_restore_other_jobs_data(spark, publ
 
 
 def test_5d_serving_view_failure_marks_run_failed(spark, published, monkeypatch):
-    import pipelines.gold as pg
-    from pipelines.gold import GoldConfig, ServingViewsInvalid
-    from pipelines.gold import run as gold_run
+    import lakehouse.pipelines.gold as pg
+    from lakehouse.pipelines.gold import GoldConfig, ServingViewsInvalid
+    from lakehouse.pipelines.gold import run as gold_run
 
     monkeypatch.setattr(pg.sv, "create_serving_views", lambda spark, catalog: [])
     with pytest.raises(ServingViewsInvalid):
@@ -507,9 +507,9 @@ def test_5d_serving_view_failure_marks_run_failed(spark, published, monkeypatch)
 
 
 def test_6_out_of_order_rerun_rejected_without_damage(spark, published):
-    from pipelines.gold import GoldConfig, NotReproducible
-    from pipelines.gold import run as gold_run
-    from pipelines.silver import OutOfOrder, SilverConfig, run
+    from lakehouse.pipelines.gold import GoldConfig, NotReproducible
+    from lakehouse.pipelines.gold import run as gold_run
+    from lakehouse.pipelines.silver import OutOfOrder, SilverConfig, run
 
     before = _gold_fingerprint(spark)
     with pytest.raises(OutOfOrder):
@@ -522,8 +522,8 @@ def test_6_out_of_order_rerun_rejected_without_damage(spark, published):
 def test_6a2_gold_alone_for_day_silver_has_not_processed_is_rejected(spark, published):
     """Chạy riêng notebook Gold cho ngày Silver chưa SUCCESS (vd ngày mai): Silver vẫn đang
     giữ snapshot của ngày trước -> phải fail trước publish, Gold và con trỏ không đổi."""
-    from pipelines.gold import GoldConfig, NotReproducible
-    from pipelines.gold import run as gold_run
+    from lakehouse.pipelines.gold import GoldConfig, NotReproducible
+    from lakehouse.pipelines.gold import run as gold_run
 
     before = _gold_fingerprint(spark)
     batches = spark.table("ops.published_batches").count()
@@ -544,8 +544,8 @@ def _resend(spark, table, day):
 
 
 def test_6b_correction_reprocesses_silver_before_gold(spark, published):
-    from pipelines import daily
-    from pipelines.silver import SilverConfig
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import SilverConfig
 
     n_silver = len(_runs(spark, "silver"))
     _resend(spark, "loans", D2)
@@ -569,8 +569,8 @@ def test_6b_correction_reprocesses_silver_before_gold(spark, published):
 def test_6c2_recovery_only_run_reports_the_rebuilt_day(spark, published):
     """Silver D2 SUCCESS nhưng Gold D2 FAILED (vd gate lỗi hôm qua, đã sửa): lần chạy daily
     sau chỉ dựng lại Gold D2 -> phải báo [D2], smoke test không được báo NoProgress sai."""
-    from pipelines import daily
-    from pipelines.silver import SilverConfig
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import SilverConfig
 
     spark.sql(f"UPDATE ops.pipeline_runs SET status = 'FAILED' WHERE layer = 'gold' "
               f"AND as_of_date = '{D2}' AND status = 'SUCCESS'")
@@ -584,8 +584,8 @@ def test_6d_correction_with_changed_values_replaces_the_day(spark, published):
     Không được: cả 2 bản cùng khóa bị quarantine (trùng khóa) và Silver giữ giá trị cũ."""
     from pyspark.sql import functions as F
 
-    from pipelines import daily
-    from pipelines.silver import SilverConfig
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import SilverConfig
 
     day = F.lit(D2).cast("date")
     changed, removed = [r.acctnbr for r in spark.table("silver.loan_snapshots")
@@ -615,9 +615,9 @@ def test_6d_correction_with_changed_values_replaces_the_day(spark, published):
 
 
 def test_6c_correction_older_than_watermark_stops_for_replay(spark, published):
-    from pipelines import daily
-    from pipelines.daily import CorrectionNeedsReplay
-    from pipelines.silver import SilverConfig
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.daily import CorrectionNeedsReplay
+    from lakehouse.pipelines.silver import SilverConfig
 
     _resend(spark, "loans", D1)
     with pytest.raises(CorrectionNeedsReplay, match=D1):
@@ -628,8 +628,8 @@ def test_6c_correction_older_than_watermark_stops_for_replay(spark, published):
 
 def test_7_daily_runner_catches_up_silver_and_gold_per_day(spark, fresh_bronze):
     """Gián đoạn nhiều ngày: Silver + Gold phải chạy XEN KẼ từng ngày (snapshot MERGE)."""
-    from pipelines import daily
-    from pipelines.silver import SilverConfig
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import SilverConfig
     assert daily.run(spark, SilverConfig(catalog="")) == [D1, D2]
     assert _runs(spark, "gold") == [(D1, "RUNNING"), (D1, "SUCCESS"),
                                     (D2, "RUNNING"), (D2, "SUCCESS")]

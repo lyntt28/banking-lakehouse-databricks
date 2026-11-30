@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from common.lakeview.core import Dash, _q
+from lakehouse.bi.lakeview.core import Dash, _q
 
 
 # ============================================================ 4. OPERATIONS MONITOR (cho DE)

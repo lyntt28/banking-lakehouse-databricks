@@ -6,7 +6,7 @@ Mỗi ngày dữ liệu:
                 tiền gửi vs deposit_summary. Lệch -> GateFailed, bảng `gold` KHÔNG bị ghi
                 (dashboard vẫn thấy batch hợp lệ gần nhất)
     3. publish - ghi THÊM dòng của batch (batch_id = run_id) vào `gold`, vô hình với người đọc
-                (`gold_serving` chỉ thấy batch đã kích hoạt, xem common/serving.py). Kích hoạt =
+                (`gold_serving` chỉ thấy batch đã kích hoạt, xem lakehouse/control/serving.py). Kích hoạt =
                 1 dòng append vào `ops.published_batches` (1 commit = nguyên tử).
                 - Lỗi TRƯỚC kích hoạt: RESTORE các bảng đã ghi (dọn dòng batch lỗi); người đọc
                   vốn không thấy batch này.
@@ -28,23 +28,18 @@ from decimal import Decimal
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-from common import gold as g
-from common import gold_cards as gc
-from common import gold_deposit as gd
-from common import serving as sv
-from common.batch import (
-    ensure_ops_tables,
-    record_run,
-    record_versions,
-    rollback_after_failure,
-    watermark,
-)
-from common.dates import check_date
-from common.delta_io import overwrite, overwrite_date
-from common.lock import ensure_held, writer_lock
-from common.names import fq
-from common.ops_log import StepRecorder, log
-from common.parallel import run_branches
+from lakehouse.common.dates import check_date
+from lakehouse.common.delta_io import overwrite, overwrite_date
+from lakehouse.common.names import fq
+from lakehouse.common.ops_log import StepRecorder, log
+from lakehouse.common.parallel import run_branches
+from lakehouse.control import serving as sv
+from lakehouse.control.lock import ensure_held, writer_lock
+from lakehouse.control.rollback import rollback_after_failure
+from lakehouse.control.runs import ensure_ops_tables, record_run, record_versions, watermark
+from lakehouse.transforms import gold as g
+from lakehouse.transforms import gold_cards as gc
+from lakehouse.transforms import gold_deposit as gd
 
 
 @dataclass(frozen=True)

@@ -32,13 +32,13 @@ if src_dir not in sys.path:
 
 from pyspark.sql import functions as F  # noqa: E402
 
-from common.dates import check_date  # noqa: E402
-from common.maintenance import (  # noqa: E402
+from lakehouse.admin.maintenance import (
     CLUSTERING,
     benchmark_sql,
     cluster_statements,
     vacuum_statements,
 )
+from lakehouse.common.dates import check_date  # noqa: E402
 
 existing = {t for t in CLUSTERING if spark.catalog.tableExists(f"{catalog}.{t}")}
 if not day:
@@ -93,7 +93,7 @@ if mode == "benchmark":
 else:
     # gắn lại CLUSTER BY (gold ghi đè một số bảng) + OPTIMIZE + VACUUM.
     # Giữ khoá ghi: VACUUM không được xoá file mà RESTORE (rollback Gold) của job khác cần.
-    from common.lock import writer_lock  # noqa: E402
+    from lakehouse.control.lock import writer_lock  # noqa: E402
 
     with writer_lock(spark, catalog, "maintenance"):
         for sql in cluster_statements(catalog, existing) + vacuum_statements(catalog,

@@ -35,7 +35,7 @@ def _t(out, table, day, fname=None, delimiter=","):
 
 
 def test_debt_group_matches_banking_rule():
-    from common.banking import debt_group_from_dpd
+    from lakehouse.transforms.banking import debt_group_from_dpd
 
     for dpd in [0, 9, 10, 89, 90, 179, 180, 359, 360, 800]:
         assert debt_group(dpd) == debt_group_from_dpd(dpd)

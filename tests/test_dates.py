@@ -1,6 +1,6 @@
 import pytest
 
-from common.dates import check_date
+from lakehouse.common.dates import check_date
 
 
 def test_valid_date():

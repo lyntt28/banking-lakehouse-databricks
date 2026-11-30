@@ -45,11 +45,11 @@ import mlflow  # noqa: E402
 from pyspark.sql import Window  # noqa: E402
 from pyspark.sql import functions as F  # noqa: E402
 
-from common.batch import assert_fresh  # noqa: E402
-from common.dates import check_date  # noqa: E402
-from common.delta_io import overwrite_date  # noqa: E402
-from common.governance import assert_pipeline_identity  # noqa: E402
-from common.ml_features import (  # noqa: E402
+from lakehouse.admin.governance import assert_pipeline_identity  # noqa: E402
+from lakehouse.common.dates import check_date  # noqa: E402
+from lakehouse.common.delta_io import overwrite_date  # noqa: E402
+from lakehouse.control.runs import assert_fresh  # noqa: E402
+from lakehouse.transforms.ml_features import (
     NUMERIC_FEATURES,
     build_customer_features,
     build_labels,

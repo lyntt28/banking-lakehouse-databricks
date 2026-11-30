@@ -26,7 +26,7 @@ from __future__ import annotations
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-from common.names import fq
+from lakehouse.common.names import fq
 
 BATCH_COL = "batch_id"
 # Dòng đánh dấu "batch này đã ghi vào bảng" (bảng daily / snapshot), ghi CÙNG commit với dữ liệu.
@@ -158,7 +158,7 @@ def write_batch(df: DataFrame, catalog: str, table: str, batch_id: str,
     if not spark.catalog.tableExists(target):
         df.write.format("delta").saveAsTable(target)
     elif TABLE_KIND[table] == "append":
-        from common.delta_io import merge_upsert
+        from lakehouse.common.delta_io import merge_upsert
 
         merge_upsert(df, target, key or [], insert_only=True)
     else:

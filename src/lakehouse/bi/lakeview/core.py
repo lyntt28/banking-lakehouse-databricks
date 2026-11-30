@@ -144,7 +144,7 @@ class Dash:
         rồi đọc lại qua API (widgetType custom-vega-viz, spec dạng chuỗi, dữ liệu tên
         `databricks_query`, field khai báo ở encodings.fields). `fields` mặc định = mọi cột spec
         đọc (custom_viz.spec_fields)."""
-        from common.lakeview.custom_viz import spec_fields
+        from lakehouse.bi.lakeview.custom_viz import spec_fields
 
         spec = {**spec, "data": {"name": "databricks_query"}}
         fields = fields or spec_fields(spec)
@@ -257,7 +257,7 @@ KPI_CARD_COLS = ["kpi", "title", "value", "value_fmt", "cmp1", "cmp1_label", "cm
 
 
 def kpi_cards_sql(sources: dict[str, str], rows: list[dict[str, str]]) -> str:
-    """Dataset dạng dài cho thẻ KPI (common.lakeview.vega.kpi_card): 1 dòng / KPI.
+    """Dataset dạng dài cho thẻ KPI (lakehouse.bi.lakeview.vega.kpi_card): 1 dòng / KPI.
 
     sources: alias -> SQL của dataset ĐÃ CÓ (dùng lại nguyên logic, không tính lại);
     mỗi alias phải trả đúng 1 dòng. rows: mỗi KPI là dict cột (KPI_CARD_COLS) -> biểu thức

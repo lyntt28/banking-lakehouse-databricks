@@ -1,15 +1,9 @@
 import pytest
 
-from common.batch import (
-    assert_fresh,
-    assert_reset_allowed,
-    business_dates,
-    corrected_days,
-    missing_tables,
-    pending_dates,
-    required_tables,
-)
-from common.silver import ORDER
+from lakehouse.contract import missing_tables, required_tables
+from lakehouse.control.calendar import business_dates, corrected_days, pending_dates
+from lakehouse.control.runs import assert_fresh, assert_reset_allowed
+from lakehouse.transforms.silver import ORDER
 
 
 def test_pending_dates_catches_up_after_outage():
@@ -79,7 +73,7 @@ def test_corrected_days_detects_files_loaded_after_silver_success():
 
 # ---- lịch lịch sử (cuối tháng) vs lịch hằng ngày; ngày dự kiến + SLA
 def test_history_month_ends_do_not_require_mid_month_days():
-    from common.batch import daily_start
+    from lakehouse.control.calendar import daily_start
 
     hist = ["2025-10-31", "2025-11-30", "2025-12-31", "2026-01-31"]
     daily = ["2026-02-01", "2026-02-02", "2026-02-03"]
@@ -106,7 +100,7 @@ def test_expected_until_detects_today_without_any_file():
 def test_expected_processing_date_and_sla():
     from datetime import datetime
 
-    from common.batch import expected_processing_date, missing_status, sla_deadline
+    from lakehouse.control.calendar import expected_processing_date, missing_status, sla_deadline
 
     assert expected_processing_date(datetime(2026, 11, 27, 6, 30), 1) == "2026-11-26"
     assert sla_deadline("2026-11-26", 1, 9) == datetime(2026, 11, 27, 9, 0)
@@ -118,7 +112,7 @@ def test_expected_processing_date_and_sla():
 def test_gold_gap_detected():
     import pytest
 
-    from pipelines.daily import GoldGap, assert_no_gold_gap
+    from lakehouse.pipelines.daily import GoldGap, assert_no_gold_gap
 
     assert_no_gold_gap(["2026-11-03"], "2026-11-03")   # chỉ nợ ngày mới nhất: OK
     with pytest.raises(GoldGap, match="2026-11-02"):

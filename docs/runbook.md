@@ -140,7 +140,7 @@ databricks bundle run banking_lakehouse_daily -t dev
 - `ops.writer_lock`: khoá ghi dùng chung cho daily / backfill / bảo trì / chạy tay
   (`max_concurrent_runs: 1` chỉ chặn trong 1 job). Job thứ 2 dừng với `WriterBusy`.
 
-**Luồng** (task `silver_gold` → `src/pipelines/daily.py`): với từng ngày chờ, chạy Silver
+**Luồng** (task `silver_gold` → `src/lakehouse/pipelines/daily.py`): với từng ngày chờ, chạy Silver
 rồi Gold ngay, sau đó mới sang ngày sau. Bắt buộc xen kẽ vì Silver snapshot (TK, thẻ) là MERGE
 chỉ giữ trạng thái mới nhất: Gold ngày D phải dựng trước khi Silver ngày D+1 ghi đè. Vì vậy:
 - chạy lại Silver ngày cũ hơn watermark → `OutOfOrder`; Gold ngày cũ hơn Silver → `NotReproducible`

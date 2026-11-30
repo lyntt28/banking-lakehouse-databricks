@@ -19,7 +19,7 @@ Mỗi dashboard 1 file (sửa dashboard nào chỉ đụng file đó -> các nh�
     overdue.py  Loan Overdue (LOAN)      -> dashboards/loan_overdue.lvdash.json
     deposit.py  Retail Deposit (DEPOSIT)     -> dashboards/retail_deposit.lvdash.json
     ops.py      Operations Monitor (DE)  -> dashboards/ops_monitor.lvdash.json
-Sinh lại JSON:  PYTHONPATH=src python -m common.lakeview dashboards
+Sinh lại JSON:  PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards
 """
 
 from __future__ import annotations
@@ -27,10 +27,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from common.lakeview.card import CARD_COLORS, card_dashboard
-from common.lakeview.deposit import DEP_COLORS, deposit_dashboard
-from common.lakeview.ops import ops_dashboard
-from common.lakeview.overdue import OVD_COLORS, overdue_dashboard
+from lakehouse.bi.lakeview.card import CARD_COLORS, card_dashboard
+from lakehouse.bi.lakeview.deposit import DEP_COLORS, deposit_dashboard
+from lakehouse.bi.lakeview.ops import ops_dashboard
+from lakehouse.bi.lakeview.overdue import OVD_COLORS, overdue_dashboard
 
 __all__ = ["CARD_COLORS", "DEP_COLORS", "OVD_COLORS", "DASHBOARDS", "build_all", "write_all",
            "card_dashboard", "deposit_dashboard", "ops_dashboard", "overdue_dashboard"]

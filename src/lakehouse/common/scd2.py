@@ -22,7 +22,7 @@ CHỖ phiên bản đó (_action = 'correct'), không đóng + chèn bản mới
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
-from common.dates import check_date
+from lakehouse.common.dates import check_date
 
 
 def add_row_hash(df: DataFrame, tracked_cols: list[str]) -> DataFrame:

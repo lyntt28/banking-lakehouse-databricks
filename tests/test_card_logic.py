@@ -14,10 +14,10 @@ import pytest
 from dashboard_sql import literals, localize
 from pyspark.sql import functions as F
 
-from common import gold_cards as gc
-from common import serving as sv
-from common.lakeview import build_all
-from common.lakeview.card import card_sql
+from lakehouse.bi.lakeview import build_all
+from lakehouse.bi.lakeview.card import card_sql
+from lakehouse.control import serving as sv
+from lakehouse.transforms import gold_cards as gc
 
 FX = 25_000
 COLS = gc.STOCK + gc.FLOW + ["using_members"]

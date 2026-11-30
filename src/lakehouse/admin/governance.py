@@ -13,7 +13,7 @@ Nhóm (tạo ở Account Console / SCIM, code chỉ GRANT):
                       nhạy cảm (cấp theo view, không cấp SELECT cả schema)
 
 Người đọc KHÔNG đọc bảng `gold` trực tiếp: bảng gold chứa cả dòng của batch đang ghi / batch cũ
-chưa dọn (common/serving.py). Chỉ view gold_serving lọc đúng batch đã kích hoạt. View Unity
+chưa dọn (lakehouse/control/serving.py). Chỉ view gold_serving lọc đúng batch đã kích hoạt. View Unity
 Catalog chạy bằng quyền chủ view, còn row filter / column mask trên bảng gốc vẫn tính theo
 người đang truy vấn -> lọc chi nhánh + che PII vẫn áp dụng khi đọc qua view.
 
@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from common.dashboard_views import VIEWS
+from lakehouse.bi.dashboard_views import VIEWS
 
 GROUPS = ["bank_admins", "data_engineers", "risk_analysts", "branch_users"]
 PII_READERS = ["bank_admins", "data_engineers"]      # thấy dữ liệu gốc
@@ -40,7 +40,7 @@ SCHEMA_GRANTS: dict[str, dict[str, list[str]]] = {
     # risk_analysts: chỉ USE SCHEMA để đọc view dashboard gold.v_* (cấp theo view bên dưới)
     "gold": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
              "risk_analysts": ["USE SCHEMA"]},
-    # view batch đang dùng (common.serving): dashboard / người đọc chỉ đọc ở đây
+    # view batch đang dùng (lakehouse.control.serving): dashboard / người đọc chỉ đọc ở đây
     "gold_serving": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
                      "risk_analysts": ["USE SCHEMA", "SELECT"],
                      "branch_users": ["USE SCHEMA"]},
@@ -69,7 +69,7 @@ TABLE_GRANTS: dict[str, list[str]] = {
     "branch_users": [t.replace("gold.", "gold_serving.", 1) for t in BRANCH_FILTERED
                      + ["gold.dim_date", "gold.dim_branch", "gold.dim_product"]],
 }
-# view dashboard (common.dashboard_views) nằm ở schema gold nhưng đọc gold_serving
+# view dashboard (lakehouse.bi.dashboard_views) nằm ở schema gold nhưng đọc gold_serving
 TABLE_GRANTS["risk_analysts"] += [f"gold.{name}" for _, _, name, _, _ in VIEWS]
 
 # Quyền bản cũ từng cấp (đọc thẳng bảng gold): thu hồi để chạy lại governance là sạch.

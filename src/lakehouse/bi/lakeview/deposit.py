@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from common.lakeview import vega
-from common.lakeview.core import (
+from lakehouse.bi.lakeview import vega
+from lakehouse.bi.lakeview.core import (
     NEUTRAL,
     S1,
     S1_LIGHT,

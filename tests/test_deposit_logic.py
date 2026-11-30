@@ -2,7 +2,7 @@
 
 Gold: D-1 / M-1 / Y-1 bằng snapshot + equality join, khoản đã tất toán, sản phẩm mới, MTD
 average, mart tháng, lãi suất bình quân gia quyền, CASA theo KH hiệu lực, TK mở mới.
-Dashboard: chạy SQL dataset thật (common.lakeview.deposit.deposit_sql) trên temp view."""
+Dashboard: chạy SQL dataset thật (lakehouse.bi.lakeview.deposit.deposit_sql) trên temp view."""
 
 from datetime import date
 from decimal import Decimal
@@ -10,9 +10,9 @@ from decimal import Decimal
 import pytest
 from dashboard_sql import literals, localize
 
-from common import gold_deposit as gd
-from common import serving as sv
-from common.lakeview.deposit import deposit_sql
+from lakehouse.bi.lakeview.deposit import deposit_sql
+from lakehouse.control import serving as sv
+from lakehouse.transforms import gold_deposit as gd
 
 FX = 25_000
 PRODUCTS = [("CASA", "Current Account", "1-CASA", "DEPOSIT"),

@@ -20,7 +20,7 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
-from common.dashboard_views import VIEWS, view_statements  # noqa: E402
+from lakehouse.bi.dashboard_views import VIEWS, view_statements  # noqa: E402
 
 for sql in view_statements(catalog):
     spark.sql(sql)

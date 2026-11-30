@@ -10,7 +10,7 @@ Each decision: context → decision → alternatives considered → consequences
 
 ## ADR-002: Quarantine instead of dropping bad records
 - **Context:** In banking, silently dropping records breaks reconciliation with source systems.
-- **Decision:** Records failing a FAIL-level rule go to `ops.dq_quarantine` with the rule names. WARN-level rules only log. Each FAIL rule has its own stop threshold: key rules (NULL / duplicate primary key) and source schema drift (`_rescued_data` not NULL) are `critical` (0%: one bad row stops the day); other FAIL rules use the pipeline default of 5%. Three key rules stay at 5% only because the data generator deliberately injects ~1% bad keys (marked in `src/common/silver.py`); with a real source they become `critical`.
+- **Decision:** Records failing a FAIL-level rule go to `ops.dq_quarantine` with the rule names. WARN-level rules only log. Each FAIL rule has its own stop threshold: key rules (NULL / duplicate primary key) and source schema drift (`_rescued_data` not NULL) are `critical` (0%: one bad row stops the day); other FAIL rules use the pipeline default of 5%. Three key rules stay at 5% only because the data generator deliberately injects ~1% bad keys (marked in `src/lakehouse/transforms/silver.py`); with a real source they become `critical`.
 - **Consequences:** Row counts always reconcile: bronze = silver + quarantine.
 
 ## ADR-003: SCD Type 2 for customers, not for transactions
@@ -37,7 +37,7 @@ Each decision: context → decision → alternatives considered → consequences
 
 ## ADR-008: Governance as code (Unity Catalog)
 - **Context:** Customer PII (name, ID number, phone, email, address, date of birth, income) must not be visible to analysts or branch staff, and branch staff must only see their own branch.
-- **Decision:** `src/common/governance.py` generates all SQL: catalog/schema GRANTs per group (least privilege), column masks as SQL functions in `ops` (keep last 3-4 digits, first letter of each name word, year of birth only, income hidden), `pii` column tags, and a row filter on `branchnbr` driven by `ops.user_branch`. The `governance` job task re-applies everything after Gold. Read-only groups get `gold_serving` views (and the dashboard views `gold.v_*`), never raw `gold` tables, which also hold unpublished batches; old raw-table grants are revoked. Row filters and masks stay on the base tables and still apply through the views.
+- **Decision:** `src/lakehouse/admin/governance.py` generates all SQL: catalog/schema GRANTs per group (least privilege), column masks as SQL functions in `ops` (keep last 3-4 digits, first letter of each name word, year of birth only, income hidden), `pii` column tags, and a row filter on `branchnbr` driven by `ops.user_branch`. The `governance` job task re-applies everything after Gold. Read-only groups get `gold_serving` views (and the dashboard views `gold.v_*`), never raw `gold` tables, which also hold unpublished batches; old raw-table grants are revoked. Row filters and masks stay on the base tables and still apply through the views.
 - **Pipeline identity:** once governance is on, Silver/Gold refuse to run unless the job identity is in `bank_admins` or `data_engineers`; otherwise SCD2 would hash masked values and Gold would read row-filtered tables.
 - **Free Edition:** account groups are not available, so `governance_dry_run` defaults to `true` (prints SQL only). Set it to `false` on a workspace with groups.
 
@@ -48,7 +48,7 @@ Each decision: context → decision → alternatives considered → consequences
 
 ## ADR-010: Liquid clustering instead of partitioning
 - **Context:** Tables are small per day (thousands to ~100k rows), so date partitions would create many tiny files; dashboards filter by date + branch, pipelines join on account / customer id.
-- **Decision:** `CLUSTER BY` on the filter / join columns (`src/common/maintenance.py`), `OPTIMIZE` weekly, `VACUUM` keeping 7 days. Branch-filtered tables cluster on `branchnbr` so the row filter (ADR-008) can skip files.
+- **Decision:** `CLUSTER BY` on the filter / join columns (`src/lakehouse/admin/maintenance.py`), `OPTIMIZE` weekly, `VACUUM` keeping 7 days. Branch-filtered tables cluster on `branchnbr` so the row filter (ADR-008) can skip files.
 - **Measuring:** notebook `00_setup/04_maintenance.py` (`mode=benchmark`) times 4 dashboard-style queries before and after clustering (median of N runs, result cache off) and records file counts, into `ops.perf_benchmark`.
 
 ## ADR-011: Insurance cross-sell as a propensity model on Silver features

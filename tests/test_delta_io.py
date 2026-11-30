@@ -8,7 +8,7 @@ from datetime import date
 import pytest
 from pyspark.sql import functions as F
 
-from common.delta_io import merge_upsert, overwrite_date, scd2_upsert
+from lakehouse.common.delta_io import merge_upsert, overwrite_date, scd2_upsert
 
 TRACKED = ["province", "segment"]
 

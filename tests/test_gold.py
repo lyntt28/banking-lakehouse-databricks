@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from pyspark.sql import functions as F
 
-from common.gold import (
+from lakehouse.transforms.gold import (
     build_dim_customer,
     build_dim_date,
     build_dim_product,

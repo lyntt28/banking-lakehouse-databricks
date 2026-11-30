@@ -25,9 +25,9 @@ from typing import Literal, get_args
 from pyspark.sql import Column, DataFrame, Window
 from pyspark.sql import functions as F
 
-from common.banking import debt_group_col
-from common.batch import REQUIRED_FILE_GROUPS
-from common.dq import Rule, apply_dq, critical
+from lakehouse.contract import REQUIRED_FILE_GROUPS
+from lakehouse.transforms.banking import debt_group_col
+from lakehouse.transforms.dq import Rule, apply_dq, critical
 
 TECH_COLS = ["_source_file", "_as_of_date", "_load_ts", "_rescued_data"]
 
@@ -589,7 +589,3 @@ def quarantine_records(quarantine: DataFrame, table: str, run_id: str) -> DataFr
         else F.lit(None).cast("string").alias("_source_file"),
         F.current_timestamp().alias("quarantined_at"),
     )
-
-
-def merge_condition(key: list[str]) -> str:
-    return " AND ".join(f"t.`{k}` = s.`{k}`" for k in key)

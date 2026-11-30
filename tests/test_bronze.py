@@ -3,7 +3,7 @@ from pathlib import Path
 
 from pyspark.sql import functions as F
 
-from common.bronze import SOURCES, Source, add_bronze_metadata, autoloader_options
+from lakehouse.transforms.bronze import SOURCES, Source, add_bronze_metadata, autoloader_options
 
 
 def test_sources_cover_all_generated_tables(tmp_path):

@@ -4,8 +4,8 @@
 | Thư mục | Trách nhiệm | Quy tắc |
 |---|---|---|
 | `src/0*/` (notebook) | Entry point: đọc widget -> gọi `run()` | Không chứa logic nghiệp vụ; `display` chỉ để xem |
-| `src/pipelines/` | Điều phối 1 layer: đọc bảng, gọi transform, gate, ghi, ghi trạng thái | Không dùng `dbutils`; tên bảng qua `common.names.fq` (chạy được local) |
-| `src/common/` | Transform thuần (DataFrame vào -> DataFrame ra), DQ rule, ghi Delta idempotent | Không đọc/ghi bảng theo tên trừ `delta_io` / `batch` |
+| `src/lakehouse/pipelines/` | Điều phối 1 layer: đọc bảng, gọi transform, gate, ghi, ghi trạng thái | Không dùng `dbutils`; tên bảng qua `common.names.fq` (chạy được local) |
+| `src/lakehouse/` | Transform thuần (DataFrame vào -> DataFrame ra), DQ rule, ghi Delta idempotent | Không đọc/ghi bảng theo tên trừ `delta_io` / `batch` |
 | `tests/` | Unit test (nhanh) | Không cần Databricks |
 | `tests/integration/` | Bronze -> Silver -> Gold trên Delta local + kịch bản lỗi | `pytest -m integration` |
 

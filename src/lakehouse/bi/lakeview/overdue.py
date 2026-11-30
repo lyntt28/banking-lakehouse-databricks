@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from common.lakeview import vega
-from common.lakeview.core import (
+from lakehouse.bi.lakeview import vega
+from lakehouse.bi.lakeview.core import (
     S1,
     S2,
     S3,
@@ -43,7 +43,7 @@ def overdue_sql(catalog: str) -> dict[str, str]:
     Tỷ lệ = sum(ovd_bal) / sum(port_bal) * 100 trên tử / mẫu đã tổng hợp (không cộng tỷ lệ);
     mẫu = 0 -> NULL. Kỳ so sánh không có dữ liệu -> NULL / 'N/A', không coi là 0.
     USD = VND / tỷ giá USD gần nhất <= :report_date (cùng 1 tỷ giá cho mọi kỳ, như bản gốc)."""
-    G = _q(catalog, "gold_serving")   # view batch đang dùng (common.serving)
+    G = _q(catalog, "gold_serving")   # view batch đang dùng (lakehouse.control.serving)
     T, CAL = f"{G}.card_mart_overdue_daily", f"{G}.overdue_report_calendar"
     usd = USD_RATE.format(silver=_q(catalog, "silver"))
     # lịch: dòng của ngày báo cáo hiện tại (1 dòng) + tỷ giá

@@ -16,7 +16,7 @@ only = [t.strip() for t in dbutils.widgets.get("tables").split(",") if t.strip()
 
 # COMMAND ----------
 
-# Import code dùng chung trong src/common (notebook nằm ở <repo>/src/01_bronze)
+# Import code dùng chung trong src/lakehouse (notebook nằm ở <repo>/src/01_bronze)
 import os
 import sys
 from pathlib import Path
@@ -27,7 +27,11 @@ if src_dir not in sys.path:
 
 from pyspark.sql import functions as F  # noqa: E402
 
-from common.bronze import SOURCES, add_bronze_metadata, autoloader_options  # noqa: E402
+from lakehouse.transforms.bronze import (  # noqa: E402
+    SOURCES,
+    add_bronze_metadata,
+    autoloader_options,
+)
 
 # COMMAND ----------
 

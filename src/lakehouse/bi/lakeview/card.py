@@ -2,8 +2,21 @@
 
 from __future__ import annotations
 
-from common.lakeview import vega
-from common.lakeview.core import NEUTRAL, S1, S2, S3, S4, S5, S6, TEXT, Dash, _q, kpi_cards_sql, lit
+from lakehouse.bi.lakeview import vega
+from lakehouse.bi.lakeview.core import (
+    NEUTRAL,
+    S1,
+    S2,
+    S3,
+    S4,
+    S5,
+    S6,
+    TEXT,
+    Dash,
+    _q,
+    kpi_cards_sql,
+    lit,
+)
 
 # ============================================================ 1. CARD BUSINESS
 CARD_COLORS = {   # bảng màu chung (core.SERIES): màu theo thực thể, giống nhau ở 3 dashboard

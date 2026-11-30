@@ -27,11 +27,11 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
-from common.batch import watermark
-from common.dates import check_date
-from common.governance import assert_pipeline_identity
-from pipelines import daily
-from pipelines.silver import SilverConfig
+from lakehouse.admin.governance import assert_pipeline_identity
+from lakehouse.common.dates import check_date
+from lakehouse.control.runs import watermark
+from lakehouse.pipelines import daily
+from lakehouse.pipelines.silver import SilverConfig
 
 as_of = dbutils.widgets.get("as_of_date").strip()
 if as_of == "latest":   # smoke test: chạy lại ngày Silver mới nhất

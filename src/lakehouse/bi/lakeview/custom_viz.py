@@ -44,7 +44,7 @@ def spec_fields(spec: dict) -> list[str]:
 def catalog() -> list[CustomViz]:
     """Mọi widget Custom Viz lấy thẳng từ dashboard do generator sinh (1 nguồn duy nhất,
     không khai báo lặp). Tên file = dataset + tiêu đề (thẻ KPI không tiêu đề: mã KPI)."""
-    from common.lakeview import build_all
+    from lakehouse.bi.lakeview import build_all
 
     out = []
     for fname, body in build_all("").items():

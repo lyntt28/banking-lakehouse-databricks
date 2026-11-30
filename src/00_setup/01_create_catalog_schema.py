@@ -60,7 +60,7 @@ from pathlib import Path  # noqa: E402
 src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
-from common.batch import ensure_ops_tables  # noqa: E402
+from lakehouse.control.runs import ensure_ops_tables  # noqa: E402
 
 # pipeline_runs, published_batches, task_runs, file_manifest
 ensure_ops_tables(spark, catalog)

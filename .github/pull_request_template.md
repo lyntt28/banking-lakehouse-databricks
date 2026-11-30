@@ -10,10 +10,10 @@
 ## Kiểm thử
 - [ ] `ruff check .`
 - [ ] `pytest -m "not integration"` (unit)
-- [ ] `pytest -m integration` nếu đổi `src/pipelines/` hoặc logic Silver/Gold
+- [ ] `pytest -m integration` nếu đổi `src/lakehouse/pipelines/` hoặc logic Silver/Gold
 - [ ] Test mới cho bug / kịch bản lỗi (nếu sửa sự cố: thêm regression test)
 - [ ] Đã chạy trên Databricks dev? (đính kèm run_id / ảnh `ops.pipeline_runs` nếu có)
 
 ## Bảo mật
 - [ ] Không có secret / hostname / dữ liệu thật
-- [ ] Bảng mới cần cấp quyền / mask / row filter? (`src/common/governance.py`)
+- [ ] Bảng mới cần cấp quyền / mask / row filter? (`src/lakehouse/admin/governance.py`)

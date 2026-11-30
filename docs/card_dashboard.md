@@ -1,8 +1,8 @@
 # Card Business Dashboard — metric definitions, Gold, migration
 
-Dashboard: `dashboards/card_business.lvdash.json` (from `src/common/lakeview/card.py`).
+Dashboard: `dashboards/card_business.lvdash.json` (from `src/lakehouse/bi/lakeview/card.py`).
 Marts: `card_mart_kpi_daily`, `card_mart_kpi_monthly` (rebuilt), `card_mart_spend_mix`
-(`src/common/gold_cards.py`), read through `gold_serving` + `gold_serving.card_report_calendar`.
+(`src/lakehouse/transforms/gold_cards.py`), read through `gold_serving` + `gold_serving.card_report_calendar`.
 
 ## 1. Metric definitions
 

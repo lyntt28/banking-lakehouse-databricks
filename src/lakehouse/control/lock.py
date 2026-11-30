@@ -24,7 +24,7 @@ from __future__ import annotations
 import contextlib
 import uuid
 
-from common.names import fq
+from lakehouse.common.names import fq
 
 LOCK_NAME = "lakehouse_writer"
 DEFAULT_TTL_HOURS = 6     # > timeout dài nhất (backfill 4h); job chết -> khoá tự hết hạn

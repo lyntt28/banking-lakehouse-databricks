@@ -4,14 +4,14 @@
 import pytest
 from pyspark.sql import functions as F
 
-from common.dq import breached_rules, dq_summary
-from common.silver import (
+from lakehouse.common.delta_io import merge_condition
+from lakehouse.transforms.dq import breached_rules, dq_summary
+from lakehouse.transforms.silver import (
     CUSTOMERS,
     ORDER,
     TABLES,
     add_dup_key_count,
     latest_delivery,
-    merge_condition,
     prepare_silver,
     quarantine_records,
 )
@@ -185,7 +185,7 @@ def test_overdue_dq_rules(spark):
 
 
 def test_write_mode_is_validated():
-    from common.silver import SilverTable
+    from lakehouse.transforms.silver import SilverTable
 
     with pytest.raises(ValueError, match="write_mode"):
         SilverTable(name="x", key=["k"], cast={}, rules=[], write_mode="replace-day")

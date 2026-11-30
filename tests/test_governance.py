@@ -4,7 +4,7 @@ from datetime import date
 
 import pytest
 
-from common.governance import (
+from lakehouse.admin.governance import (
     BRANCH_FILTERED,
     GROUPS,
     MASKS,
@@ -104,14 +104,14 @@ def test_functions_created_before_use():
 
 
 def test_restricted_tables_never_granted_to_limited_groups():
-    from common.governance import RESTRICTED_TABLES
+    from lakehouse.admin.governance import RESTRICTED_TABLES
 
     for t in RESTRICTED_TABLES:
         assert not any(f"ON TABLE bank_test.{t} " in s + " " for s in SQL if "GRANT SELECT" in s)
 
 
 def test_branch_users_only_get_row_filtered_or_dimension_tables():
-    from common.governance import BRANCH_FILTERED
+    from lakehouse.admin.governance import BRANCH_FILTERED
 
     granted = {s.split("ON TABLE bank_test.")[1].split(" ")[0] for s in SQL
                if s.startswith("GRANT SELECT ON TABLE") and s.endswith("`branch_users`")}
@@ -123,7 +123,7 @@ def test_branch_users_only_get_row_filtered_or_dimension_tables():
 
 def test_consumers_never_read_raw_gold_tables():
     """Bảng gold chứa batch chưa kích hoạt -> nhóm đọc chỉ được đọc gold_serving / view v_*."""
-    from common.dashboard_views import VIEWS
+    from lakehouse.bi.dashboard_views import VIEWS
 
     views = {f"gold.{v[2]}" for v in VIEWS}
     for g in ("risk_analysts", "branch_users"):
@@ -135,7 +135,7 @@ def test_consumers_never_read_raw_gold_tables():
 
 
 def test_old_raw_gold_grants_are_revoked_after_grants():
-    from common.governance import BRANCH_FILTERED
+    from lakehouse.admin.governance import BRANCH_FILTERED
 
     assert "REVOKE SELECT ON SCHEMA bank_test.gold FROM `risk_analysts`" in SQL
     for t in BRANCH_FILTERED:

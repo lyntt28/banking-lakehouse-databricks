@@ -2,7 +2,7 @@
 
 Ký hiệu ghi: **snapshot/day** = `replaceWhere as_of_date = D` (chạy lại / correction ghi đè cả
 ngày); **merge** = MERGE theo khóa; **insert-only** = chỉ chèn khóa mới; **full** = ghi đè cả bảng.
-Mọi bảng Gold chỉ được ghi sau khi ngày đó qua gate đối soát (`pipelines/gold.py`).
+Mọi bảng Gold chỉ được ghi sau khi ngày đó qua gate đối soát (`lakehouse/pipelines/gold.py`).
 Gold: mỗi dòng có `batch_id`; publish ghi THÊM batch mới rồi kích hoạt qua `ops.published_batches`,
 sau đó mới dọn batch lỗi và batch cũ (giữ lại batch đang dùng ngay trước cho truy vấn đang chạy). "snapshot/day" ở Gold = batch mới thay cả ngày khi được kích hoạt.
 Người đọc dùng view `gold_serving.<bảng>` (lọc batch đang dùng), không đọc `gold.<bảng>` trực tiếp.
@@ -14,8 +14,8 @@ NULL) để batch hợp lệ 0 dòng vẫn được nhận ra; view `gold_servin
 ```
 landing (CSV/JSON, Volume)
   -> bronze.<source>                 Auto Loader, append, string + _source_file/_as_of_date/_load_ts
-  -> silver.<table>                  pipelines/silver.py: cast, dedup, DQ, quarantine, MERGE/SCD2
-  -> gold_stage.<mart>               pipelines/gold.py: bản ứng viên để đối soát
+  -> silver.<table>                  lakehouse/pipelines/silver.py: cast, dedup, DQ, quarantine, MERGE/SCD2
+  -> gold_stage.<mart>               lakehouse/pipelines/gold.py: bản ứng viên để đối soát
   -> gold.<table>                    publish sau gate
   -> gold views (02_dashboard_views) -> 4 dashboard AI/BI; ML feature table
 ```

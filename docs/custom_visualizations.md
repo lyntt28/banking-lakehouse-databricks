@@ -24,7 +24,7 @@ and https://docs.databricks.com/aws/en/dashboards/manage/visualizations/types
 
 ## Generated files
 
-`PYTHONPATH=src python -m common.lakeview` writes:
+`PYTHONPATH=src python -m lakehouse.bi.lakeview` writes:
 
 - `dashboards/*.lvdash.json` — native dashboards (Deposit now has 2 pages, like the original
   tabs) plus helper datasets `card_kpi_cards`, `dep_kpi_cards`, `ovd_kpi_cards` (one row per
@@ -51,7 +51,7 @@ Colors come from the original HTML (`CARD_COLORS`, `DEP_COLORS`, `OVD_COLORS`).
 2. Open the dashboard in Draft, select the native widget listed under *Replaces*, change its
    visualization to **Custom Viz**, keep the dataset, add each listed Field with Name = column,
    paste the spec. Keep size / position.
-3. Publish. Re-run `python -m common.lakeview` only regenerates specs; the bundle deploy
+3. Publish. Re-run `python -m lakehouse.bi.lakeview` only regenerates specs; the bundle deploy
    overwrites UI changes, so after the first widget is done, export the dashboard and share the
    file: with the real serialized format the generator can emit Custom Viz widgets directly and
    the manual step disappears.

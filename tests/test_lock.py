@@ -2,7 +2,7 @@
 
 import pytest
 
-from common import lock
+from lakehouse.control import lock
 
 
 @pytest.fixture

@@ -1,7 +1,7 @@
 # Retail Deposit Dashboard — business rules, Gold marts, migration
 
-Dashboard: `dashboards/retail_deposit.lvdash.json` (generated from `src/common/lakeview/deposit.py`).
-Marts: `src/common/gold_deposit.py`, wired in `src/pipelines/gold.py`.
+Dashboard: `dashboards/retail_deposit.lvdash.json` (generated from `src/lakehouse/bi/lakeview/deposit.py`).
+Marts: `src/lakehouse/transforms/gold_deposit.py`, wired in `src/lakehouse/pipelines/gold.py`.
 
 ```
 Generator (account-level daily + month-end, FX, growth targets)

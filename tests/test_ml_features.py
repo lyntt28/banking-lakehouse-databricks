@@ -6,8 +6,9 @@ import numpy as np
 import pytest
 from pyspark.sql import functions as F
 
-from common.bronze import SOURCES, add_bronze_metadata
-from common.ml_features import (
+from data_generator.generate import Sizes, generate
+from lakehouse.transforms.bronze import SOURCES, add_bronze_metadata
+from lakehouse.transforms.ml_features import (
     NUMERIC_FEATURES,
     build_customer_features,
     build_labels,
@@ -15,8 +16,7 @@ from common.ml_features import (
     train_model,
     training_set,
 )
-from common.silver import TABLES, prepare_silver
-from data_generator.generate import Sizes, generate
+from lakehouse.transforms.silver import TABLES, prepare_silver
 
 AS_OF = "2026-11-01"
 NEED = ["core_customers", "core_accounts", "loan_snapshots", "card_master",

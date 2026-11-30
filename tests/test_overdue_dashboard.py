@@ -1,6 +1,6 @@
 """Overdue dashboard: logic nghiệp vụ trên dữ liệu nhiều ngày (13 cuối tháng + ngày gần đây).
 
-Chạy SQL dataset thật của dashboard (common.lakeview.overdue.overdue_sql) trên temp view.
+Chạy SQL dataset thật của dashboard (lakehouse.bi.lakeview.overdue.overdue_sql) trên temp view.
 Số liệu VND, tỷ giá cố định 25.000 -> USD dễ tính tay."""
 
 from datetime import date, timedelta
@@ -9,9 +9,9 @@ from decimal import Decimal
 import pytest
 from dashboard_sql import literals, localize
 
-from common import gold_cards as gc
-from common import serving as sv
-from common.lakeview.overdue import overdue_sql
+from lakehouse.bi.lakeview.overdue import overdue_sql
+from lakehouse.control import serving as sv
+from lakehouse.transforms import gold_cards as gc
 
 FX = 25_000
 MONTH_ENDS = [date(2025, 10, 31), date(2025, 11, 30), date(2025, 12, 31)] + [

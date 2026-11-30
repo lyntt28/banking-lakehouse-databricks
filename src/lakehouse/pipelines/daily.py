@@ -17,11 +17,12 @@ from dataclasses import replace
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-from common.batch import corrected_days, pending_dates, watermark
-from common.lock import writer_lock
-from common.ops_log import log
-from common.silver import ORDER, TABLES
-from pipelines import gold, silver
+from lakehouse.common.ops_log import log
+from lakehouse.control.calendar import corrected_days, pending_dates
+from lakehouse.control.lock import writer_lock
+from lakehouse.control.runs import watermark
+from lakehouse.pipelines import gold, silver
+from lakehouse.transforms.silver import ORDER, TABLES
 
 
 class CorrectionNeedsReplay(RuntimeError):

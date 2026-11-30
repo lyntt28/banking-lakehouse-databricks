@@ -1,7 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # 03 - Gold: star schema + mart cho dashboard
-# MAGIC Notebook mỏng: gọi `pipelines.gold.run` (logic + test ở `src/pipelines`).
+# MAGIC Notebook mỏng: gọi `lakehouse.pipelines.gold.run` (logic + test ở `src/lakehouse/pipelines`).
 # MAGIC - Dimension: `dim_date`, `dim_branch`, `dim_product`, `dim_customer` (SCD2).
 # MAGIC - Fact: `loan_fact_daily`, `core_fact_transaction`. Mart: xem `docs/gold_dashboards.md`.
 # MAGIC - **Gate trước publish**: mart đối soát ghi vào `gold_stage`, đối soát (dư nợ Silver–Gold,
@@ -24,9 +24,9 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
-from common.dates import check_date
-from common.governance import assert_pipeline_identity
-from pipelines.gold import GoldConfig, run
+from lakehouse.admin.governance import assert_pipeline_identity
+from lakehouse.common.dates import check_date
+from lakehouse.pipelines.gold import GoldConfig, run
 
 as_of = dbutils.widgets.get("as_of_date").strip()
 cfg = GoldConfig(catalog=dbutils.widgets.get("catalog"),
