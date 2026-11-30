@@ -4,8 +4,9 @@ End-to-end lakehouse for a retail bank, built to look and run like a real bank's
 platform. Daily core-banking files (customers, deposits, loans, transactions, credit cards,
 insurance) flow through **Bronze → Silver → Gold** on Databricks into two consumers:
 
-- **3 AI/BI dashboards** for the business: **Card Business**, **Loan Overdue** and
-  **Retail Deposit**. They are generated from Python (no hand-edited JSON) with a shared
+- **3 business AI/BI dashboards**: **Card Business**, **Card Overdue Tracking** (from the
+  credit-card overdue report) and **Retail Deposit**, plus a 4th **Operations Monitor**
+  dashboard for the pipeline itself. They are generated from Python (no hand-edited JSON) with a shared
   visual style: KPI cards with day / month / year comparisons, gradient bar and combo
   charts, donuts and a hierarchical product table.
 - An **ML feature table** and an insurance cross-sell model (MLflow).
@@ -21,7 +22,9 @@ All data is synthetic.
 First full end-to-end run of the daily job on `bank_dev`, 2026-11-27: all 5 tasks succeeded.
 The run rebuilt Silver and Gold from scratch for 15 business dates (12 month-end snapshots
 2025-10-31 → 2026-10-31, then daily 2026-11-01 → 2026-11-03), each date passing the DQ gate,
-the reconciliation gate and the atomic Gold publish.
+the reconciliation gate and the atomic Gold publish. Later daily runs extended this to
+**40 business dates** in total (2025-11-30 → 2026-11-28: month-end history, then daily),
+the state the dashboards below are rendered from.
 
 ![Daily job DAG on Databricks](docs/images/databricks_job_dag.png)
 
@@ -33,8 +36,9 @@ the reconciliation gate and the atomic Gold publish.
 | dashboard_views | 18s |
 | governance (dry-run on Free Edition) | 10s |
 
-`silver_gold` is the bottleneck: each date runs ~15 Silver tables plus 18 Gold tables
-sequentially on serverless. A normal daily run only processes one new date.
+`silver_gold` is the bottleneck: each date runs 15 Silver tables plus 23 Gold tables
+sequentially on serverless, and the cost is mostly fixed per Spark job / Delta commit, not data
+volume (a 2-row table takes ~10 s, see ADR-020). A normal daily run only processes one new date.
 
 ## Dashboards
 
@@ -42,8 +46,8 @@ Rendered from the generated specs with real `bank_dev` data (report date 2026-11
 On `bank_dev`, months before 2026-11 only have month-end snapshots, so monthly flow
 metrics (Sales Volume, MoM) show only November.
 
-### Loan Overdue
-![Loan Overdue dashboard](docs/images/dashboard_loan_overdue.png)
+### Card Overdue Tracking
+![Card Overdue Tracking dashboard](docs/images/dashboard_loan_overdue.png)
 
 ### Card Business
 ![Card Business dashboard](docs/images/dashboard_card_business.png)
@@ -75,7 +79,7 @@ flowchart LR
         direction TB
         PEND["pending_dates()<br/>watermark ops.pipeline_runs,<br/>month-end history then daily,<br/>SLA / missing-file check"]
         SLV["Silver<br/>typing + standardising, dedup,<br/>DQ rules FAIL/WARN,<br/>MERGE / SCD2 dim_customer"]
-        DQ{"DQ gate<br/>FAIL rate &lt; 5%?<br/>bronze = silver + quarantine"}
+        DQ{"DQ gate<br/>FAIL rate &lt; 5%?<br/>bronze = silver + quarantine<br/>+ exact dupes + superseded"}
         QUAR[("ops.dq_quarantine<br/>+ reasons")]
         GST["Gold staging (new batch_id)<br/>dims, facts, marts:<br/>loan overdue / NPL, deposit,<br/>card KPI daily / monthly, customer_360"]
         REC{"Reconciliation gate<br/>Gold = card_kpi / deposit_summary /<br/>overdue file"}
@@ -92,7 +96,7 @@ flowchart LR
     subgraph SERVE["Serving"]
         VIEWS["gold_serving views<br/>+ reporting calendars<br/>(1 view per visual)"]
         GOV["Governance<br/>grants, PII masks, branch row filter"]
-        DASH["3 AI/BI dashboards<br/>Card, Loan Overdue, Retail Deposit<br/>(generated as code, Vega-Lite custom viz)"]
+        DASH["3 AI/BI dashboards<br/>Card, Card Overdue, Retail Deposit<br/>+ Operations Monitor<br/>(generated as code, Vega-Lite custom viz)"]
         ML["ML feature table + MLflow<br/>insurance cross-sell"]
     end
     PUB --> VIEWS --> DASH
@@ -132,7 +136,8 @@ Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD 
   injected errors (duplicate/null keys, bad dates, negative balances, orphan foreign keys,
   invalid debt groups). No real customer data. See [data_generator](data_generator/README.md).
 - **Data quality gate** — FAIL/WARN rules, quarantine with failure reasons, per-rule stop
-  thresholds (key rules and schema drift: 0%, others 5%), row-count reconciliation (bronze = silver + quarantine).
+  thresholds (key rules and schema drift: 0%, others 5%), row-count reconciliation (bronze = silver + quarantine + exact duplicates + rows of
+  superseded files).
 - **Reconciliation with source reports** — Gold KPIs must equal the source system's
   summary files (card KPI report, daily deposit summary).
 - **Banking rules** — debt classification (groups 1–5) by days past due per Circular
@@ -142,7 +147,8 @@ Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD 
 - **CI/CD** — ruff + pytest on every PR; bundle validation; dev → test → prod deploy.
 
 ## CI/CD
-- **CI** (`.github/workflows/ci.yml`, every PR): ruff, pytest on local Spark, `bundle validate`.
+- **CI** (`.github/workflows/ci.yml`, every PR): ruff, unit + integration pytest on local Spark,
+  Vega-Lite compile; `bundle validate` only once `CD_ENABLED=true` (shows as skipped before).
 - **CD** (`.github/workflows/cd.yml`, push to `main`): tests → deploy bundle to `test` and run the daily job there (DQ gate and reconciliation failures stop the pipeline) → wait for approval → deploy to `prod`. Only `prod` has a schedule (06:30 Asia/Ho_Chi_Minh).
 - One-time setup in GitHub → Settings → Environments: create `ci`, `test` and `prod`; add secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` (deploy service principal, **OIDC only**, federation policy for `repo:<owner>/<repo>:environment:<env>`) and, for `test`/`prod`, `DATABRICKS_RUN_AS_SP` (separate runtime service principal used as `run_as`); add *Required reviewers* to `prod`. Then set repo variable `CD_ENABLED=true`.
 - `CD_ENABLED` unset → deploy jobs show as **skipped** (demo mode, nothing deployed). Set → missing config **fails** the run; prod only deploys after the smoke test on `test` succeeded.
@@ -196,10 +202,10 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 ## Status (honest)
 | Area | Status |
 |---|---|
-| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), 40 business days loaded |
+| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), 40 business dates loaded (2025-11-30 → 2026-11-28) |
 | 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Running** on the dev workspace, deployed by the bundle |
 | Dashboard query cost | **Measured** — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)); cold first runs are warehouse start-up / cache, not SQL |
-| CI (ruff, pytest, bundle validate, Vega-Lite compile) | **Running** on GitHub Actions |
+| CI (ruff, pytest, Vega-Lite compile) | **Running** on GitHub Actions; `bundle validate` skipped until `CD_ENABLED=true` |
 | CD test → approval → prod | Code only — not yet run against a workspace |
 | Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits) |
 | MLflow cross-sell model | Code + unit tests — no tracked run yet |
@@ -217,11 +223,11 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Reusable DQ, SCD2 and debt-classification logic with unit tests
 - [x] Fake data generator: core banking, cards, insurance, reconciliation summaries
 - [x] Bronze ingestion (Auto Loader) — ✅ ran on Databricks
-- [x] Silver: typing, DQ gate, MERGE, SCD2 — ✅ ran on Databricks (15 dates)
+- [x] Silver: typing, DQ gate, MERGE, SCD2 — ✅ ran on Databricks (40 dates)
 - [x] Gold BI star schema + marts (loan overdue / NPL with D-1·M-1·Y-1, deposit, customer 360), Silver↔Gold reconciliation — ✅ ran on Databricks
 - [x] Gold card marts (daily, spend mix, monthly MoM/YoY + % target) and reconciliation with source summary files (card KPI, deposit_summary)
 - [x] Deposit marts (trend D-1/M-1/Y-1, tenor, CASA customers, Study Saving new accounts) + 13-month history generation and backfill notebook
-- [x] 3 AI/BI dashboards (Card, Overdue, Deposit) generated as code, opened on the dev workspace; redesigned with one shared style and palette (`Dash.glossy_style`, `vega.py`)
+- [x] 3 business AI/BI dashboards (Card Business, Card Overdue Tracking, Retail Deposit) + Operations Monitor generated as code, opened on the dev workspace; redesigned with one shared style and palette (`Dash.glossy_style`, `vega.py`)
 - [x] Gold ML feature table + insurance cross-sell propensity model (MLflow, UC registry, scored list) — run on Databricks pending
 - [x] CD: main → test (deploy + smoke test that must reprocess the latest day through both gates and Gold publish) → manual approval → prod, OIDC auth only (needs GitHub environments + secrets; optional `DATABRICKS_WAREHOUSE_ID` variable for non-Free-Edition workspaces) — not yet run against a workspace
 - [x] Unity Catalog governance as code: RBAC grants (readers only see `gold_serving` views), PII column masks + tags, branch row filter (dry-run on Free Edition)
@@ -229,7 +235,7 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Performance tuning code: liquid clustering, OPTIMIZE/VACUUM weekly job, before/after benchmark notebook (numbers pending a Databricks run)
 - [x] Dashboard refactor (Overdue, Deposit, Card): reporting calendars, point-in-time date logic, stock vs flow + completeness flags, incremental monthly marts, Overdue Silver↔Gold recon, targets by customer type / growth targets (ADR-013..015)
 - [x] Star schema for deposit and card (dim_card, 3 new facts; marts read facts) (ADR-016)
-- [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI (ADR-017) — to be pasted in the UI
+- [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI and emitted as Custom Viz widgets by the generator (ADR-017)
 - [x] Code organisation: layered `lakehouse` package with enforced import direction, Gold table registry + one function per step, Silver DQ outputs written once per day, measured post-activation steps (ADR-018..020) — integration-tested locally, Databricks run pending
 - [ ] Azure Databricks deployment (ADLS Gen2, Terraform, service principal)
 - [ ] Streaming AML alerts

@@ -7,7 +7,7 @@ Khi mọi bước đã đúng mới deploy Job bằng bundle (bước 10).
 ```
 [1] setup → [2] sinh data → [3] bronze → [4] backfill (silver + gold mọi ngày)
 → [5] dashboard views → [6] governance → [7] ML → [8] maintenance/benchmark
-→ [9] dashboard SQL → [10] bundle deploy + Job
+→ [9] dashboard (sinh bằng code) → [10] bundle deploy + Job
 ```
 
 Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** để lấy code mới nhất.
@@ -85,7 +85,7 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
   - recon `MISMATCH` → gửi `SELECT * FROM bank_dev.ops.recon_card_kpi WHERE status <> 'MATCH'`.
 
 ## 5. `src/03_gold/02_dashboard_views`
-- **MỤC ĐÍCH:** tạo 21 view `gold.v_*`, mỗi view = 1 chart của 3 dashboard
+- **MỤC ĐÍCH:** tạo 22 view `gold.v_*` (`VIEWS` trong `lakehouse/bi/dashboard_views.py`), mỗi view = 1 chart của 3 dashboard nghiệp vụ
   (`docs/gold_dashboards.md`).
 - **KIỂM TRA:** `SHOW VIEWS IN bank_dev.gold;` và `SELECT * FROM bank_dev.gold.v_overdue_tickers;`
 
@@ -111,9 +111,14 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
 - **KIỂM TRA:** `SELECT * FROM bank_dev.ops.perf_benchmark ORDER BY run_ts DESC;` – chụp lại
   cho README (số liệu trước/sau).
 
-## 9. Dashboard Databricks SQL
-Dashboards → Create → mỗi chart chọn 1 view `gold.v_*` (tên view = tên chart). Bộ lọc:
-ngày, vùng, chi nhánh, sản phẩm. Chụp ảnh 3 dashboard cho README.
+## 9. Dashboard AI/BI (sinh bằng code, không tạo tay)
+- 4 dashboard (Card Business, Card Overdue Tracking, Retail Deposit, Operations Monitor) sinh từ
+  `src/lakehouse/bi/lakeview/`: `PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards`
+  (viết lại `dashboards/*.lvdash.json` + `dashboards/custom_viz/`).
+- Deploy cùng bundle (`resources/dashboards.yml`, bước 10). Sửa trong UI sẽ bị lần deploy sau
+  ghi đè: sửa file Python rồi sinh lại.
+- **KIỂM TRA:** mở dashboard trên workspace, chọn ngày báo cáo; `pytest tests/test_lakeview.py`
+  (file đã commit khớp generator, field của Custom Viz có trong dataset).
 
 ## 10. Deploy Job bằng bundle
 ```bash

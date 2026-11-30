@@ -89,6 +89,7 @@ Each decision: context → decision → alternatives considered → consequences
 - **Context:** The original dashboards were custom HTML / Chart.js (KPI cards, gauges, two-year grouped stacks). AI/BI native widgets cannot reproduce them; Custom Visualizations (Vega-Lite) are Public Preview and their serialized widget format in `.lvdash.json` is not documented.
 - **Decision:** Keep AI/BI dashboards (no Databricks Apps, no new infrastructure). Generate Vega-Lite specs + helper datasets (`*_kpi_cards`) and a mapping README; specs are pasted in the UI. Do not emit undocumented widget JSON. Treemap stays a ranked bar (Vega-Lite has no treemap).
 - **Consequences:** One manual step per widget until a UI-created widget is exported and its real format is known; then the generator can emit them. Specs are compiled in CI and checked against dataset columns in tests.
+- **Update:** a UI-created widget was read back through the Lakeview API; the generator now emits Custom Viz widgets directly (`Dash.custom_viz`), so the manual paste step is gone. Specs are still written to `dashboards/custom_viz/` for CI compilation and review.
 
 ## ADR-018: Layered package with an enforced import direction
 - **Context:** All reusable code lived in one flat `src/common/` (21 modules): pure business transforms, Delta I/O, batch control, locking and the dashboard generator side by side; `batch.py` mixed pure date logic with `ops.*` writes and rollback.
