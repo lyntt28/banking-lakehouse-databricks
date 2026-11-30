@@ -237,3 +237,22 @@ def test_overdue_calendar_only_published_dates(spark, clean):
     assert cal["2025-12-31"].previous_date is None
     assert cal["2026-10-31"].previous_month_date is None   # không có data tháng 9 -> NULL
     assert cal["2026-11-02"].is_month_last and not cal["2026-11-01"].is_month_last
+
+
+def test_views_to_refresh_rules():
+    body = "SELECT 1"
+    h = sv._sql_hash(body)
+    assert sv.views_to_refresh({"v": body}, {"v"}, {"v": h}) == []           # không đổi
+    assert sv.views_to_refresh({"v": body}, set(), {"v": h}) == ["v"]         # view bị xoá
+    assert sv.views_to_refresh({"v": body}, {"v"}, {"v": "khac"}) == ["v"]    # định nghĩa đổi
+    assert sv.views_to_refresh({"v": body}, {"v"}, {}) == ["v"]               # chưa có hash
+
+
+def test_dropped_view_is_recreated(spark, clean):
+    t = "dep_mart_daily"
+    sv.write_batch(_mart(spark, D1, 1.0), "", t, "b1", day_s=D1)
+    _activate(spark, D1, "b1", f"{D1} 07:00:00")
+    sv.create_serving_views(spark, "")
+    spark.sql(f"DROP VIEW gold_serving.{t}")
+    assert t in sv.create_serving_views(spark, "").changed
+    assert spark.table(f"gold_serving.{t}").count() == 1

@@ -103,6 +103,7 @@ Mô tả 1 lần cho mọi bảng Silver / Gold có cột đó. Task `table_docs
 | `task_runs` | run_id × step | Thời gian, số dòng, lỗi từng bước |
 | `file_manifest` | as_of_date × table_name | File nào về / thiếu / gửi nhiều lần |
 | `published_batches` | as_of_date × run_id | Con trỏ kích hoạt batch Gold (đã qua gate); `gold_serving` đọc batch mới nhất theo `published_at` |
+| `serving_views` | view_name | Hash định nghĩa view `gold_serving.*` lần tạo gần nhất: chỉ tạo lại view khi định nghĩa đổi / view bị thiếu |
 | `writer_lock` | lock_name | Khoá ghi dùng chung cho mọi job ghi (owner, expires_at) |
 | `dq_results` | run_id × table × rule | Kết quả DQ |
 | `dq_quarantine` | bản ghi lỗi | **Restricted** – chứa PII gốc |

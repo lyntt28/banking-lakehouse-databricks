@@ -88,30 +88,29 @@ def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
     return body
 
 
-# Hash câu SQL lưu trong TBLPROPERTIES của view -> chỉ CREATE lại khi định nghĩa đổi (cột mới,
-# code đổi). Mỗi ngày publish không phải tạo lại ~25 view + truy vấn kiểm tra từng view.
-VIEW_HASH_PROP = "lakehouse.sql_hash"
+# Chỉ CREATE lại view khi định nghĩa đổi (cột mới, code đổi) hoặc view bị thiếu. Hash định nghĩa
+# của mọi view lưu ở ops.serving_views -> mỗi ngày chỉ 1 truy vấn đọc hash + 2 lệnh SHOW TABLES,
+# không hỏi metastore từng view (trên serverless mỗi lần hỏi ~1 giây, x ~26 view).
+VIEW_HASH_PROP = "lakehouse.sql_hash"     # vẫn ghi vào view để tra cứu bằng SHOW TBLPROPERTIES
+VIEW_STATE_DDL = """CREATE TABLE IF NOT EXISTS {table} (
+    view_name STRING, sql_hash STRING, updated_at TIMESTAMP) USING DELTA"""
 
 
 def _sql_hash(sql: str) -> str:
     return hashlib.sha256(sql.encode()).hexdigest()[:16]
 
 
-def _view_hash(spark, view: str) -> str | None:
-    if not spark.catalog.tableExists(view):
-        return None
-    props = {r[0]: r[1] for r in spark.sql(f"SHOW TBLPROPERTIES {view}").collect()}
-    return props.get(VIEW_HASH_PROP)
+def _object_names(spark, schema: str) -> set[str]:
+    """Tên bảng + view trong 1 schema (1 lệnh, thay cho tableExists từng đối tượng)."""
+    return {r.tableName for r in spark.sql(f"SHOW TABLES IN {schema}").collect()
+            if not r.isTemporary}
 
 
-def ensure_view(spark, view: str, body: str) -> bool:
-    """CREATE OR REPLACE VIEW khi định nghĩa khác bản đang có. Trả về True nếu đã tạo lại."""
-    digest = _sql_hash(body)
-    if _view_hash(spark, view) == digest:
-        return False
-    spark.sql(f"CREATE OR REPLACE VIEW {view} "
-              f"TBLPROPERTIES ('{VIEW_HASH_PROP}' = '{digest}') AS {body}")
-    return True
+def views_to_refresh(wanted: dict[str, str], existing: set[str],
+                     known_hashes: dict[str, str]) -> list[str]:
+    """View cần tạo lại: chưa có, hoặc hash định nghĩa khác lần tạo trước (thuần Python)."""
+    return [name for name, body in wanted.items()
+            if name not in existing or known_hashes.get(name) != _sql_hash(body)]
 
 
 @dataclass(frozen=True)
@@ -123,20 +122,35 @@ class ViewRefresh:
 def create_serving_views(spark, catalog: str) -> ViewRefresh:
     """Tạo / cập nhật view gold_serving.* có định nghĩa đổi (chạy sau publish: bảng mới có thể
     thêm cột) + view lịch báo cáo của từng dashboard."""
-    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {fq(catalog, 'gold_serving')}")
-    present, changed = [], []
+    serving = fq(catalog, "gold_serving")
+    spark.sql(f"CREATE SCHEMA IF NOT EXISTS {serving}")
+    state = fq(catalog, "ops", "serving_views")
+    spark.sql(VIEW_STATE_DDL.format(table=state))
+    known = {r.view_name: r.sql_hash for r in spark.table(state).collect()}
+
+    gold_tables = _object_names(spark, fq(catalog, "gold"))
+    wanted: dict[str, str] = {}
     for t in TABLE_KIND:
-        src = fq(catalog, "gold", t)
-        if spark.catalog.tableExists(src):
-            body = serving_view_body(catalog, t, spark.table(src).columns)
-            if ensure_view(spark, fq(catalog, "gold_serving", t), body):
-                changed.append(t)
-            present.append(t)
+        if t in gold_tables:
+            wanted[t] = serving_view_body(catalog, t, spark.table(fq(catalog, "gold", t)).columns)
     for name, table in CALENDARS.items():
-        if table in present and ensure_view(spark, fq(catalog, "gold_serving", name),
-                                            calendar_view_body(catalog, name)):
-            changed.append(name)
-    return ViewRefresh(present, changed)
+        if table in wanted:
+            wanted[name] = calendar_view_body(catalog, name)
+
+    changed = views_to_refresh(wanted, _object_names(spark, serving), known)
+    for name in changed:
+        spark.sql(f"CREATE OR REPLACE VIEW {fq(catalog, 'gold_serving', name)} "
+                  f"TBLPROPERTIES ('{VIEW_HASH_PROP}' = '{_sql_hash(wanted[name])}') "
+                  f"AS {wanted[name]}")
+    if changed:   # 1 commit cho mọi view vừa tạo lại
+        rows = [(n, _sql_hash(wanted[n])) for n in changed]
+        (spark.createDataFrame(rows, "view_name string, sql_hash string")
+         .withColumn("updated_at", F.current_timestamp())
+         .createOrReplaceTempView("_serving_view_hashes"))
+        spark.sql(f"MERGE INTO {state} t USING _serving_view_hashes s "
+                  "ON t.view_name = s.view_name WHEN MATCHED THEN UPDATE SET * "
+                  "WHEN NOT MATCHED THEN INSERT *")
+    return ViewRefresh([t for t in TABLE_KIND if t in wanted], changed)
 
 
 def ensure_batch_column(spark, catalog: str, table: str) -> None:
