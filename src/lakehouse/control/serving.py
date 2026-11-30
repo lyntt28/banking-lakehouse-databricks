@@ -92,6 +92,7 @@ def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
 # của mọi view lưu ở ops.serving_views -> mỗi ngày chỉ 1 truy vấn đọc hash + 2 lệnh SHOW TABLES,
 # không hỏi metastore từng view (trên serverless mỗi lần hỏi ~1 giây, x ~26 view).
 VIEW_HASH_PROP = "lakehouse.sql_hash"     # vẫn ghi vào view để tra cứu bằng SHOW TBLPROPERTIES
+VIEW_STATE_TABLE = "serving_views"
 VIEW_STATE_DDL = """CREATE TABLE IF NOT EXISTS {table} (
     view_name STRING, sql_hash STRING, updated_at TIMESTAMP) USING DELTA"""
 
@@ -124,7 +125,7 @@ def create_serving_views(spark, catalog: str) -> ViewRefresh:
     thêm cột) + view lịch báo cáo của từng dashboard."""
     serving = fq(catalog, "gold_serving")
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {serving}")
-    state = fq(catalog, "ops", "serving_views")
+    state = fq(catalog, "ops", VIEW_STATE_TABLE)
     spark.sql(VIEW_STATE_DDL.format(table=state))
     known = {r.view_name: r.sql_hash for r in spark.table(state).collect()}
 

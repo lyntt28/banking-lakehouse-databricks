@@ -47,6 +47,8 @@ landing (CSV/JSON, Volume)
 | `card_mart_kpi_monthly` | as_of_date × month × branchnbr | snapshot/batch | card_mart_kpi_daily, ref_targets | Tính lại toàn bộ, lưu 1 bản / batch |
 | `card_mart_overdue_daily` | as_of_date × product_type × product_group × product_name × mng_br × sal_br × del_grp | snapshot/day | card_overdue_source | SUM port_acc / ovd_acc (BIGINT), port_bal / ovd_bal (DECIMAL VND); không lưu tỷ lệ. Gate: Σ 4 chỉ tiêu Silver = Gold tuyệt đối |
 | `gold_serving.overdue_report_calendar` (view) | report_date | – | ops.published_batches + card_mart_overdue_daily | Ngày Overdue đã publish + previous_date / previous_month_date / previous_year_date (NULL = không có data), is_month_last. Xem docs/overdue_dashboard.md |
+| `gold_serving.deposit_report_calendar` (view) | report_date | – | ops.published_batches + dep_mart_trend | Ngày Deposit đã publish + ngày so sánh D-1 / M-1 / Y-1 (cùng cách tính với lịch Overdue) |
+| `gold_serving.card_report_calendar` (view) | report_date | – | ops.published_batches + card_mart_kpi_daily | Ngày Card KPI đã publish + ngày so sánh D-1 / M-1 / Y-1 (cùng cách tính với lịch Overdue) |
 
 ## Cột dùng chung
 Mô tả 1 lần cho mọi bảng Silver / Gold có cột đó. Task `table_docs` của job daily ghi mô tả bảng
@@ -103,6 +105,7 @@ Mô tả 1 lần cho mọi bảng Silver / Gold có cột đó. Task `table_docs
 | `task_runs` | run_id × step | Thời gian, số dòng, lỗi từng bước |
 | `file_manifest` | as_of_date × table_name | File nào về / thiếu / gửi nhiều lần |
 | `published_batches` | as_of_date × run_id | Con trỏ kích hoạt batch Gold (đã qua gate); `gold_serving` đọc batch mới nhất theo `published_at` |
+| `publish_versions` | run_id × layer × table_name | Version Delta của từng bảng trước khi publish ghi: rollback khi lỗi giữa chừng (runbook) |
 | `serving_views` | view_name | Hash định nghĩa view `gold_serving.*` lần tạo gần nhất: chỉ tạo lại view khi định nghĩa đổi / view bị thiếu |
 | `writer_lock` | lock_name | Khoá ghi dùng chung cho mọi job ghi (owner, expires_at) |
 | `dq_results` | run_id × table × rule | Kết quả DQ |

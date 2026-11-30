@@ -27,6 +27,7 @@ import uuid
 from lakehouse.common.names import fq
 
 LOCK_NAME = "lakehouse_writer"
+LOCK_TABLE = "writer_lock"
 DEFAULT_TTL_HOURS = 6     # > timeout dài nhất (backfill 4h); job chết -> khoá tự hết hạn
 
 LOCK_DDL = """
@@ -52,7 +53,7 @@ class LockLost(RuntimeError):
 
 
 def _table(catalog: str) -> str:
-    return fq(catalog, "ops", "writer_lock")
+    return fq(catalog, "ops", LOCK_TABLE)
 
 
 def acquire(spark, catalog: str, job: str, ttl_hours: int = DEFAULT_TTL_HOURS,
