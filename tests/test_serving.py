@@ -4,6 +4,7 @@ nguồn gửi file sửa cho ngày ĐÃ publish (2 batch cùng as_of_date)."""
 import pytest
 from pyspark.sql import functions as F
 
+from lakehouse.common.delta_io import list_tables
 from lakehouse.control import serving as sv
 
 D1, D2 = "2026-11-01", "2026-11-02"
@@ -263,7 +264,7 @@ def test_session_temp_view_is_not_a_gold_table(spark, clean):
     bảng trong schema gold: DeltaCatalog trả temp view với isTemporary=False, namespace rỗng."""
     spark.range(1).createOrReplaceTempView("dim_branch")
     try:
-        assert "dim_branch" not in sv._object_names(spark, "gold")
+        assert "dim_branch" not in list_tables(spark, "gold")
         assert "dim_branch" not in sv.create_serving_views(spark, "").present
     finally:
         spark.catalog.dropTempView("dim_branch")

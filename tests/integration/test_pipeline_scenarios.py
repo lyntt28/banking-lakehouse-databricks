@@ -62,8 +62,9 @@ def _table_id(spark, name):
 
 
 def _tables(spark, schema):
-    return [r.tableName for r in spark.sql(f"SHOW TABLES IN {schema}").collect()
-            if not r.isTemporary]
+    from lakehouse.common.delta_io import list_tables
+
+    return list_tables(spark, schema)
 
 
 @pytest.fixture(scope="module")

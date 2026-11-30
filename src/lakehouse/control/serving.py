@@ -30,6 +30,7 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
 from lakehouse.common.dates import check_date
+from lakehouse.common.delta_io import list_tables, merge_upsert
 from lakehouse.common.names import fq
 from lakehouse.control.gold_tables import TABLE_KIND
 
@@ -101,15 +102,6 @@ def _sql_hash(sql: str) -> str:
     return hashlib.sha256(sql.encode()).hexdigest()[:16]
 
 
-def _object_names(spark, schema: str) -> set[str]:
-    """Tên bảng + view trong 1 schema (1 lệnh, thay cho tableExists từng đối tượng).
-
-    Bỏ temp view của session: cột đầu (schema: `namespace` / `database` tuỳ bản Spark) rỗng.
-    Không dựa vào isTemporary: với DeltaCatalog, temp view vẫn trả isTemporary=False."""
-    return {r.tableName for r in spark.sql(f"SHOW TABLES IN {schema}").collect()
-            if r[0] and not r.isTemporary}
-
-
 def views_to_refresh(wanted: dict[str, str], existing: set[str],
                      known_hashes: dict[str, str]) -> list[str]:
     """View cần tạo lại: chưa có, hoặc hash định nghĩa khác lần tạo trước (thuần Python)."""
@@ -132,7 +124,7 @@ def create_serving_views(spark, catalog: str) -> ViewRefresh:
     spark.sql(VIEW_STATE_DDL.format(table=state))
     known = {r.view_name: r.sql_hash for r in spark.table(state).collect()}
 
-    gold_tables = _object_names(spark, fq(catalog, "gold"))
+    gold_tables = set(list_tables(spark, fq(catalog, "gold")))
     wanted: dict[str, str] = {}
     for t in TABLE_KIND:
         if t in gold_tables:
@@ -141,19 +133,15 @@ def create_serving_views(spark, catalog: str) -> ViewRefresh:
         if table in wanted:
             wanted[name] = calendar_view_body(catalog, name)
 
-    changed = views_to_refresh(wanted, _object_names(spark, serving), known)
+    changed = views_to_refresh(wanted, set(list_tables(spark, serving)), known)
     for name in changed:
         spark.sql(f"CREATE OR REPLACE VIEW {fq(catalog, 'gold_serving', name)} "
                   f"TBLPROPERTIES ('{VIEW_HASH_PROP}' = '{_sql_hash(wanted[name])}') "
                   f"AS {wanted[name]}")
     if changed:   # 1 commit cho mọi view vừa tạo lại
         rows = [(n, _sql_hash(wanted[n])) for n in changed]
-        (spark.createDataFrame(rows, "view_name string, sql_hash string")
-         .withColumn("updated_at", F.current_timestamp())
-         .createOrReplaceTempView("_serving_view_hashes"))
-        spark.sql(f"MERGE INTO {state} t USING _serving_view_hashes s "
-                  "ON t.view_name = s.view_name WHEN MATCHED THEN UPDATE SET * "
-                  "WHEN NOT MATCHED THEN INSERT *")
+        merge_upsert(spark.createDataFrame(rows, "view_name string, sql_hash string")
+                     .withColumn("updated_at", F.current_timestamp()), state, ["view_name"])
     return ViewRefresh([t for t in TABLE_KIND if t in wanted], changed)
 
 
@@ -203,8 +191,6 @@ def write_batch(df: DataFrame, catalog: str, table: str, batch_id: str,
     if not spark.catalog.tableExists(target):
         df.write.format("delta").saveAsTable(target)
     elif TABLE_KIND[table] == "append":
-        from lakehouse.common.delta_io import merge_upsert
-
         merge_upsert(df, target, key or [], insert_only=True)
     else:
         df.write.format("delta").mode("append").option("mergeSchema", "true") \
