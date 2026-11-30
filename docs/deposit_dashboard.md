@@ -28,7 +28,7 @@ Generator (account-level daily + month-end, FX, growth targets)
 | Monthly Ending Balance – Year Comparison | month-end balance per month (current month = T), this year vs last year. The original chart was named "Monthly Average Balance (MoM)" but its API summed `bal` at month-end, so it is renamed |
 | Deposit by Term | balance by tenor bucket; rate = Σ(rate × balance) / Σ balance (never AVG of averages) |
 | CASA Distribution | Non-CASA, CASA Active (≥ 1 active CASA account), CASA Dormant; active + dormant = CASA ≤ retail |
-| Study Saving (Study Saving) | previous-year total + current-year cumulative new accounts by month (YTD resets in January) |
+| Study Saving | previous-year total + current-year cumulative new accounts by month (YTD resets in January) |
 | Portion | balance / grand total within the current filters (recomputed, `share_pct` not summed) |
 
 FX: balances are stored in VND; the dashboard converts to USD 1,000 with the latest USD rate

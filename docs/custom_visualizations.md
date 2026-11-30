@@ -15,7 +15,7 @@ and https://docs.databricks.com/aws/en/dashboards/manage/visualizations/types
 - Cross-filter / drill-through work by default for single-view specs. Layered specs (most of
   ours) do not cross-filter unless they declare `databricks_mark_selection`.
 - **Treemaps are not supported** → the Overdue branch treemap stays a ranked bar chart (same
-  rules: exclude 000, > 10,000 USD, Top 5 by ratio).
+  rules: exclude head office 000, > 10,000 USD, Top 5 by ratio).
 - Native options we keep: counter (value + comparison + conditional formatting), combo with
   **Enable dual axis**, bar Stack / Group, pie, multiple pages.
 - **Widget format:** not in the public docs. It was taken from a widget created in the UI and

@@ -42,18 +42,10 @@ volume (a 2-row table takes ~10 s, see ADR-020). A normal daily run only process
 
 ## Dashboards
 
-Rendered from the generated specs with real `bank_dev` data (report date 2026-11-28).
-On `bank_dev`, months before 2026-11 only have month-end snapshots, so monthly flow
-metrics (Sales Volume, MoM) show only November.
-
-### Card Overdue Tracking
-![Card Overdue Tracking dashboard](docs/images/dashboard_loan_overdue.png)
-
-### Card Business
-![Card Business dashboard](docs/images/dashboard_card_business.png)
-
-### Retail Deposit
-![Retail Deposit dashboard](docs/images/dashboard_retail_deposit.png)
+Four AI/BI dashboards are generated as code (`src/lakehouse/bi/lakeview/`) and deployed by the
+bundle: **Card Business**, **Card Overdue Tracking**, **Retail Deposit** and the
+**Operations Monitor**. Screenshots will be re-added after the `bank_dev` data is regenerated
+with the current (neutral) product names.
 
 ## Architecture
 
@@ -63,8 +55,8 @@ metrics (Sales Volume, MoM) show only November.
 flowchart LR
     subgraph SRC["Source (simulated core banking)"]
         GEN["data_generator<br/>15 daily feeds, ~0.5-2% injected errors"]
-        DET["Detail files<br/>customers, accounts, loans (loan_balance),<br/>transactions, cards, card_transactions,<br/>card_statements, insurance, fx, targets"]
-        SUM["Summary files<br/>card_kpi, deposit_summary deposit summary,<br/>card overdue report"]
+        DET["Detail files<br/>customers, accounts, loans (loan balance),<br/>transactions, cards, card_transactions,<br/>card_statements, insurance, fx, targets"]
+        SUM["Summary files<br/>card_kpi, deposit summary,<br/>card overdue report"]
         GEN --> DET & SUM
     end
     VOL[("UC Volume landing<br/>/raw_files/&lt;table&gt;/as_of_date=YYYY-MM-DD")]

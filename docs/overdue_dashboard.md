@@ -28,7 +28,7 @@ this repository; the rules below come from the refactoring brief that describes 
 | Last 5 days / Monthly | aggregated history; missing values shown as 0 | dates from calendar first; missing → NULL |
 | Debt groups | **wrong**: combo chart by month with no `del_grp` breakdown | stacked bar month × `del_grp` (source groups `1-10`, `11-90`, `91-180`, `181-360`, `361+`), one snapshot per month for all groups, year of the report date (not hard-coded 2025), never after report date |
 | Product | 2 datasets | amount (all groups) + Top-5 ratio; both read only the current snapshot |
-| Branch | **missing** | Top-5 by overdue ratio with original treemap rules (exclude `000`, overdue > 10,000 USD, branch filter). Lakeview has no treemap in our generator → horizontal bars (ratio + amount) |
+| Branch | **missing** | Top-5 by overdue ratio with original treemap rules (exclude head office `000`, overdue > 10,000 USD, branch filter). Lakeview has no treemap in our generator → horizontal bars (ratio + amount) |
 | Branch filter options | `DISTINCT mng_br` over full history | branches of the latest published snapshot |
 
 Datasets: `ovd_kpi` (3 KPI + FX + actual date), `ovd_compare`, `ovd_daily_trend`,

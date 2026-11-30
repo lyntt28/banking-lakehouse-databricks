@@ -10,7 +10,7 @@ Mart
 Đối soát
     card_kpi_metrics        mart ngày -> mã chỉ tiêu giống file card_kpi nguồn
     reconcile               so sánh Gold vs nguồn theo từng metric, có dung sai riêng
-    deposit_reconciliation  dep_mart_daily vs deposit_summary (deposit_summary)
+    deposit_reconciliation  dep_mart_daily vs deposit_summary
 """
 
 from __future__ import annotations
@@ -287,8 +287,8 @@ def reconcile(gold: DataFrame, source: DataFrame, abs_tol: float = 1.0,
 
 def deposit_reconciliation(mart_deposit: DataFrame, deposit_summary: DataFrame,
                            fx: DataFrame, group_of: dict[str, str]) -> DataFrame:
-    """Số dư tiền gửi Gold (quy đổi triệu VND) vs file deposit_summary, theo ngày x nhóm TK x tiền tệ
-    x chi nhánh. group_of: product_type -> ACCOUNT_GROUP."""
+    """Số dư tiền gửi Gold (quy đổi triệu VND) vs file deposit_summary, theo ngày x nhóm TK x
+    tiền tệ x chi nhánh. group_of: product_type -> ACCOUNT_GROUP."""
     gmap = F.create_map(*[x for kv in group_of.items() for x in (F.lit(kv[0]), F.lit(kv[1]))])
     rate = fx.select(F.col("rate_date").alias("as_of_date"), "currencycd", "rate_to_vnd")
     gold = (

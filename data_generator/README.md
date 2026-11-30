@@ -1,7 +1,7 @@
 # Fake core-banking data generator
 
 All data is **synthetic** (no real customer data). Column layouts mimic real Vietnamese
-core-banking extracts (loan balance file `loan_balance`, daily deposit summary, card KPI report)
+core-banking extracts (loan balance file, daily deposit summary, card KPI report)
 so that Silver has realistic cleaning work to do.
 
 ```bash
@@ -16,7 +16,7 @@ Output: `<out>/<table>/as_of_date=YYYY-MM-DD/<file>` (one folder per day → Aut
 | branches, products | CSV, day 1 only | branchnbr / prodcode | 10 / 11 | dim_branch, dim_product |
 | customers | CSV | customer_id | ~20k, ~3% attributes change daily | dim_customer (SCD2) |
 | accounts | CSV | account_id | ~42k (deposit + loan accounts) | dim_account, deposit facts |
-| loans | CSV, `loan_balance` layout, MM/DD/YYYY | acctnbr (= account_id) | ~12k | fact_loan_daily, NPL mart |
+| loans | CSV, loan balance file layout, MM/DD/YYYY | acctnbr (= account_id) | ~12k | fact_loan_daily, NPL mart |
 | transactions | JSON lines | txn_id | 100k | fact_transaction |
 | cards | CSV | card_no | ~9k, open/close daily | dim_card |
 | card_transactions | JSON lines (MCC, merchant, POS/ONLINE, DOMESTIC/XBORDER) | txn_id | 50k | fact_card_txn, ML features |

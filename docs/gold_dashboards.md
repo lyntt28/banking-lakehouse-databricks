@@ -26,7 +26,7 @@ Source `gold.card_mart_overdue_daily` (file `credit_card_overdue_YYYYMMDD.txt`) 
 | Bar + line, last 5 published days and 6 months | Overdue amount (K USD), overdue ratio % |
 | Stacked bar month x debt group | Overdue amount by `del_grp` |
 | Pie + bar by product group | Overdue amount / Top-5 ratio |
-| Top-5 branches (treemap rules) | Ratio + amount, excl. 000, > 10,000 USD |
+| Top-5 branches (treemap rules) | Ratio + amount, excl. head office 000, > 10,000 USD |
 
 ## 3. Retail Deposit Performance Dashboard (DEPOSIT)
 

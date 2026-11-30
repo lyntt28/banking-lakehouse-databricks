@@ -33,7 +33,7 @@ OVD_COLORS = {   # tông xanh lá "glossy" (theo ảnh mẫu người dùng duy�
 DEBT_GROUPS = ["1-10", "11-90", "91-180", "181-360", "361+"]   # theo file nguồn (DEL_GRP)
 DEBT_COLORS = dict(zip(DEBT_GROUPS, [LEAF, BLUE, ORANGE, BLUE_D, ORANGE_D],
                        strict=True))   # nhóm nợ: xanh lá nhạt -> đậm (nhẹ -> nặng)
-EXCLUDED_BRANCH = "000"          # API gốc: bỏ CN 000 khỏi treemap chi nhánh
+EXCLUDED_BRANCH = "000"          # bỏ CN hội sở (000, giả) khỏi Top 5 chi nhánh
 BRANCH_MIN_OVERDUE_USD = 10_000   # API gốc: chỉ CN có dư nợ quá hạn > 10.000 USD
 
 
@@ -151,7 +151,7 @@ FROM v CROSS JOIN cur""",
 SELECT pg AS product_group, ovd / nullif(port, 0) * 100 AS overdue_ratio
 FROM v WHERE port > 0
 ORDER BY overdue_ratio DESC, product_group LIMIT 5""",
-        # Treemap chi nhánh của API gốc: bỏ CN 000, overdue > 10.000 USD, Top 5 theo tỷ lệ
+        # Treemap chi nhánh của API gốc: bỏ CN hội sở 000, overdue > 10.000 USD, Top 5 theo tỷ lệ
         "ovd_branch_top5": cal + f"""
 , v AS ({agg("(SELECT report_date AS d FROM cur)", ", f.mng_br", ", f.mng_br")})
 SELECT v.mng_br AS branch, v.ovd / cur.usd AS overdue_usd,

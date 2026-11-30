@@ -6,7 +6,7 @@ Bảng chi tiết (Bronze -> Silver -> Gold):
     branches, products         : danh mục (chỉ ngày đầu)
     customers                  : snapshot, ~3% KH đổi tỉnh/segment/SĐT mỗi ngày (test SCD2)
     accounts                   : tiền gửi + tài khoản vay (acctnbr của loans = account_id)
-    loans                      : layout file dư nợ (loan_balance) - cột tiếng Việt, ngày MM/DD/YYYY
+    loans                      : layout file dư nợ - cột tiếng Việt, ngày MM/DD/YYYY
     transactions               : giao dịch tài khoản (JSON lines)
     cards, card_transactions,  : thẻ tín dụng (MCC, merchant, kênh, trong nước/nước ngoài),
     card_statements              dư nợ thẻ, DPD
