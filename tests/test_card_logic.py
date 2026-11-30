@@ -62,7 +62,7 @@ def monthly(daily, txns, day, previous=None):
     d = date.fromisoformat(day)
     mstart = d.replace(day=1)
     mtd = t.filter((F.col("_as_of_date") >= F.lit(mstart)) & (F.col("_as_of_date") <= F.lit(d)))
-    month_daily = daily.filter((F.col("as_of_date") >= F.lit(mstart)))
+    month_daily = daily.filter(F.col("as_of_date") >= F.lit(mstart))
     extra = {} if previous is not None else {
         "history_daily": daily.filter(F.col("as_of_date") < F.lit(mstart)),
         "history_using": gc.using_members_by_month(

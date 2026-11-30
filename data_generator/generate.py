@@ -56,7 +56,7 @@ class Sizes:
     card_txns_per_day: int = 50_000
 
 
-def card_targets(cards: list[dict], sizes: "Sizes", nb: int) -> dict[str, float]:
+def card_targets(cards: list[dict], sizes: Sizes, nb: int) -> dict[str, float]:
     """Chỉ tiêu tháng / chi nhánh cho 5 KPI thẻ, tách theo loại KH theo tỷ trọng thẻ."""
     out = {}
     n = max(1, len(cards))

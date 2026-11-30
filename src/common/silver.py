@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import Literal, get_args
 
 from pyspark.sql import Column, DataFrame, Window
 from pyspark.sql import functions as F
@@ -61,6 +62,15 @@ def parsed_if_present(c: str) -> str:
 
 
 # ---------------------------------------------------------------- cấu hình từng bảng
+# Cách ghi bảng Silver:
+#   merge       - MERGE theo khóa (cập nhật + thêm mới)
+#   append      - MERGE insert-only (fact bất biến: giao dịch)
+#   scd2        - lịch sử Type 2 (core_customers)
+#   replace_day - snapshot theo ngày: key[0] là cột ngày, ghi đè cả ngày -> dòng bị rút khỏi
+#                 file sửa / bị quarantine ở lần sửa cũng mất khỏi Silver
+WriteMode = Literal["merge", "append", "scd2", "replace_day"]
+
+
 @dataclass(frozen=True)
 class SilverTable:
     name: str                               # tên bảng silver
@@ -69,11 +79,14 @@ class SilverTable:
     rules: list[Rule]
     raw_cols: list[str] = field(default_factory=list)   # giữ _raw_<c> để viết rule
     fk: tuple[str, str] | None = None       # (cột, bảng tham chiếu) -> cột _fk_ok
-    # merge | scd2 | append | replace_day (snapshot theo ngày: key[0] là cột ngày dữ liệu, ghi
-    # đè cả ngày -> dòng nguồn rút khỏi file sửa / bị quarantine ở lần sửa cũng mất khỏi Silver)
-    write_mode: str = "merge"
+    write_mode: WriteMode = "merge"
     optional: list[str] = field(default_factory=list)   # cột nguồn mới, file cũ có thể thiếu
     source: str = ""                        # tên bảng bronze / thư mục landing (rỗng = name)
+
+    def __post_init__(self) -> None:
+        if self.write_mode not in get_args(WriteMode):
+            raise ValueError(f"{self.name}: write_mode {self.write_mode!r} không hợp lệ, "
+                             f"chọn một trong {get_args(WriteMode)}")
 
     @property
     def bronze(self) -> str:

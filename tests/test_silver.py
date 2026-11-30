@@ -182,3 +182,10 @@ def test_overdue_dq_rules(spark):
              for r in x._failed_rules}
     assert {"ovd_acc_not_negative", "ovd_balance_not_negative", "ovd_balance_numeric",
             "ovd_report_dt_valid", "ovd_key_not_null"} <= rules
+
+
+def test_write_mode_is_validated():
+    from common.silver import SilverTable
+
+    with pytest.raises(ValueError, match="write_mode"):
+        SilverTable(name="x", key=["k"], cast={}, rules=[], write_mode="replace-day")

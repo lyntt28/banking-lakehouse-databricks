@@ -19,6 +19,7 @@ repeats = int(dbutils.widgets.get("repeats"))
 
 # COMMAND ----------
 
+import contextlib
 import os
 import sys
 import time
@@ -43,14 +44,11 @@ existing = {t for t in CLUSTERING if spark.catalog.tableExists(f"{catalog}.{t}")
 if not day:
     day = str(spark.table(f"{catalog}.gold.loan_fact_daily").agg(F.max("as_of_date")).first()[0])
 day = check_date(day)
-try:
+# serverless có thể không cho đổi 2 cấu hình này -> vẫn đo, ghi chú trong kết quả
+with contextlib.suppress(Exception):
     spark.conf.set("spark.databricks.io.cache.enabled", "false")
-except Exception:  # serverless không cho đổi -> vẫn đo, ghi chú trong kết quả
-    pass
-try:
+with contextlib.suppress(Exception):   # cấu hình của SQL warehouse
     spark.sql("SET use_cached_result = false")
-except Exception:  # cấu hình của SQL warehouse; notebook serverless có thể không nhận
-    pass
 
 # COMMAND ----------
 

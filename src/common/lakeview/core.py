@@ -48,7 +48,7 @@ class Dash:
         return f"{prefix}_{self._n:02d}"
 
     def place(self, widget: dict, x: int, y: int, w: int, h: int) -> None:
-        assert 0 <= x and x + w <= 6, (widget.get("name"), x, w)
+        assert x >= 0 and x + w <= 6, (widget.get("name"), x, w)
         self.layout.append({"widget": widget, "position": {"x": x, "y": y, "width": w,
                                                            "height": h}})
 

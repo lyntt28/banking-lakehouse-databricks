@@ -12,11 +12,11 @@ import json
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 
 def log(event: str, **fields) -> dict:
-    rec = {"ts": datetime.now(timezone.utc).isoformat(timespec="seconds"), "event": event,
+    rec = {"ts": datetime.now(UTC).isoformat(timespec="seconds"), "event": event,
            **fields}
     print(json.dumps(rec, ensure_ascii=False, default=str))
     return rec
