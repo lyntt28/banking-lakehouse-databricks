@@ -259,7 +259,7 @@ def test_section_order_matches_original():
     order = [
         "New Acquisition",
         "Sales Volume (K USD)",
-        "Customer Base & Using Mem",
+        "Customer Base & Using Members",
         "Balance (K USD)",
         "By Sectors",
         "By Locations",
