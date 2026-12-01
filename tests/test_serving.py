@@ -11,17 +11,27 @@ D1, D2 = "2026-11-01", "2026-11-02"
 
 
 def _activate(spark, day, batch, ts):
-    (spark.createDataFrame([(day, batch, ts, "{}")],
-                           "as_of_date string, run_id string, published_at string, checks string")
-     .select(F.col("as_of_date").cast("date"), "run_id",
-             F.col("published_at").cast("timestamp"), "checks")
-     .write.format("delta").mode("append").saveAsTable("ops.published_batches"))
+    (
+        spark.createDataFrame(
+            [(day, batch, ts, "{}")],
+            "as_of_date string, run_id string, published_at string, checks string",
+        )
+        .select(
+            F.col("as_of_date").cast("date"),
+            "run_id",
+            F.col("published_at").cast("timestamp"),
+            "checks",
+        )
+        .write.format("delta")
+        .mode("append")
+        .saveAsTable("ops.published_batches")
+    )
 
 
 def _mart(spark, day, value):
-    return spark.createDataFrame([(day, "101", value)],
-                                 "as_of_date string, branchnbr string, ovd double") \
-        .withColumn("as_of_date", F.col("as_of_date").cast("date"))
+    return spark.createDataFrame(
+        [(day, "101", value)], "as_of_date string, branchnbr string, ovd double"
+    ).withColumn("as_of_date", F.col("as_of_date").cast("date"))
 
 
 def _serving(spark, table):
@@ -51,7 +61,7 @@ def test_new_batch_invisible_until_activated_then_old_cleaned(spark, clean):
     # mart luỹ kế dựng từ trạng thái "sau kích hoạt" thấy đúng b2
     assert {r.ovd for r in sv.candidate(spark, "", t, D1, "b2").collect()} == {99.0}
 
-    _activate(spark, D1, "b2", "2026-11-01 09:00:00")   # 1 commit -> chuyển hẳn sang b2
+    _activate(spark, D1, "b2", "2026-11-01 09:00:00")  # 1 commit -> chuyển hẳn sang b2
     assert _serving(spark, t) == {(D1, 99.0)}
     sv.cleanup_superseded(spark, "", t, D1, "b2")
     # giữ b1 (batch đang dùng ngay trước) cho truy vấn đang chạy với con trỏ cũ
@@ -73,10 +83,10 @@ def test_daily_keeps_other_days_and_failed_batch_stays_hidden(spark, clean):
     sv.create_serving_views(spark, "")
     assert _serving(spark, t) == {(D1, 1.0)}
     cand = {(str(r.as_of_date), r.ovd) for r in sv.candidate(spark, "", t, D2, "b3").collect()}
-    assert cand == {(D1, 1.0)}                               # b2 không lọt vào mart luỹ kế
+    assert cand == {(D1, 1.0)}  # b2 không lọt vào mart luỹ kế
     sv.write_batch(_mart(spark, D2, 3.0), "", t, "b3", day_s=D2)
     _activate(spark, D2, "b3", "2026-11-02 07:00:00")
-    sv.cleanup_superseded(spark, "", t, D2, "b3")             # dọn luôn rác của b2
+    sv.cleanup_superseded(spark, "", t, D2, "b3")  # dọn luôn rác của b2
     assert _serving(spark, t) == {(D1, 1.0), (D2, 3.0)}
     assert spark.table(f"gold.{t}").filter("NOT _batch_marker").count() == 2
 
@@ -90,7 +100,7 @@ def test_valid_empty_batch_does_not_fall_back_to_old_batch(spark, clean):
     sv.create_serving_views(spark, "")
     assert _serving(spark, t) == {(D1, 10.0)}
 
-    sv.write_batch(_mart(spark, D1, 0.0).limit(0), "", t, "b2", day_s=D1)   # 0 dòng
+    sv.write_batch(_mart(spark, D1, 0.0).limit(0), "", t, "b2", day_s=D1)  # 0 dòng
     _activate(spark, D1, "b2", "2026-11-01 09:00:00")
     assert _serving(spark, t) == set()
     assert sv.candidate(spark, "", t, D1, "b2").count() == 0
@@ -129,7 +139,7 @@ def test_snapshot_table_switches_whole_table(spark, clean):
 
 def test_upgrade_adds_batch_id_to_existing_table(spark, clean):
     t = "loan_mart_overdue_daily"
-    _mart(spark, D1, 5.0).write.format("delta").saveAsTable(f"gold.{t}")   # bảng cũ
+    _mart(spark, D1, 5.0).write.format("delta").saveAsTable(f"gold.{t}")  # bảng cũ
     _activate(spark, D1, "run-old", "2026-11-01 07:00:00")
     sv.ensure_batch_column(spark, "", t)
     sv.create_serving_views(spark, "")
@@ -144,9 +154,10 @@ def test_concurrent_reader_sees_old_or_new_batch_never_mixed_or_empty(spark, cle
     t = "loan_mart_overdue_daily"
 
     def mart(v):
-        rows = [(D1, str(b), v) for b in range(101, 106)]   # 5 chi nhánh
-        return spark.createDataFrame(rows, "as_of_date string, branchnbr string, ovd double") \
-            .withColumn("as_of_date", F.col("as_of_date").cast("date"))
+        rows = [(D1, str(b), v) for b in range(101, 106)]  # 5 chi nhánh
+        return spark.createDataFrame(
+            rows, "as_of_date string, branchnbr string, ovd double"
+        ).withColumn("as_of_date", F.col("as_of_date").cast("date"))
 
     sv.write_batch(mart(1.0), "", t, "b1", day_s=D1)
     _activate(spark, D1, "b1", "2026-11-01 07:00:00")
@@ -157,8 +168,10 @@ def test_concurrent_reader_sees_old_or_new_batch_never_mixed_or_empty(spark, cle
     def reader():
         while not stop.is_set():
             try:
-                r = spark.sql(f"SELECT count(*) AS n, sum(ovd) AS s, "
-                              f"count(DISTINCT ovd) AS k FROM gold_serving.{t}").first()
+                r = spark.sql(
+                    f"SELECT count(*) AS n, sum(ovd) AS s, "
+                    f"count(DISTINCT ovd) AS k FROM gold_serving.{t}"
+                ).first()
                 seen.append((r.n, r.s, r.k))
             except Exception as e:  # noqa: BLE001
                 errors.append(e)
@@ -166,10 +179,10 @@ def test_concurrent_reader_sees_old_or_new_batch_never_mixed_or_empty(spark, cle
     th = threading.Thread(target=reader)
     th.start()
     try:
-        sv.write_batch(mart(2.0), "", t, "b2", day_s=D1)                 # ghi THÊM, chưa kích hoạt
-        _activate(spark, D1, "b2", "2026-11-01 09:00:00")      # 1 commit
-        sv.cleanup_superseded(spark, "", t, D1, "b2")           # xoá batch cũ
-        for _ in range(3):                                      # cho reader đọc thêm sau dọn
+        sv.write_batch(mart(2.0), "", t, "b2", day_s=D1)  # ghi THÊM, chưa kích hoạt
+        _activate(spark, D1, "b2", "2026-11-01 09:00:00")  # 1 commit
+        sv.cleanup_superseded(spark, "", t, D1, "b2")  # xoá batch cũ
+        for _ in range(3):  # cho reader đọc thêm sau dọn
             spark.sql(f"SELECT count(*) FROM gold_serving.{t}").collect()
     finally:
         stop.set()
@@ -177,7 +190,7 @@ def test_concurrent_reader_sees_old_or_new_batch_never_mixed_or_empty(spark, cle
 
     assert not errors, errors
     assert len(seen) >= 2
-    assert set(seen) <= {(5, 5.0, 1), (5, 10.0, 1)}, set(seen)   # trọn b1 hoặc trọn b2
+    assert set(seen) <= {(5, 5.0, 1), (5, 10.0, 1)}, set(seen)  # trọn b1 hoặc trọn b2
     assert _serving(spark, t) == {(D1, 2.0)}
 
 
@@ -198,9 +211,9 @@ def test_views_recreated_only_when_definition_changes(spark, clean):
     first = sv.create_serving_views(spark, "")
     assert t in first.present and t in first.changed
     again = sv.create_serving_views(spark, "")
-    assert t in again.present and t not in again.changed      # cùng định nghĩa -> bỏ qua
+    assert t in again.present and t not in again.changed  # cùng định nghĩa -> bỏ qua
     spark.sql(f"ALTER TABLE gold.{t} ADD COLUMNS (new_col STRING)")
-    assert t in sv.create_serving_views(spark, "").changed    # cột mới -> tạo lại view
+    assert t in sv.create_serving_views(spark, "").changed  # cột mới -> tạo lại view
     assert "new_col" in spark.table(f"gold_serving.{t}").columns
 
 
@@ -209,14 +222,14 @@ def test_cleanup_after_activation_skips_daily_tables_without_stale_batches(spark
     sv.write_batch(_mart(spark, D1, 1.0), "", t, "b1", day_s=D1)
     _activate(spark, D1, "b1", f"{D1} 07:00:00")
     cleaned = sv.cleanup_after_activation(spark, "", D1, "b1")
-    assert t not in cleaned                                  # publish lần đầu: không DELETE
+    assert t not in cleaned  # publish lần đầu: không DELETE
     sv.write_batch(_mart(spark, D1, 2.0), "", t, "b2", day_s=D1)
     _activate(spark, D1, "b2", f"{D1} 08:00:00")
     sv.write_batch(_mart(spark, D1, 3.0), "", t, "b3", day_s=D1)
     _activate(spark, D1, "b3", f"{D1} 09:00:00")
     assert t in sv.cleanup_after_activation(spark, "", D1, "b3")
     batches = {r[0] for r in spark.table(f"gold.{t}").select("batch_id").distinct().collect()}
-    assert batches == {"b2", "b3"}                           # giữ batch đang dùng + batch trước
+    assert batches == {"b2", "b3"}  # giữ batch đang dùng + batch trước
 
 
 def test_overdue_calendar_only_published_dates(spark, clean):
@@ -229,24 +242,28 @@ def test_overdue_calendar_only_published_dates(spark, clean):
         _activate(spark, d, f"b{i}", f"{d} 07:00:00")
     sv.write_batch(_mart(spark, "2026-11-03", 1.0), "", t, "failed", day_s="2026-11-03")
     sv.create_serving_views(spark, "")
-    cal = {str(r.report_date): r for r in
-           spark.table(f"gold_serving.{sv.OVERDUE_CALENDAR}").collect()}
-    assert sorted(cal) == days                     # 2026-11-03 chưa kích hoạt -> không có
+    cal = {
+        str(r.report_date): r for r in spark.table(f"gold_serving.{sv.OVERDUE_CALENDAR}").collect()
+    }
+    assert sorted(cal) == days  # 2026-11-03 chưa kích hoạt -> không có
     r = cal["2026-11-02"]
-    assert (str(r.previous_date), str(r.previous_month_date), str(r.previous_year_date)) == \
-        ("2026-11-01", "2026-10-31", "2025-12-31")
+    assert (str(r.previous_date), str(r.previous_month_date), str(r.previous_year_date)) == (
+        "2026-11-01",
+        "2026-10-31",
+        "2025-12-31",
+    )
     assert cal["2025-12-31"].previous_date is None
-    assert cal["2026-10-31"].previous_month_date is None   # không có data tháng 9 -> NULL
+    assert cal["2026-10-31"].previous_month_date is None  # không có data tháng 9 -> NULL
     assert cal["2026-11-02"].is_month_last and not cal["2026-11-01"].is_month_last
 
 
 def test_views_to_refresh_rules():
     body = "SELECT 1"
     h = sv._sql_hash(body)
-    assert sv.views_to_refresh({"v": body}, {"v"}, {"v": h}) == []           # không đổi
-    assert sv.views_to_refresh({"v": body}, set(), {"v": h}) == ["v"]         # view bị xoá
-    assert sv.views_to_refresh({"v": body}, {"v"}, {"v": "khac"}) == ["v"]    # định nghĩa đổi
-    assert sv.views_to_refresh({"v": body}, {"v"}, {}) == ["v"]               # chưa có hash
+    assert sv.views_to_refresh({"v": body}, {"v"}, {"v": h}) == []  # không đổi
+    assert sv.views_to_refresh({"v": body}, set(), {"v": h}) == ["v"]  # view bị xoá
+    assert sv.views_to_refresh({"v": body}, {"v"}, {"v": "khac"}) == ["v"]  # định nghĩa đổi
+    assert sv.views_to_refresh({"v": body}, {"v"}, {}) == ["v"]  # chưa có hash
 
 
 def test_dropped_view_is_recreated(spark, clean):

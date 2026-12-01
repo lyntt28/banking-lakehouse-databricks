@@ -23,11 +23,25 @@ GRADE_RANK = {"CLASSIC": 1, "GOLD": 2, "PLATINUM": 3, "PREMIUM": 4, "CORPORATE":
 SEGMENTS = ["MASS", "AFFLUENT", "PRIORITY", "SME"]
 
 NUMERIC_FEATURES = [
-    "age", "log_income", "tenure_years", "is_affluent_plus",
-    "deposit_accounts", "deposit_balance_vnd_log", "has_term_deposit", "has_isa", "casa_share",
-    "loan_count", "loan_balance_vnd_log", "max_dpd",
-    "card_count", "max_card_grade", "credit_limit_log", "card_spend_30d_log",
-    "lifestyle_spend_share", "xborder_spend_share", "card_txn_30d",
+    "age",
+    "log_income",
+    "tenure_years",
+    "is_affluent_plus",
+    "deposit_accounts",
+    "deposit_balance_vnd_log",
+    "has_term_deposit",
+    "has_isa",
+    "casa_share",
+    "loan_count",
+    "loan_balance_vnd_log",
+    "max_dpd",
+    "card_count",
+    "max_card_grade",
+    "credit_limit_log",
+    "card_spend_30d_log",
+    "lifestyle_spend_share",
+    "xborder_spend_share",
+    "card_txn_30d",
 ] + [f"segment_{s.lower()}" for s in SEGMENTS]
 
 
@@ -41,14 +55,23 @@ def _share(part: F.Column, total: F.Column) -> F.Column:
     return F.when(total != 0, part / total)
 
 
-def build_customer_features(as_of_date: str, customers: DataFrame, accounts: DataFrame,
-                            loans: DataFrame, cards: DataFrame, card_txns: DataFrame,
-                            fx: DataFrame | None = None, window_days: int = 30) -> DataFrame:
+def build_customer_features(
+    as_of_date: str,
+    customers: DataFrame,
+    accounts: DataFrame,
+    loans: DataFrame,
+    cards: DataFrame,
+    card_txns: DataFrame,
+    fx: DataFrame | None = None,
+    window_days: int = 30,
+) -> DataFrame:
     """customers: bản hiện hành tại as_of; loans: snapshot ngày as_of; card_txns: giao dịch
     hợp lệ (lọc <= as_of trong hàm). Chỉ KH cá nhân (CN)."""
     day = F.lit(as_of_date).cast("date")
     c = customers.filter("cust_type = 'CN'").select(
-        "customer_id", "segment", "province",
+        "customer_id",
+        "segment",
+        "province",
         (F.months_between(day, "dob") / 12).alias("age"),
         F.log1p(F.coalesce(F.col("monthly_income").cast("double"), F.lit(0.0))).alias("log_income"),
         (F.months_between(day, "open_date") / 12).alias("tenure_years"),
@@ -56,25 +79,37 @@ def build_customer_features(as_of_date: str, customers: DataFrame, accounts: Dat
         *[(F.col("segment") == s).cast("int").alias(f"segment_{s.lower()}") for s in SEGMENTS],
     )
 
-    rate = (fx.select("currencycd", "rate_to_vnd") if fx is not None else None)
+    rate = fx.select("currencycd", "rate_to_vnd") if fx is not None else None
     dep = accounts.filter((F.col("product_type") != "LOAN") & (F.col("status") != "CLOSED"))
-    dep = dep.join(rate, "currencycd", "left") if rate is not None else \
-        dep.withColumn("rate_to_vnd", F.lit(1.0))
+    dep = (
+        dep.join(rate, "currencycd", "left")
+        if rate is not None
+        else dep.withColumn("rate_to_vnd", F.lit(1.0))
+    )
     dep = dep.withColumn("bal_vnd", F.col("balance") * F.coalesce("rate_to_vnd", F.lit(1.0)))
     dep_f = dep.groupBy("customer_id").agg(
         F.count("*").alias("deposit_accounts"),
         F.sum("bal_vnd").alias("deposit_balance_vnd"),
         F.max((F.col("product_type") == "TD").cast("int")).alias("has_term_deposit"),
         F.max((F.col("product_type") == "ISA").cast("int")).alias("has_isa"),
-        _share(F.sum(F.when(F.col("product_type").isin("CASA", "PAYROLL", "STUDYSAVE"),
-                            F.col("bal_vnd")).otherwise(0)),
-               F.sum("bal_vnd")).alias("casa_share"),
+        _share(
+            F.sum(
+                F.when(
+                    F.col("product_type").isin("CASA", "PAYROLL", "STUDYSAVE"), F.col("bal_vnd")
+                ).otherwise(0)
+            ),
+            F.sum("bal_vnd"),
+        ).alias("casa_share"),
     )
 
-    loan_f = loans.filter(F.col("as_of_date") == day).groupBy("customer_id").agg(
-        F.count("*").alias("loan_count"),
-        F.sum(F.coalesce("ducuoiqd", "ducuoi")).alias("loan_balance_vnd"),
-        F.max("songay_nqh").alias("max_dpd"),
+    loan_f = (
+        loans.filter(F.col("as_of_date") == day)
+        .groupBy("customer_id")
+        .agg(
+            F.count("*").alias("loan_count"),
+            F.sum(F.coalesce("ducuoiqd", "ducuoi")).alias("loan_balance_vnd"),
+            F.max("songay_nqh").alias("max_dpd"),
+        )
     )
 
     rank = F.create_map(*[x for k, v in GRADE_RANK.items() for x in (F.lit(k), F.lit(v))])
@@ -85,33 +120,43 @@ def build_customer_features(as_of_date: str, customers: DataFrame, accounts: Dat
         F.sum("credit_limit").alias("credit_limit"),
     )
     since = F.date_sub(day, window_days - 1)
-    tx = (card_txns.filter(F.to_date("txn_ts").between(since, day))
-          .join(cards.select("card_no", "customer_id"), "card_no"))
+    tx = card_txns.filter(F.to_date("txn_ts").between(since, day)).join(
+        cards.select("card_no", "customer_id"), "card_no"
+    )
     spend_f = tx.groupBy("customer_id").agg(
         F.count("*").alias("card_txn_30d"),
         F.sum("amount").alias("card_spend_30d"),
-        _share(F.sum(F.when(F.col("mcc").isin(*LIFESTYLE_MCC), F.col("amount")).otherwise(0)),
-               F.sum("amount")).alias("lifestyle_spend_share"),
-        _share(F.sum(F.when(F.col("location") == "XBORDER", F.col("amount")).otherwise(0)),
-               F.sum("amount")).alias("xborder_spend_share"),
+        _share(
+            F.sum(F.when(F.col("mcc").isin(*LIFESTYLE_MCC), F.col("amount")).otherwise(0)),
+            F.sum("amount"),
+        ).alias("lifestyle_spend_share"),
+        _share(
+            F.sum(F.when(F.col("location") == "XBORDER", F.col("amount")).otherwise(0)),
+            F.sum("amount"),
+        ).alias("xborder_spend_share"),
     )
 
     out = c
     for df in (dep_f, loan_f, card_f, spend_f):
         out = out.join(df, "customer_id", "left")
-    out = (out.withColumn("deposit_balance_vnd_log", _log1p("deposit_balance_vnd"))
-           .withColumn("loan_balance_vnd_log", _log1p("loan_balance_vnd"))
-           .withColumn("credit_limit_log", _log1p("credit_limit"))
-           .withColumn("card_spend_30d_log", _log1p("card_spend_30d"))
-           .drop("deposit_balance_vnd", "loan_balance_vnd", "credit_limit", "card_spend_30d"))
+    out = (
+        out.withColumn("deposit_balance_vnd_log", _log1p("deposit_balance_vnd"))
+        .withColumn("loan_balance_vnd_log", _log1p("loan_balance_vnd"))
+        .withColumn("credit_limit_log", _log1p("credit_limit"))
+        .withColumn("card_spend_30d_log", _log1p("card_spend_30d"))
+        .drop("deposit_balance_vnd", "loan_balance_vnd", "credit_limit", "card_spend_30d")
+    )
     fill = [x for x in NUMERIC_FEATURES if x not in ("age", "log_income", "tenure_years")]
-    return (out.fillna(0, subset=fill)
-            .withColumn("as_of_date", day)
-            .select("customer_id", "as_of_date", "segment", "province", *NUMERIC_FEATURES))
+    return (
+        out.fillna(0, subset=fill)
+        .withColumn("as_of_date", day)
+        .select("customer_id", "as_of_date", "segment", "province", *NUMERIC_FEATURES)
+    )
 
 
-def build_labels(policies: DataFrame, as_of_date: str, mode: str = "holder",
-                 horizon_days: int = 90) -> DataFrame:
+def build_labels(
+    policies: DataFrame, as_of_date: str, mode: str = "holder", horizon_days: int = 90
+) -> DataFrame:
     """(customer_id, label). holder: có HĐ INFORCE bắt đầu <= as_of.
     future: mua HĐ mới trong (as_of, as_of + horizon] - dùng khi đã có lịch sử đủ dài."""
     day = F.lit(as_of_date).cast("date")
@@ -119,21 +164,30 @@ def build_labels(policies: DataFrame, as_of_date: str, mode: str = "holder",
     if mode == "holder":
         pos = p.filter((F.col("status") == "INFORCE") & (F.col("start_date") <= day))
     elif mode == "future":
-        pos = p.filter((F.col("start_date") > day)
-                       & (F.col("start_date") <= F.date_add(day, horizon_days)))
+        pos = p.filter(
+            (F.col("start_date") > day) & (F.col("start_date") <= F.date_add(day, horizon_days))
+        )
     else:
         raise ValueError(mode)
     return pos.select("customer_id").distinct().withColumn("label", F.lit(1))
 
 
-def training_set(features: DataFrame, labels: DataFrame, policies: DataFrame | None = None,
-                 as_of_date: str | None = None, mode: str = "holder") -> DataFrame:
+def training_set(
+    features: DataFrame,
+    labels: DataFrame,
+    policies: DataFrame | None = None,
+    as_of_date: str | None = None,
+    mode: str = "holder",
+) -> DataFrame:
     """Nối feature + nhãn (thiếu = 0). Ở mode future bỏ KH đã có HĐ trước as_of
     (không còn là khách tiềm năng)."""
     df = features.join(labels, "customer_id", "left").fillna(0, subset=["label"])
     if mode == "future" and policies is not None and as_of_date:
-        had = policies.filter(F.col("start_date") <= F.lit(as_of_date).cast("date")) \
-            .select("customer_id").distinct()
+        had = (
+            policies.filter(F.col("start_date") <= F.lit(as_of_date).cast("date"))
+            .select("customer_id")
+            .distinct()
+        )
         df = df.join(had, "customer_id", "left_anti")
     return df
 
@@ -142,8 +196,9 @@ def training_set(features: DataFrame, labels: DataFrame, policies: DataFrame | N
 def _new_model(seed: int):
     from sklearn.ensemble import HistGradientBoostingClassifier
 
-    return HistGradientBoostingClassifier(max_iter=200, learning_rate=0.05,
-                                          class_weight="balanced", random_state=seed)
+    return HistGradientBoostingClassifier(
+        max_iter=200, learning_rate=0.05, class_weight="balanced", random_state=seed
+    )
 
 
 def score_metrics(y, p, n_train: int) -> dict:
@@ -154,7 +209,8 @@ def score_metrics(y, p, n_train: int) -> dict:
         "pr_auc": float(average_precision_score(y, p)),
         "base_rate": float(y.mean()),
         "lift_top10": lift_at(y.to_numpy(), p, 0.10),
-        "n_train": int(n_train), "n_test": int(len(y)),
+        "n_train": int(n_train),
+        "n_test": int(len(y)),
     }
 
 
@@ -165,8 +221,9 @@ def train_model(pdf, seed: int = 42, test_size: float = 0.25):
 
     X = pdf[NUMERIC_FEATURES].astype(float)
     y = pdf["label"].astype(int)
-    X_tr, X_te, y_tr, y_te = train_test_split(X, y, test_size=test_size, random_state=seed,
-                                              stratify=y)
+    X_tr, X_te, y_tr, y_te = train_test_split(
+        X, y, test_size=test_size, random_state=seed, stratify=y
+    )
     model = _new_model(seed).fit(X_tr, y_tr)
     return model, score_metrics(y_te, model.predict_proba(X_te)[:, 1], len(y_tr))
 
@@ -176,8 +233,9 @@ def evaluate_out_of_time(train_pdf, test_pdf, seed: int = 42) -> dict:
     học từ quá khứ, dự đoán tương lai). Chia ngẫu nhiên trong cùng 1 ngày thường cho điểm đẹp
     hơn thực tế vì train / test cùng điều kiện thị trường; độ lệch giữa 2 điểm = mức model
     "già" đi theo thời gian."""
-    model = _new_model(seed).fit(train_pdf[NUMERIC_FEATURES].astype(float),
-                                 train_pdf["label"].astype(int))
+    model = _new_model(seed).fit(
+        train_pdf[NUMERIC_FEATURES].astype(float), train_pdf["label"].astype(int)
+    )
     p = model.predict_proba(test_pdf[NUMERIC_FEATURES].astype(float))[:, 1]
     return score_metrics(test_pdf["label"].astype(int), p, len(train_pdf))
 

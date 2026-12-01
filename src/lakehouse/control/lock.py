@@ -28,7 +28,7 @@ from lakehouse.common.names import fq
 
 LOCK_NAME = "lakehouse_writer"
 LOCK_TABLE = "writer_lock"
-DEFAULT_TTL_HOURS = 6     # > timeout dài nhất (backfill 4h); job chết -> khoá tự hết hạn
+DEFAULT_TTL_HOURS = 6  # > timeout dài nhất (backfill 4h); job chết -> khoá tự hết hạn
 
 LOCK_DDL = """
 CREATE TABLE IF NOT EXISTS {table} (
@@ -56,50 +56,66 @@ def _table(catalog: str) -> str:
     return fq(catalog, "ops", LOCK_TABLE)
 
 
-def acquire(spark, catalog: str, job: str, ttl_hours: int = DEFAULT_TTL_HOURS,
-            lock_name: str = LOCK_NAME) -> str:
+def acquire(
+    spark, catalog: str, job: str, ttl_hours: int = DEFAULT_TTL_HOURS, lock_name: str = LOCK_NAME
+) -> str:
     t = _table(catalog)
     spark.sql(f"CREATE SCHEMA IF NOT EXISTS {fq(catalog, 'ops')}")
     spark.sql(LOCK_DDL.format(table=t))
     me = f"{job}:{uuid.uuid4()}"
-    src = (f"SELECT '{lock_name}' AS lock_name, '{me}' AS owner, '{job}' AS job, "
-           f"current_timestamp() AS acquired_at, "
-           f"current_timestamp() + INTERVAL {int(ttl_hours)} HOURS AS expires_at")
+    src = (
+        f"SELECT '{lock_name}' AS lock_name, '{me}' AS owner, '{job}' AS job, "
+        f"current_timestamp() AS acquired_at, "
+        f"current_timestamp() + INTERVAL {int(ttl_hours)} HOURS AS expires_at"
+    )
     try:
-        spark.sql(f"MERGE INTO {t} t USING ({src}) s ON t.lock_name = s.lock_name "
-                  "WHEN MATCHED AND t.expires_at < current_timestamp() THEN UPDATE SET * "
-                  "WHEN NOT MATCHED THEN INSERT *")
+        spark.sql(
+            f"MERGE INTO {t} t USING ({src}) s ON t.lock_name = s.lock_name "
+            "WHEN MATCHED AND t.expires_at < current_timestamp() THEN UPDATE SET * "
+            "WHEN NOT MATCHED THEN INSERT *"
+        )
     except Exception as e:  # xung đột commit Delta: job khác vừa lấy khoá
         if "Concurrent" in type(e).__name__ or "Concurrent" in str(e):
             raise WriterBusy(f"Job khác vừa lấy khoá {lock_name}: {e}") from e
         raise
-    row = spark.sql(f"SELECT owner, job, expires_at FROM {t} "
-                    f"WHERE lock_name = '{lock_name}'").first()
+    row = spark.sql(
+        f"SELECT owner, job, expires_at FROM {t} WHERE lock_name = '{lock_name}'"
+    ).first()
     if row is None or row.owner != me:
-        raise WriterBusy(f"Khoá {lock_name} đang do job '{row.job if row else '?'}' giữ tới "
-                         f"{row.expires_at if row else '?'} (ops.writer_lock). Chờ job đó xong; "
-                         "khoá treo do job chết -> xem docs/incident_runbook.md")
+        raise WriterBusy(
+            f"Khoá {lock_name} đang do job '{row.job if row else '?'}' giữ tới "
+            f"{row.expires_at if row else '?'} (ops.writer_lock). Chờ job đó xong; "
+            "khoá treo do job chết -> xem docs/incident_runbook.md"
+        )
     return me
 
 
 def release(spark, catalog: str, owner: str, lock_name: str = LOCK_NAME) -> None:
-    spark.sql(f"DELETE FROM {_table(catalog)} WHERE lock_name = '{lock_name}' "
-              f"AND owner = '{owner}'")
+    spark.sql(
+        f"DELETE FROM {_table(catalog)} WHERE lock_name = '{lock_name}' AND owner = '{owner}'"
+    )
 
 
-def renew(spark, catalog: str, owner: str, ttl_hours: int = DEFAULT_TTL_HOURS,
-          lock_name: str = LOCK_NAME) -> None:
+def renew(
+    spark, catalog: str, owner: str, ttl_hours: int = DEFAULT_TTL_HOURS, lock_name: str = LOCK_NAME
+) -> None:
     """Gia hạn khoá nếu mình vẫn là chủ và khoá chưa hết hạn; ngược lại LockLost."""
     t = _table(catalog)
-    spark.sql(f"UPDATE {t} SET expires_at = current_timestamp() + INTERVAL {int(ttl_hours)} HOURS "
-              f"WHERE lock_name = '{lock_name}' AND owner = '{owner}' "
-              "AND expires_at >= current_timestamp()")
-    row = spark.sql(f"SELECT owner, job, expires_at, expires_at >= current_timestamp() AS valid "
-                    f"FROM {t} WHERE lock_name = '{lock_name}'").first()
+    spark.sql(
+        f"UPDATE {t} SET expires_at = current_timestamp() + INTERVAL {int(ttl_hours)} HOURS "
+        f"WHERE lock_name = '{lock_name}' AND owner = '{owner}' "
+        "AND expires_at >= current_timestamp()"
+    )
+    row = spark.sql(
+        f"SELECT owner, job, expires_at, expires_at >= current_timestamp() AS valid "
+        f"FROM {t} WHERE lock_name = '{lock_name}'"
+    ).first()
     if row is None or row.owner != owner or not row.valid:
         holder = f"job '{row.job}'" if row is not None and row.owner != owner else "không ai"
-        raise LockLost(f"Mất khoá {lock_name} (hiện do {holder} giữ): dừng, không ghi tiếp. "
-                       "Kiểm tra job đang chạy rồi chạy lại (docs/incident_runbook.md mục 5b)")
+        raise LockLost(
+            f"Mất khoá {lock_name} (hiện do {holder} giữ): dừng, không ghi tiếp. "
+            "Kiểm tra job đang chạy rồi chạy lại (docs/incident_runbook.md mục 5b)"
+        )
 
 
 def ensure_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> None:
@@ -109,8 +125,10 @@ def ensure_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> None:
     dừng, vì không có gì chứng minh không có job khác đang ghi cùng lúc."""
     held = _held.get((catalog, lock_name))
     if not held:
-        raise LockLost(f"Process không giữ khoá {lock_name}: mọi lệnh ghi Silver / Gold phải "
-                       "chạy trong `writer_lock` (pipelines.*.run làm việc này)")
+        raise LockLost(
+            f"Process không giữ khoá {lock_name}: mọi lệnh ghi Silver / Gold phải "
+            "chạy trong `writer_lock` (pipelines.*.run làm việc này)"
+        )
     renew(spark, catalog, held[1], held[2], lock_name)
 
 
@@ -125,8 +143,9 @@ def still_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> bool:
 
 
 @contextlib.contextmanager
-def writer_lock(spark, catalog: str, job: str, ttl_hours: int = DEFAULT_TTL_HOURS,
-                lock_name: str = LOCK_NAME):
+def writer_lock(
+    spark, catalog: str, job: str, ttl_hours: int = DEFAULT_TTL_HOURS, lock_name: str = LOCK_NAME
+):
     key = (catalog, lock_name)
     if _held.get(key):
         _held[key][0] += 1
@@ -142,4 +161,3 @@ def writer_lock(spark, catalog: str, job: str, ttl_hours: int = DEFAULT_TTL_HOUR
     finally:
         _held.pop(key, None)
         release(spark, catalog, owner, lock_name)
-

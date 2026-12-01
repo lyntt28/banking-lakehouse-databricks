@@ -16,8 +16,7 @@ from datetime import UTC, datetime
 
 
 def log(event: str, **fields) -> dict:
-    rec = {"ts": datetime.now(UTC).isoformat(timespec="seconds"), "event": event,
-           **fields}
+    rec = {"ts": datetime.now(UTC).isoformat(timespec="seconds"), "event": event, **fields}
     print(json.dumps(rec, ensure_ascii=False, default=str))
     return rec
 
@@ -56,12 +55,32 @@ class StepRecorder:
             s.status = "SUCCESS"
         finally:
             s.duration_s = round(time.monotonic() - t0, 3)
-            log("step_end", step=name, status=s.status, rows_in=s.rows_in,
-                rows_out=s.rows_out, duration_s=s.duration_s, error=s.error, **ctx)
+            log(
+                "step_end",
+                step=name,
+                status=s.status,
+                rows_in=s.rows_in,
+                rows_out=s.rows_out,
+                duration_s=s.duration_s,
+                error=s.error,
+                **ctx,
+            )
 
     def rows(self) -> list[tuple]:
-        return [(self.run_id, self.as_of_date, self.layer, s.step, s.status, s.rows_in,
-                 s.rows_out, float(s.duration_s), s.error) for s in self.steps]
+        return [
+            (
+                self.run_id,
+                self.as_of_date,
+                self.layer,
+                s.step,
+                s.status,
+                s.rows_in,
+                s.rows_out,
+                float(s.duration_s),
+                s.error,
+            )
+            for s in self.steps
+        ]
 
     def flush(self, spark, table: str) -> None:
         from pyspark.sql import functions as F
@@ -69,10 +88,16 @@ class StepRecorder:
         if not self.steps:
             return
         df = spark.createDataFrame(
-            self.rows(), "run_id string, as_of_date string, layer string, step string, "
-                         "status string, rows_in long, rows_out long, duration_s double, "
-                         "error string")
-        (df.withColumn("as_of_date", F.col("as_of_date").cast("date"))
-         .withColumn("logged_at", F.current_timestamp())
-         .write.format("delta").mode("append").saveAsTable(table))
+            self.rows(),
+            "run_id string, as_of_date string, layer string, step string, "
+            "status string, rows_in long, rows_out long, duration_s double, "
+            "error string",
+        )
+        (
+            df.withColumn("as_of_date", F.col("as_of_date").cast("date"))
+            .withColumn("logged_at", F.current_timestamp())
+            .write.format("delta")
+            .mode("append")
+            .saveAsTable(table)
+        )
         self.steps = []

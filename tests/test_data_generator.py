@@ -9,8 +9,7 @@ from data_generator.core import HEADERS
 from data_generator.generate import Sizes, generate
 
 D1, D2 = "2026-11-01", "2026-11-02"
-SMALL = Sizes(customers=1500, accounts=2000, loans=800, txns_per_day=2000,
-              card_txns_per_day=3000)
+SMALL = Sizes(customers=1500, accounts=2000, loans=800, txns_per_day=2000, card_txns_per_day=3000)
 
 
 def _read(path, delimiter=","):
@@ -43,8 +42,9 @@ def test_debt_group_matches_banking_rule():
 
 def test_deterministic(tmp_path):
     s = Sizes(200, 300, 100, 300, 300)
-    assert generate(tmp_path / "a", date(2026, 11, 1), 2, seed=7, sizes=s) == \
-        generate(tmp_path / "b", date(2026, 11, 1), 2, seed=7, sizes=s)
+    assert generate(tmp_path / "a", date(2026, 11, 1), 2, seed=7, sizes=s) == generate(
+        tmp_path / "b", date(2026, 11, 1), 2, seed=7, sizes=s
+    )
     a = (tmp_path / "a/loans/as_of_date=2026-11-02/loans.csv").read_bytes()
     b = (tmp_path / "b/loans/as_of_date=2026-11-02/loans.csv").read_bytes()
     assert a == b
@@ -80,8 +80,11 @@ def test_loans_follow_loan_file_layout_and_link_accounts(out):
 
 def test_customers_change_for_scd2(out):
     def attrs(day):
-        return {r["customer_id"]: (r["province"], r["segment"], r["phone"])
-                for r in _t(out, "customers", day) if r["customer_id"]}
+        return {
+            r["customer_id"]: (r["province"], r["segment"], r["phone"])
+            for r in _t(out, "customers", day)
+            if r["customer_id"]
+        }
 
     a, b = attrs(D1), attrs(D2)
     changed = sum(1 for k in a if k in b and a[k] != b[k]) / len(a)
@@ -96,17 +99,21 @@ def test_card_kpi_reconciles_with_valid_transactions(out):
         counts[t["txn_id"]] = counts.get(t["txn_id"], 0) + 1
     assert any(n > 1 for n in counts.values())  # có trùng txn_id
     # Quy tắc Silver: amount > 0, card tồn tại, txn_id trùng -> quarantine CẢ các bản ghi
-    total = sum(t["amount"] for t in ctx
-                if t["amount"] > 0 and t["card_no"] in cards and counts[t["txn_id"]] == 1)
-    kpi = {r["Metric_Code"]: r["Metric_Value"] for r in
-           _t(out, "card_kpi", D2, "06_spend_sector_20261102.txt", "	")}
+    total = sum(
+        t["amount"]
+        for t in ctx
+        if t["amount"] > 0 and t["card_no"] in cards and counts[t["txn_id"]] == 1
+    )
+    kpi = {
+        r["Metric_Code"]: r["Metric_Value"]
+        for r in _t(out, "card_kpi", D2, "06_spend_sector_20261102.txt", "	")
+    }
     assert float(kpi["Total_Spending_Amt"].replace(",", "")) == pytest.approx(total, abs=1)
 
 
 def test_deposit_summary_reconciles_with_accounts(out):
     # FK ở Silver = KH đã có từ các ngày trước + KH trong lô hôm nay
-    cust = {r["customer_id"] for d in (D1, D2) for r in _t(out, "customers", d)
-            if r["customer_id"]}
+    cust = {r["customer_id"] for d in (D1, D2) for r in _t(out, "customers", d) if r["customer_id"]}
     seen, total = set(), 0.0
     for r in _t(out, "accounts", D2):
         if r["product_type"] == "LOAN" or r["account_id"] in seen or r["customer_id"] not in cust:
@@ -147,10 +154,12 @@ def test_card_overdue_business_rules_and_continuity(out):
     for d in (D1, D2):
         rows = _t(out, "card_overdue", d, f"credit_card_overdue_{d.replace('-', '')}.txt", "\t")
         assert rows and all(r["REPORT_DT"] == d.replace("-", "") for r in rows)
-        typed = [[r[c] for c in sm.CARD_OVERDUE_HEADER[:8]]
-                 + [int(r["PORT_ACC"]), int(r["OVD_ACC"]), r["PORT_BAL"], r["OVD_BAL"]]
-                 for r in rows]
-        for t in typed:   # mã CN đọc từ file là chuỗi
+        typed = [
+            [r[c] for c in sm.CARD_OVERDUE_HEADER[:8]]
+            + [int(r["PORT_ACC"]), int(r["OVD_ACC"]), r["PORT_BAL"], r["OVD_BAL"]]
+            for r in rows
+        ]
+        for t in typed:  # mã CN đọc từ file là chuỗi
             t[5], t[6] = int(t[5]), int(t[6])
         assert sm.card_overdue_errors(typed) == []
         tot[d] = sum(float(r["PORT_BAL"]) for r in rows)
@@ -161,8 +170,20 @@ def test_card_overdue_business_rules_and_continuity(out):
 def test_card_overdue_errors_detects_invalid_rows():
     from data_generator import summaries as sm
 
-    bad = ["20261101", "", "Credit Card", "GOLD", "VISA_CLASSIC", 999, 101, "31-90", 1, 2,
-           "10.00", "20.00"]
+    bad = [
+        "20261101",
+        "",
+        "Credit Card",
+        "GOLD",
+        "VISA_CLASSIC",
+        999,
+        101,
+        "31-90",
+        1,
+        2,
+        "10.00",
+        "20.00",
+    ]
     errs = sm.card_overdue_errors([bad])
     assert len(errs) == 5
 
@@ -170,9 +191,12 @@ def test_card_overdue_errors_detects_invalid_rows():
 def test_deposit_growth_targets_yearly_per_branch(out):
     rows = _t(out, "targets", D1)
     growth = [r for r in rows if r["metric_code"].startswith("DEPOSIT_GROWTH_")]
-    assert {r["metric_code"] for r in growth} == {"DEPOSIT_GROWTH_ALL", "DEPOSIT_GROWTH_CASA",
-                                                  "DEPOSIT_GROWTH_TD_ISA"}
-    assert {r["period_type"] for r in growth} == {"YEAR"}      # chỉ tiêu năm, không theo tháng
+    assert {r["metric_code"] for r in growth} == {
+        "DEPOSIT_GROWTH_ALL",
+        "DEPOSIT_GROWTH_CASA",
+        "DEPOSIT_GROWTH_TD_ISA",
+    }
+    assert {r["period_type"] for r in growth} == {"YEAR"}  # chỉ tiêu năm, không theo tháng
     assert not [r for r in rows if r["metric_code"] in ("DEPOSIT_BALANCE", "DEPOSIT_CASA")]
 
 

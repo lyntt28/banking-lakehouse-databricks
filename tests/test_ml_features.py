@@ -19,8 +19,15 @@ from lakehouse.transforms.ml_features import (
 from lakehouse.transforms.silver import TABLES, prepare_silver
 
 AS_OF = "2026-11-01"
-NEED = ["core_customers", "core_accounts", "loan_snapshots", "card_master",
-        "card_transactions_hist", "ins_policies", "ref_fx_rates"]
+NEED = [
+    "core_customers",
+    "core_accounts",
+    "loan_snapshots",
+    "card_master",
+    "card_transactions_hist",
+    "ins_policies",
+    "ref_fx_rates",
+]
 
 
 @pytest.fixture(scope="module")
@@ -32,8 +39,11 @@ def silver(spark, tmp_path_factory):
     for t in NEED:
         s = srcs[TABLES[t].bronze]
         p = str(out / TABLES[t].bronze)
-        df = (spark.read.option("primitivesAsString", "true").json(p)
-              if s.fmt == "json" else spark.read.options(**s.options).csv(p))
+        df = (
+            spark.read.option("primitivesAsString", "true").json(p)
+            if s.fmt == "json"
+            else spark.read.options(**s.options).csv(p)
+        )
         df = add_bronze_metadata(df, F.input_file_name())
         spec = TABLES[t]
         ref = None
@@ -46,9 +56,15 @@ def silver(spark, tmp_path_factory):
 @pytest.fixture(scope="module")
 def features(silver):
     s = silver
-    return build_customer_features(AS_OF, s["core_customers"], s["core_accounts"],
-                                   s["loan_snapshots"], s["card_master"],
-                                   s["card_transactions_hist"], s["ref_fx_rates"]).cache()
+    return build_customer_features(
+        AS_OF,
+        s["core_customers"],
+        s["core_accounts"],
+        s["loan_snapshots"],
+        s["card_master"],
+        s["card_transactions_hist"],
+        s["ref_fx_rates"],
+    ).cache()
 
 
 def test_feature_grain_and_columns(features, silver):
@@ -69,15 +85,20 @@ def test_features_have_no_nulls_except_profile(features):
 
 def test_labels_modes(spark):
     p = spark.createDataFrame(
-        [("P1", "A", date(2026, 1, 1), "INFORCE"), ("P2", "B", date(2026, 12, 1), "INFORCE"),
-         ("P3", "C", date(2026, 1, 1), "LAPSED"), ("P4", None, date(2026, 1, 1), "INFORCE")],
-        "policy_id string, customer_id string, start_date date, status string")
+        [
+            ("P1", "A", date(2026, 1, 1), "INFORCE"),
+            ("P2", "B", date(2026, 12, 1), "INFORCE"),
+            ("P3", "C", date(2026, 1, 1), "LAPSED"),
+            ("P4", None, date(2026, 1, 1), "INFORCE"),
+        ],
+        "policy_id string, customer_id string, start_date date, status string",
+    )
     holder = {r.customer_id for r in build_labels(p, AS_OF, "holder").collect()}
     future = {r.customer_id for r in build_labels(p, AS_OF, "future", 60).collect()}
     assert holder == {"A"} and future == {"B"}
     f = spark.createDataFrame([("A",), ("B",), ("C",)], "customer_id string")
     ts = training_set(f, build_labels(p, AS_OF, "future", 60), p, AS_OF, "future")
-    assert {(r.customer_id, r.label) for r in ts.collect()} == {("B", 1)}   # A, C đã có HĐ
+    assert {(r.customer_id, r.label) for r in ts.collect()} == {("B", 1)}  # A, C đã có HĐ
 
 
 def test_model_learns_signal(features, silver):
@@ -104,7 +125,7 @@ def test_out_of_time_train_date_respects_label_window():
     assert out_of_time_train_date("2026-11-28", dates, 60) == "2026-08-31"
     # holder: chỉ cần ngày cũ hơn
     assert out_of_time_train_date("2026-11-28", dates, 0) == "2026-09-30"
-    assert out_of_time_train_date("2026-06-30", dates, 0) is None      # chưa có snapshot cũ
+    assert out_of_time_train_date("2026-06-30", dates, 0) is None  # chưa có snapshot cũ
 
 
 def _synthetic(n, seed, shift=0.0):
@@ -124,7 +145,7 @@ def test_evaluate_out_of_time_trains_on_old_scores_on_new():
 
     m = evaluate_out_of_time(_synthetic(3000, 1), _synthetic(1000, 2, shift=0.3))
     assert m["n_train"] == 3000 and m["n_test"] == 1000
-    assert m["roc_auc"] > 0.75, m          # tín hiệu ổn định qua thời gian -> vẫn học được
+    assert m["roc_auc"] > 0.75, m  # tín hiệu ổn định qua thời gian -> vẫn học được
 
 
 def test_share_is_null_when_total_is_zero_under_ansi(spark):

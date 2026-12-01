@@ -68,15 +68,23 @@ def catalog() -> list[CustomViz]:
 
 def write_specs(root: Path) -> list[Path]:
     """Ghi spec + README liệt kê widget (dashboard, trang, dataset, Fields)."""
-    paths, lines = [], ["# Custom Viz specs (generated - do not edit by hand)", "",
-                        "| Dashboard | Page | Spec file | Title | Dataset | Fields |",
-                        "|---|---|---|---|---|---|"]
+    paths, lines = (
+        [],
+        [
+            "# Custom Viz specs (generated - do not edit by hand)",
+            "",
+            "| Dashboard | Page | Spec file | Title | Dataset | Fields |",
+            "|---|---|---|---|---|---|",
+        ],
+    )
     for w in catalog():
         p = root / w.dashboard / f"{w.name}.json"
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_text(json.dumps(w.spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         paths.append(p)
-        lines.append(f"| {w.dashboard} | {w.page} | `{w.dashboard}/{w.name}.json` | "
-                     f"{w.title} | `{w.dataset}` | {', '.join(w.fields)} |")
+        lines.append(
+            f"| {w.dashboard} | {w.page} | `{w.dashboard}/{w.name}.json` | "
+            f"{w.title} | `{w.dataset}` | {', '.join(w.fields)} |"
+        )
     (root / "README.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return paths

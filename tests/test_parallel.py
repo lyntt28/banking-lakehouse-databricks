@@ -9,13 +9,14 @@ from lakehouse.common.parallel import BranchFailed, run_branches
 
 
 def test_branches_run_concurrently():
-    barrier = threading.Barrier(3, timeout=5)   # chỉ qua được nếu 3 nhánh chạy cùng lúc
+    barrier = threading.Barrier(3, timeout=5)  # chỉ qua được nếu 3 nhánh chạy cùng lúc
     done = []
 
     def branch(name):
         def fn():
             barrier.wait()
             done.append(name)
+
         return fn
 
     run_branches({n: branch(n) for n in "abc"})
@@ -32,14 +33,14 @@ def test_failure_waits_for_other_branches_then_raises():
     def bad():
         raise ValueError("boom")
 
-    with pytest.raises(ValueError, match="boom"):        # 1 nhánh lỗi: giữ nguyên loại lỗi
+    with pytest.raises(ValueError, match="boom"):  # 1 nhánh lỗi: giữ nguyên loại lỗi
         run_branches({"slow": slow, "bad": bad})
-    assert finished == ["slow"]                  # nhánh còn lại đã chạy xong trước khi raise
+    assert finished == ["slow"]  # nhánh còn lại đã chạy xong trước khi raise
 
     def bad2():
         raise OSError("disk")
 
-    with pytest.raises(BranchFailed) as e:              # nhiều nhánh lỗi: gom lại
+    with pytest.raises(BranchFailed) as e:  # nhiều nhánh lỗi: gom lại
         run_branches({"bad": bad, "bad2": bad2})
     assert set(e.value.errors) == {"bad", "bad2"}
 

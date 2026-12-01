@@ -18,7 +18,7 @@ import os
 import sys
 from pathlib import Path
 
-repo_root = Path(os.getcwd()).parents[1]          # notebook nằm ở <repo>/src/03_gold
+repo_root = Path(os.getcwd()).parents[1]  # notebook nằm ở <repo>/src/03_gold
 if str(repo_root / "src") not in sys.path:
     sys.path.insert(0, str(repo_root / "src"))
 

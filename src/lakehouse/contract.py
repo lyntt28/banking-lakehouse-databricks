@@ -10,9 +10,17 @@ OPTIONAL_DAILY = {"ref_branches", "ref_products", "ref_targets"}
 # Data contract: bảng gửi NHIỀU file / ngày, mỗi file 1 nhóm (tên file bắt đầu bằng mã nhóm).
 # card_kpi_source: 1 file / nhóm KPI. Phải khớp data_generator.summaries.KPI_FILES.
 REQUIRED_FILE_GROUPS = {
-    "card_kpi_source": ("01_member_eop", "02_member_usage", "03_new_consumer",
-                        "04_member_closed", "05_balance_eop", "06_spend_sector",
-                        "07_spend_location", "08_spend_channel", "09_risk_dpd"),
+    "card_kpi_source": (
+        "01_member_eop",
+        "02_member_usage",
+        "03_new_consumer",
+        "04_member_closed",
+        "05_balance_eop",
+        "06_spend_sector",
+        "07_spend_location",
+        "08_spend_channel",
+        "09_risk_dpd",
+    ),
 }
 # Số file nguồn gửi mỗi ngày theo hợp đồng dữ liệu (mặc định 1).
 EXPECTED_FILES = {t: len(g) for t, g in REQUIRED_FILE_GROUPS.items()}
@@ -25,8 +33,9 @@ def _basename(path: str) -> str:
 def missing_file_groups(table: str, files: list[str]) -> list[str]:
     """Nhóm file theo data contract mà ngày đó chưa nhận (vd: 5/9 file KPI thẻ)."""
     names = [_basename(f) for f in files]
-    return [g for g in REQUIRED_FILE_GROUPS.get(table, ())
-            if not any(n.startswith(g) for n in names)]
+    return [
+        g for g in REQUIRED_FILE_GROUPS.get(table, ()) if not any(n.startswith(g) for n in names)
+    ]
 
 
 def manifest_status(table: str, files: list[str], order: list[str]) -> str:
@@ -52,4 +61,3 @@ def missing_tables(row_counts: dict[str, int], order: list[str]) -> list[str]:
 def incomplete_tables(statuses: dict[str, str]) -> list[str]:
     """Bảng đã có file nhưng chưa đủ theo data contract -> chưa được xử lý ngày đó."""
     return sorted(t for t, st in statuses.items() if st == "INCOMPLETE")
-

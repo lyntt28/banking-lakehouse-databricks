@@ -1,0 +1,57 @@
+name: Rollback prod
+
+# Deploy lại code của 1 lần release prod trước (tag prod-*, do cd.yml tạo sau mỗi lần deploy prod).
+# Chỉ đưa CODE + định nghĩa job / dashboard về bản cũ; KHÔNG đụng dữ liệu. Dữ liệu sai thì xử lý
+# theo docs/incident_runbook.md (RESTORE / chạy lại ngày). Quy trình: docs/runbook.md mục Rollback.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag release cần quay về (vd prod-20261201-0715-b66b01b)"
+        required: true
+
+concurrency:
+  group: cd-refs/heads/main     # cùng nhóm với cd.yml: không deploy chồng lên nhau
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  rollback-prod:
+    runs-on: ubuntu-latest
+    environment: prod            # Required reviewers: rollback cũng phải được duyệt
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag }}
+      DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
+      DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
+      RUN_AS_SP: ${{ secrets.DATABRICKS_RUN_AS_SP }}
+      BUNDLE_VAR_notification_email: ${{ secrets.ALERT_EMAIL }}
+      WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
+    steps:
+      - name: Check tag format
+        run: |
+          [[ "$TAG" =~ ^prod-[0-9]{8}-[0-9]{4}-[0-9a-f]{7}$ ]] || { echo "::error::tag phải dạng prod-YYYYMMDD-HHMM-<sha7>"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+      - uses: databricks/setup-cli@v1.28.0
+      - name: Require OIDC config
+        run: |
+          for v in DATABRICKS_HOST DATABRICKS_CLIENT_ID RUN_AS_SP BUNDLE_VAR_notification_email; do
+            [ -n "${!v}" ] || { echo "::error::environment 'prod' thiếu $v"; exit 1; }
+          done
+          echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"
+          if [ -n "$WAREHOUSE_ID" ]; then echo "BUNDLE_VAR_warehouse_id=$WAREHOUSE_ID" >> "$GITHUB_ENV"; fi
+      - name: Validate + deploy bundle (prod) from tag
+        run: |
+          databricks bundle validate -t prod --var run_as_sp="$RUN_AS_SP"
+          databricks bundle deploy -t prod --var run_as_sp="$RUN_AS_SP"
+      - name: Summary
+        run: |
+          echo "## Rolled back prod to \`$TAG\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Code only. Check ops.pipeline_runs on the next scheduled run; data fixes: docs/incident_runbook.md" >> "$GITHUB_STEP_SUMMARY"

@@ -45,6 +45,43 @@ refactor (~7.5 min / date): **−27% sequential, −37% with `parallel=true`**; 
 serving-view change one date took ~4.4 min (single measurement). Step by step in
 [docs/benchmark_etl.md](docs/benchmark_etl.md).
 
+## Operating cost
+
+Measured on Databricks Free Edition (serverless), so no bill: costs below are in **compute
+time**. Multiply by the DBU rate of serverless jobs for your cloud / region / tier to get money.
+
+**Data size tested** (default generator): ~20k customers, 30k deposit accounts, 12k loans,
+~100k core transactions and ~50k card transactions per day, 42 business dates. Nothing larger
+has been run, so this repo makes **no claim** about millions or billions of rows per day. At
+this size the time per date is dominated by fixed cost per Spark job / Delta commit, not by
+volume (ADR-020); how it grows with volume is not benchmarked.
+
+| Workload | Frequency (prod) | Compute time per run |
+|---|---|---|
+| Daily job, 1 new date (setup → bronze → silver_gold → views → governance → docs) | 1 run that has work / day | ~7–11 min, estimated from measured parts: silver_gold 4.4–5.6 min / date; bronze 2–4 min (timed on multi-date loads, a 1-date load not timed alone); other tasks ~1–2 min |
+| Daily job, nothing to do (`skip_gate` → rest excluded) | up to 4 / day | one small notebook task; not measured yet |
+| `banking_monitor_daily` | 1 / day | reads `ops.*` only; not measured |
+| `banking_maintenance_weekly` (OPTIMIZE / VACUUM) | 1 / week | not measured |
+| `banking_ml_cross_sell_weekly` | 1 / week | not measured |
+| Dashboards (SQL warehouse) | on view | ~250–300 ms per dataset, warm ([benchmark](docs/benchmark.md)) |
+
+Cost guardrails in the code:
+- **No idle compute**: serverless jobs, Auto Loader with `availableNow` (batch), no always-on stream.
+- **Skip empty runs**: prod runs hourly 06:30–10:30 to wait for files; once the expected day
+  is published, later runs stop after `skip_gate` (ADR-021). Before this, each of those runs
+  started all 6 tasks.
+- **Only prod is scheduled**; test runs only for the CD smoke test (ADR-009).
+- **Storage**: weekly OPTIMIZE + VACUUM (7-day retention); Gold keeps at most two batches per
+  re-published day (ADR-012).
+- `parallel=false` by default: parallel mode saves ~12% wall time but runs several Spark jobs
+  at once; on serverless that is not free.
+
+Known cost item not fixed yet: correction detection (`daily.find_corrections`) aggregates
+`_load_ts` over every Bronze date on each run with work, so it grows with history.
+
+To get real numbers on a paid workspace, query the `system.billing.usage` system table filtered
+on the job IDs of this bundle (not available on Free Edition).
+
 ## Dashboards
 
 Four AI/BI dashboards are generated as code (`src/lakehouse/bi/lakeview/`) and deployed by the
@@ -147,12 +184,15 @@ Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD 
 
 ## CI/CD
 - **CI** (`.github/workflows/ci.yml`, every PR): gitleaks secret scan over the full git history,
-  ruff, unit + integration pytest on local Spark, Vega-Lite compile; `bundle validate` only once
+  ruff lint + `ruff format --check`, unit + integration pytest on local Spark, Vega-Lite compile; `bundle validate` only once
   `CD_ENABLED=true` (shows as skipped before).
 - **Monitoring**: job `banking_monitor_daily`, independent of the daily job, fails (→ email) when
   Gold is stale or a DQ rule's failure rate spikes against its own history (`docs/runbook.md`).
 - **CD** (`.github/workflows/cd.yml`, push to `main`): tests → deploy bundle to `test` and run the daily job there (DQ gate and reconciliation failures stop the pipeline) → wait for approval → deploy to `prod`. Only `prod` has a schedule (06:30 Asia/Ho_Chi_Minh).
-- One-time setup in GitHub → Settings → Environments: create `ci`, `test` and `prod`; add secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` (deploy service principal, **OIDC only**, federation policy for `repo:<owner>/<repo>:environment:<env>`) and, for `test`/`prod`, `DATABRICKS_RUN_AS_SP` (separate runtime service principal used as `run_as`); add *Required reviewers* to `prod`. Then set repo variable `CD_ENABLED=true`.
+- One-time setup in GitHub → Settings → Environments: create `ci`, `test` and `prod`; add secrets `DATABRICKS_HOST`, `DATABRICKS_CLIENT_ID` (deploy service principal, **OIDC only**, federation policy for `repo:<owner>/<repo>:environment:<env>`) and, for `test`/`prod`, `DATABRICKS_RUN_AS_SP` (separate runtime service principal used as `run_as`) and `ALERT_EMAIL` (job failure alerts; missing → CD fails instead of deploying with the placeholder address); add *Required reviewers* to `prod`. Then set repo variable `CD_ENABLED=true`.
+- **Releases & rollback**: each prod deploy is tagged `prod-YYYYMMDD-HHMM-<sha7>`; the manual
+  workflow **Rollback prod** (`.github/workflows/rollback.yml`, needs prod approval) redeploys a
+  chosen tag. Code only; data fixes follow `docs/incident_runbook.md` (ADR-022, runbook "Rollback deploy").
 - `CD_ENABLED` unset → deploy jobs show as **skipped** (demo mode, nothing deployed). Set → missing config **fails** the run; prod only deploys after the smoke test on `test` succeeded.
 - Batch control, the Gold reconciliation gate and rerun/correction/backfill semantics: see `docs/runbook.md`; incidents: `docs/incident_runbook.md`; grain & lineage: `docs/data_dictionary.md`; coding standards: `CONTRIBUTING.md`.
 - Tests: `pytest -m "not integration" --cov` (unit) and `pytest -m integration` (Bronze → Silver → Gold end-to-end on local Delta with failure scenarios: missing/late/duplicate files, reruns, reconciliation failure, out-of-order runs).
@@ -172,7 +212,7 @@ src/lakehouse/          Python package, layered (lower layers never import upper
   contract.py             data contract with the source system
   common/                 infra without business logic: names, dates, delta_io, ops_log, scd2
 tests/                  pytest unit tests (local Spark), tests/integration (end-to-end + failures)
-docs/decisions.md       Architecture decision records (ADR-001..020)
+docs/decisions.md       Architecture decision records (ADR-001..022)
 docs/star_schema.md     Gold star schema: dims, facts, grain, keys
 docs/gold_dashboards.md Gold BI overview, links to the per-dashboard specs:
 docs/overdue_dashboard.md, docs/deposit_dashboard.md, docs/card_dashboard.md
@@ -187,7 +227,7 @@ tools/                  benchmark_dashboards.py (SQL Warehouse benchmark), compi
 # local tests
 # requires Python 3.11 (see .python-version) and Java 17
 pip install -r requirements-dev.txt
-ruff check . && pytest -q
+ruff check . && ruff format --check . && pytest -q
 
 # fake data locally (10% volume)
 python -m data_generator.generate --out ./data/landing --days 3 --scale 0.1
@@ -197,7 +237,7 @@ databricks auth login --host <workspace-url>
 databricks bundle validate -t dev
 databricks bundle deploy -t dev
 databricks bundle run banking_lakehouse_daily -t dev
-# test / prod need an alert email
+# test / prod are deployed by CD (alert email from the ALERT_EMAIL secret); by hand:
 databricks bundle deploy -t prod --var notification_email=you@example.com
 ```
 
@@ -208,7 +248,8 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 | 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Running** on the dev workspace, deployed by the bundle |
 | Dashboard query cost | **Measured** — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)). SQL only: before / after query sets differ (31 vs 34 datasets) and browser page load was not measured |
 | CI (ruff, pytest, Vega-Lite compile) | **Running** on GitHub Actions; `bundle validate` skipped until `CD_ENABLED=true` |
-| CD test → approval → prod | Code only — not yet run against a workspace |
+| CD test → approval → prod, release tags, Rollback prod workflow | Code only — not yet run against a workspace |
+| `skip_gate` (skip scheduled runs with nothing to do) | Code + unit test; not yet run on Databricks |
 | Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits) |
 | Table / column comments (from the data dictionary) | **Running**: every Silver, Gold, serving view and ops table on `bank_dev` has a comment; a test fails if code creates an undocumented table |
 | MLflow cross-sell model | **Ran** on dev (2026-11-30): ROC AUC 0.76, PR AUC 0.24 at a 7.3% base rate, lift 3.7× in the top 10% (random split). Out-of-time score needs feature snapshots ≥ 90 days old — not available yet |
@@ -241,5 +282,6 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Star schema for deposit and card (dim_card, 3 new facts; marts read facts) (ADR-016)
 - [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI and emitted as Custom Viz widgets by the generator (ADR-017)
 - [x] Code organisation: layered `lakehouse` package with enforced import direction, Gold table registry + one function per step, Silver DQ outputs written once per day, measured post-activation steps (ADR-018..020) — ✅ ran on Databricks, −27% per date ([ETL benchmark](docs/benchmark_etl.md))
+- [x] Operating cost: skip empty scheduled runs (ADR-021), cost section; release tags + code rollback workflow (ADR-022); `ruff format --check` in CI
 - [ ] Azure Databricks deployment (ADLS Gen2, Terraform, service principal)
 - [ ] Streaming AML alerts

@@ -18,8 +18,8 @@ from pyspark.sql import functions as F
 
 @dataclass(frozen=True)
 class Source:
-    table: str                  # tên thư mục trong landing = tên bảng bronze
-    fmt: str                    # csv | json
+    table: str  # tên thư mục trong landing = tên bảng bronze
+    fmt: str  # csv | json
     options: dict = field(default_factory=dict)
 
 
@@ -37,11 +37,11 @@ SOURCES = [
     Source("card_transactions", "json"),
     Source("card_statements", "csv", CSV),
     Source("insurance_policies", "csv", CSV),
-    Source("card_kpi", "csv", TSV),          # 9 file .txt tab-separated / ngày
-    Source("deposit_summary", "csv", TSV),   # deposit_summary_YYYYMMDD.txt
-    Source("card_overdue", "csv", TSV),      # credit_card_overdue_YYYYMMDD.txt
-    Source("targets", "csv", CSV),           # chỉ tiêu kế hoạch (ngày đầu)
-    Source("fx_rates", "csv", CSV),          # tỷ giá về VND mỗi ngày
+    Source("card_kpi", "csv", TSV),  # 9 file .txt tab-separated / ngày
+    Source("deposit_summary", "csv", TSV),  # deposit_summary_YYYYMMDD.txt
+    Source("card_overdue", "csv", TSV),  # credit_card_overdue_YYYYMMDD.txt
+    Source("targets", "csv", CSV),  # chỉ tiêu kế hoạch (ngày đầu)
+    Source("fx_rates", "csv", CSV),  # tỷ giá về VND mỗi ngày
 ]
 
 
@@ -50,7 +50,7 @@ def autoloader_options(src: Source, schema_location: str) -> dict:
     opts = {
         "cloudFiles.format": src.fmt,
         "cloudFiles.schemaLocation": schema_location,
-        "cloudFiles.inferColumnTypes": "false",     # giữ string, Silver mới ép kiểu
+        "cloudFiles.inferColumnTypes": "false",  # giữ string, Silver mới ép kiểu
         "cloudFiles.schemaEvolutionMode": "rescue",  # cột lạ -> _rescued_data, không dừng stream
         "cloudFiles.includeExistingFiles": "true",
     }
@@ -76,8 +76,11 @@ def add_bronze_metadata(df: DataFrame, path: Column) -> DataFrame:
 def _input_rows(p) -> int | None:
     """numInputRows của 1 progress: dict (Spark cổ điển), object có thuộc tính hoặc chỉ có
     `.json` (Spark Connect / serverless, thuộc tính có thể là None). Không đọc được -> None."""
-    getters = (lambda: p["numInputRows"], lambda: p.numInputRows,
-               lambda: json.loads(p.json)["numInputRows"])
+    getters = (
+        lambda: p["numInputRows"],
+        lambda: p.numInputRows,
+        lambda: json.loads(p.json)["numInputRows"],
+    )
     for get in getters:
         try:
             v = get()

@@ -29,23 +29,94 @@ from data_generator.common import (
 
 HEADERS = {
     "branches": ["branchnbr", "br_area", "br_name", "region", "province", "open_date"],
-    "products": ["prodcode", "product_name", "product_family", "mjacctcd", "miacctcd",
-                 "product_group", "scope", "term_months"],
-    "customers": ["customer_id", "cust_type", "full_name", "id_no", "dob", "gender", "phone",
-                  "email", "address", "province", "branchnbr", "segment", "monthly_income",
-                  "open_date", "updated_at", "nationality"],
-    "accounts": ["account_id", "customer_id", "branchnbr", "product_type", "currencycd",
-                 "status", "open_date", "close_date", "balance", "int_rate", "tenor_months"],
-    "loans": ["etl_dt", "br_area", "branchnbr", "br_name", "acctnbr", "customer_id", "scope",
-              "mjacctcd", "miacctcd", "prodcode", "tensp", "nhomsp", "currencycd", "int_rate",
-              "datestart", "datemat", "loan_dur", "dudau", "chovay", "thuno", "thulai", "ducuoi",
-              "ducuoiqd", "songay_nqh", "nhom_no", "noqh", "offnbr", "offname", "ftp_rate",
-              "acctstatcd", "acctsiba", "nextdue"],
+    "products": [
+        "prodcode",
+        "product_name",
+        "product_family",
+        "mjacctcd",
+        "miacctcd",
+        "product_group",
+        "scope",
+        "term_months",
+    ],
+    "customers": [
+        "customer_id",
+        "cust_type",
+        "full_name",
+        "id_no",
+        "dob",
+        "gender",
+        "phone",
+        "email",
+        "address",
+        "province",
+        "branchnbr",
+        "segment",
+        "monthly_income",
+        "open_date",
+        "updated_at",
+        "nationality",
+    ],
+    "accounts": [
+        "account_id",
+        "customer_id",
+        "branchnbr",
+        "product_type",
+        "currencycd",
+        "status",
+        "open_date",
+        "close_date",
+        "balance",
+        "int_rate",
+        "tenor_months",
+    ],
+    "loans": [
+        "etl_dt",
+        "br_area",
+        "branchnbr",
+        "br_name",
+        "acctnbr",
+        "customer_id",
+        "scope",
+        "mjacctcd",
+        "miacctcd",
+        "prodcode",
+        "tensp",
+        "nhomsp",
+        "currencycd",
+        "int_rate",
+        "datestart",
+        "datemat",
+        "loan_dur",
+        "dudau",
+        "chovay",
+        "thuno",
+        "thulai",
+        "ducuoi",
+        "ducuoiqd",
+        "songay_nqh",
+        "nhom_no",
+        "noqh",
+        "offnbr",
+        "offname",
+        "ftp_rate",
+        "acctstatcd",
+        "acctsiba",
+        "nextdue",
+    ],
 }
 SEGMENTS = ["MASS", "MASS", "MASS", "AFFLUENT", "PRIORITY", "SME"]
-DESC = ["CK noi bo", "Nop tien mat tai quay", "Rut tien ATM", "Thanh toan hoa don dien",
-        "Tra no vay ky {k}", "TTQT Thu phi LCN - PH LC so {r}", "Chuyen tien NAPAS 247 den {n}",
-        "Thu lai tien gui ky han", "Phi duy tri tai khoan"]
+DESC = [
+    "CK noi bo",
+    "Nop tien mat tai quay",
+    "Rut tien ATM",
+    "Thanh toan hoa don dien",
+    "Tra no vay ky {k}",
+    "TTQT Thu phi LCN - PH LC so {r}",
+    "Chuyen tien NAPAS 247 den {n}",
+    "Thu lai tien gui ky han",
+    "Phi duy tri tai khoan",
+]
 
 
 # ---------- danh mục ----------
@@ -67,20 +138,28 @@ def base_customers(rnd: random.Random, n: int, as_of: date) -> list[dict]:
         br = rnd.choice(BRANCHES)
         seg = "SME" if org else rnd.choice(SEGMENTS[:-1])
         income = round(rnd.lognormvariate(16.6 if seg == "MASS" else 17.6, 0.6), -5)
-        out.append({
-            "customer_id": str(1_000_000 + i), "cust_type": "TC" if org else "CN",
-            "full_name": (f"{rnd.choice(DN)} {rnd.choice(LV)} {rnd.choice(TEN)} "
-                          f"{rnd.choice(TEN)}" if org else person(rnd))[:50],
-            "id_no": "".join(rnd.choices("0123456789", k=12 if rnd.random() < 0.85 else 9)),
-            "dob": as_of - timedelta(days=rnd.randint(20 * 365, 70 * 365)),
-            "gender": rnd.choice("MF"),
-            "phone": "09" + "".join(rnd.choices("0123456789", k=8)),
-            "email": f"user{i}@example.com",
-            "address": f"{rnd.randint(1, 999)} DUONG SO {rnd.randint(1, 50)}",
-            "province": br[4], "branchnbr": br[0], "segment": seg,
-            "monthly_income": 0 if org else income,
-            "open_date": as_of - timedelta(days=rnd.randint(30, 4000)),
-        })
+        out.append(
+            {
+                "customer_id": str(1_000_000 + i),
+                "cust_type": "TC" if org else "CN",
+                "full_name": (
+                    f"{rnd.choice(DN)} {rnd.choice(LV)} {rnd.choice(TEN)} {rnd.choice(TEN)}"
+                    if org
+                    else person(rnd)
+                )[:50],
+                "id_no": "".join(rnd.choices("0123456789", k=12 if rnd.random() < 0.85 else 9)),
+                "dob": as_of - timedelta(days=rnd.randint(20 * 365, 70 * 365)),
+                "gender": rnd.choice("MF"),
+                "phone": "09" + "".join(rnd.choices("0123456789", k=8)),
+                "email": f"user{i}@example.com",
+                "address": f"{rnd.randint(1, 999)} DUONG SO {rnd.randint(1, 50)}",
+                "province": br[4],
+                "branchnbr": br[0],
+                "segment": seg,
+                "monthly_income": 0 if org else income,
+                "open_date": as_of - timedelta(days=rnd.randint(30, 4000)),
+            }
+        )
     return out
 
 
@@ -112,10 +191,24 @@ def nationality(customer_id: str) -> str:
 def snap_customers(rnd: random.Random, base: list[dict], as_of: date) -> list[list]:
     rows = []
     for c in base:
-        r = [c["customer_id"], c["cust_type"], c["full_name"], c["id_no"], mdy(c["dob"]),
-             c["gender"], c["phone"], c["email"], c["address"], c["province"], c["branchnbr"],
-             c["segment"], f"{c['monthly_income']:.0f}", mdy(c["open_date"]),
-             f"{as_of.isoformat()} 00:00:00", nationality(c["customer_id"])]
+        r = [
+            c["customer_id"],
+            c["cust_type"],
+            c["full_name"],
+            c["id_no"],
+            mdy(c["dob"]),
+            c["gender"],
+            c["phone"],
+            c["email"],
+            c["address"],
+            c["province"],
+            c["branchnbr"],
+            c["segment"],
+            f"{c['monthly_income']:.0f}",
+            mdy(c["open_date"]),
+            f"{as_of.isoformat()} 00:00:00",
+            nationality(c["customer_id"]),
+        ]
         if hit(rnd):
             r[3] = r[3][:7]  # CCCD sai độ dài (WARN)
         if hit(rnd):
@@ -131,8 +224,9 @@ def snap_customers(rnd: random.Random, base: list[dict], as_of: date) -> list[li
 
 
 # ---------- tài khoản ----------
-def base_deposit_accounts(rnd: random.Random, n: int, customers: list[dict],
-                          as_of: date) -> list[dict]:
+def base_deposit_accounts(
+    rnd: random.Random, n: int, customers: list[dict], as_of: date
+) -> list[dict]:
     out = []
     for i in range(n):
         c = rnd.choice(customers)
@@ -143,26 +237,38 @@ def base_deposit_accounts(rnd: random.Random, n: int, customers: list[dict],
         bal = round(rnd.lognormvariate(17, 1.8), -3)  # VND
         if cur == "USD":
             bal = round(bal / USD_RATE, 2)  # TK ngoại tệ lưu số dư theo USD
-        out.append({
-            "account_id": str(200_000_000 + i), "customer_id": c["customer_id"],
-            "branchnbr": c["branchnbr"], "product_type": prod[0],
-            "currencycd": cur, "status": st,
-            "open_date": od,
-            "close_date": od + timedelta(days=rnd.randint(30, 900)) if st == "CLOSED" else None,
-            "balance": 0.0 if st == "CLOSED" else bal,
-            "int_rate": rnd.uniform(0.001, 0.075),
-        })
+        out.append(
+            {
+                "account_id": str(200_000_000 + i),
+                "customer_id": c["customer_id"],
+                "branchnbr": c["branchnbr"],
+                "product_type": prod[0],
+                "currencycd": cur,
+                "status": st,
+                "open_date": od,
+                "close_date": od + timedelta(days=rnd.randint(30, 900)) if st == "CLOSED" else None,
+                "balance": 0.0 if st == "CLOSED" else bal,
+                "int_rate": rnd.uniform(0.001, 0.075),
+            }
+        )
         _derive_deposit_terms(out[-1], i)
     return out
 
 
-NEW_ACCOUNT_ID_BASE = 250_000_000   # TK mở mới sau ngày đầu (khác dải 200M gốc, 299M lỗi FK)
-NEW_ACCOUNT_MIX = [("CASA", 35), ("PAYROLL", 15), ("SAVING", 15), ("TD", 15), ("STUDYSAVE", 10),
-                   ("ISA", 10)]
+NEW_ACCOUNT_ID_BASE = 250_000_000  # TK mở mới sau ngày đầu (khác dải 200M gốc, 299M lỗi FK)
+NEW_ACCOUNT_MIX = [
+    ("CASA", 35),
+    ("PAYROLL", 15),
+    ("SAVING", 15),
+    ("TD", 15),
+    ("STUDYSAVE", 10),
+    ("ISA", 10),
+]
 
 
-def open_new_accounts(rnd: random.Random, accounts: list[dict], customers: list[dict],
-                      as_of: date, n: int) -> list[dict]:
+def open_new_accounts(
+    rnd: random.Random, accounts: list[dict], customers: list[dict], as_of: date, n: int
+) -> list[dict]:
     """Mở thêm n TK tiền gửi trong ngày as_of (ngân hàng thật mở TK mới mỗi ngày).
 
     Không có hàm này thì mọi TK đều mở TRƯỚC ngày đầu tiên -> biểu đồ "TK mở mới" (Study Saving,
@@ -179,10 +285,18 @@ def open_new_accounts(rnd: random.Random, accounts: list[dict], customers: list[
         bal = round(rnd.lognormvariate(16, 1.5), -3)
         if cur == "USD":
             bal = round(bal / USD_RATE, 2)
-        a = {"account_id": str(NEW_ACCOUNT_ID_BASE + i), "customer_id": c["customer_id"],
-             "branchnbr": c["branchnbr"], "product_type": prod, "currencycd": cur,
-             "status": "ACTIVE", "open_date": as_of,
-             "close_date": None, "balance": bal, "int_rate": rnd.uniform(0.001, 0.075)}
+        a = {
+            "account_id": str(NEW_ACCOUNT_ID_BASE + i),
+            "customer_id": c["customer_id"],
+            "branchnbr": c["branchnbr"],
+            "product_type": prod,
+            "currencycd": cur,
+            "status": "ACTIVE",
+            "open_date": as_of,
+            "close_date": None,
+            "balance": bal,
+            "int_rate": rnd.uniform(0.001, 0.075),
+        }
         if prod in ("TD", "ISA"):
             t = TENORS[i % len(TENORS)]
             a["tenor_months"], a["int_rate"] = t, TENOR_RATE[t]
@@ -214,10 +328,19 @@ def snap_accounts(rnd: random.Random, accounts: list[dict]) -> tuple[list[list],
     for i, a in enumerate(accounts):
         if a["product_type"] != "LOAN" and a["balance"]:
             a["balance"] = round(a["balance"] * rnd.uniform(0.98, 1.025), 2)
-        r = [a["account_id"], a["customer_id"], a["branchnbr"], a["product_type"],
-             a["currencycd"], a["status"], mdy(a["open_date"]),
-             mdy(a["close_date"]) if a["close_date"] else "", f"{a['balance']:.2f}",
-             f"{a['int_rate']:.5f}", a.get("tenor_months", 0)]
+        r = [
+            a["account_id"],
+            a["customer_id"],
+            a["branchnbr"],
+            a["product_type"],
+            a["currencycd"],
+            a["status"],
+            mdy(a["open_date"]),
+            mdy(a["close_date"]) if a["close_date"] else "",
+            f"{a['balance']:.2f}",
+            f"{a['int_rate']:.5f}",
+            a.get("tenor_months", 0),
+        ]
         if hit(rnd):
             r[5] = rnd.choice(["active", "ACTV", "FROZEN"])  # trạng thái lạ (WARN)
         if hit(rnd, ERROR_RATE / 2):
@@ -232,12 +355,19 @@ def snap_accounts(rnd: random.Random, accounts: list[dict]) -> tuple[list[list],
 def _random_dpd(rnd: random.Random) -> int:
     # ~91% nhóm 1, NPL (nhóm 3-5) ~3%
     bucket = rnd.choices([0, 1, 2, 3, 4, 5], [85, 6, 6, 1.5, 1, 0.5])[0]
-    return [0, rnd.randint(1, 9), rnd.randint(10, 89), rnd.randint(90, 179),
-            rnd.randint(180, 359), rnd.randint(360, 1500)][bucket]
+    return [
+        0,
+        rnd.randint(1, 9),
+        rnd.randint(10, 89),
+        rnd.randint(90, 179),
+        rnd.randint(180, 359),
+        rnd.randint(360, 1500),
+    ][bucket]
 
 
-def base_loans(rnd: random.Random, n: int, customers: list[dict], as_of: date,
-               first_acct: int) -> tuple[list[dict], list[dict]]:
+def base_loans(
+    rnd: random.Random, n: int, customers: list[dict], as_of: date, first_acct: int
+) -> tuple[list[dict], list[dict]]:
     """Mỗi khoản vay có 1 tài khoản LOAN trong accounts (acctnbr = account_id)."""
     loans, loan_accounts = [], []
     for i in range(n):
@@ -248,22 +378,40 @@ def base_loans(rnd: random.Random, n: int, customers: list[dict], as_of: date,
         cur = "USD" if c["cust_type"] == "TC" and rnd.random() < 0.1 else "VND"
         bal = round(rnd.lognormvariate(19.5 if pr[5] == "CN" else 21, 1.2), -3)
         acct = str(first_acct + i)
-        loans.append({
-            "branch": next(b for b in BRANCHES if b[0] == c["branchnbr"]), "acctnbr": acct,
-            "customer_id": c["customer_id"], "product": pr, "currencycd": cur,
-            "int_rate": rnd.uniform(0.045, 0.16), "datestart": start,
-            "datemat": start + timedelta(days=dur * 30), "loan_dur": dur,
-            "balance": bal if cur == "VND" else round(bal / USD_RATE, 2),
-            "dpd": _random_dpd(rnd), "offnbr": str(6_000_000 + rnd.randint(0, 9999)),
-            "offname": person(rnd), "ftp_rate": rnd.uniform(0.03, 0.08),
-            "acctsiba": f"{c['province'][:3]}.{'DN' if pr[5] == 'TC' else 'CN'}."
-                        f"{rnd.randint(1, 999)}.{start:%d%m%y}",
-        })
-        loan_accounts.append({
-            "account_id": acct, "customer_id": c["customer_id"], "branchnbr": c["branchnbr"],
-            "product_type": "LOAN", "currencycd": cur, "status": "ACTIVE", "open_date": start,
-            "close_date": None, "balance": 0.0, "int_rate": loans[-1]["int_rate"],
-        })
+        loans.append(
+            {
+                "branch": next(b for b in BRANCHES if b[0] == c["branchnbr"]),
+                "acctnbr": acct,
+                "customer_id": c["customer_id"],
+                "product": pr,
+                "currencycd": cur,
+                "int_rate": rnd.uniform(0.045, 0.16),
+                "datestart": start,
+                "datemat": start + timedelta(days=dur * 30),
+                "loan_dur": dur,
+                "balance": bal if cur == "VND" else round(bal / USD_RATE, 2),
+                "dpd": _random_dpd(rnd),
+                "offnbr": str(6_000_000 + rnd.randint(0, 9999)),
+                "offname": person(rnd),
+                "ftp_rate": rnd.uniform(0.03, 0.08),
+                "acctsiba": f"{c['province'][:3]}.{'DN' if pr[5] == 'TC' else 'CN'}."
+                f"{rnd.randint(1, 999)}.{start:%d%m%y}",
+            }
+        )
+        loan_accounts.append(
+            {
+                "account_id": acct,
+                "customer_id": c["customer_id"],
+                "branchnbr": c["branchnbr"],
+                "product_type": "LOAN",
+                "currencycd": cur,
+                "status": "ACTIVE",
+                "open_date": start,
+                "close_date": None,
+                "balance": 0.0,
+                "int_rate": loans[-1]["int_rate"],
+            }
+        )
     return loans, loan_accounts
 
 
@@ -283,14 +431,40 @@ def snap_loans(rnd: random.Random, base: list[dict], as_of: date) -> list[list]:
         fx = USD_RATE if ln["currencycd"] == "USD" else 1
         br, pr, dpd = ln["branch"], ln["product"], ln["dpd"]
         grp = debt_group(dpd)
-        r = [mdy(as_of), br[1], br[0], br[2], ln["acctnbr"], ln["customer_id"], pr[5],
-             pr[1], pr[2], pr[0], pr[3], pr[4], ln["currencycd"], f"{ln['int_rate']:.5f}",
-             mdy(ln["datestart"]) + " 00:00:00", mdy(ln["datemat"]) + " 00:00:00",
-             ln["loan_dur"], f"{dudau:.2f}", f"{chovay:.2f}", f"{thuno:.2f}",
-             f"{-round(ducuoi * 0.008, 0):.2f}", f"{ducuoi:.2f}", f"{ducuoi * fx:.2f}",
-             dpd, grp, "Y" if dpd > 0 else "N", ln["offnbr"], ln["offname"],
-             f"{ln['ftp_rate']:.5f}", "NPFM" if grp >= 3 else "ACT", ln["acctsiba"],
-             mdy(as_of + timedelta(days=rnd.randint(1, 30)))]
+        r = [
+            mdy(as_of),
+            br[1],
+            br[0],
+            br[2],
+            ln["acctnbr"],
+            ln["customer_id"],
+            pr[5],
+            pr[1],
+            pr[2],
+            pr[0],
+            pr[3],
+            pr[4],
+            ln["currencycd"],
+            f"{ln['int_rate']:.5f}",
+            mdy(ln["datestart"]) + " 00:00:00",
+            mdy(ln["datemat"]) + " 00:00:00",
+            ln["loan_dur"],
+            f"{dudau:.2f}",
+            f"{chovay:.2f}",
+            f"{thuno:.2f}",
+            f"{-round(ducuoi * 0.008, 0):.2f}",
+            f"{ducuoi:.2f}",
+            f"{ducuoi * fx:.2f}",
+            dpd,
+            grp,
+            "Y" if dpd > 0 else "N",
+            ln["offnbr"],
+            ln["offname"],
+            f"{ln['ftp_rate']:.5f}",
+            "NPFM" if grp >= 3 else "ACT",
+            ln["acctsiba"],
+            mdy(as_of + timedelta(days=rnd.randint(1, 30))),
+        ]
         if hit(rnd):
             r[21] = f"{-abs(ducuoi):.2f}"  # dư nợ âm (FAIL)
         if hit(rnd):
@@ -317,15 +491,23 @@ def gen_transactions(rnd: random.Random, n: int, acc_ids: list[str], as_of: date
     for i in range(n):
         ts = day0 + timedelta(seconds=rnd.randint(0, 86399))
         amt = round(rnd.lognormvariate(14, 1.7), -3) or 1000.0
-        d = rnd.choice(DESC).format(k=rnd.randint(1, 60), r=f"PTH{rnd.randint(10**8, 10**9)}",
-                                    n=person(rnd))
-        t = {"txn_id": f"TXN{as_of:%Y%m%d}{i:09d}", "account_id": rnd.choice(acc_ids),
-             "txn_ts": ts.strftime("%Y-%m-%d %H:%M:%S"), "value_date": as_of.isoformat(),
-             "amount": amt, "dr_cr": rnd.choice(["D", "C"]), "currencycd": "VND",
-             "channel": rnd.choice(["TELLER", "ATM", "IB", "MB", "POS", "BATCH"]),
-             "txn_type": rnd.choice(["TRF", "CASH", "FEE", "INT", "LOANPMT"]),
-             "description": d[:182], "teller_user": f"USR{rnd.randint(1, 800):04d}",
-             "branchnbr": rnd.choice(BRANCHES)[0]}
+        d = rnd.choice(DESC).format(
+            k=rnd.randint(1, 60), r=f"PTH{rnd.randint(10**8, 10**9)}", n=person(rnd)
+        )
+        t = {
+            "txn_id": f"TXN{as_of:%Y%m%d}{i:09d}",
+            "account_id": rnd.choice(acc_ids),
+            "txn_ts": ts.strftime("%Y-%m-%d %H:%M:%S"),
+            "value_date": as_of.isoformat(),
+            "amount": amt,
+            "dr_cr": rnd.choice(["D", "C"]),
+            "currencycd": "VND",
+            "channel": rnd.choice(["TELLER", "ATM", "IB", "MB", "POS", "BATCH"]),
+            "txn_type": rnd.choice(["TRF", "CASH", "FEE", "INT", "LOANPMT"]),
+            "description": d[:182],
+            "teller_user": f"USR{rnd.randint(1, 800):04d}",
+            "branchnbr": rnd.choice(BRANCHES)[0],
+        }
         if hit(rnd):
             t["amount"] = rnd.choice([0.0, -amt])  # số tiền <= 0 (FAIL)
         if hit(rnd, ERROR_RATE / 2):

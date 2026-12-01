@@ -23,13 +23,18 @@ AS_OF = "2026-11-01"
 @pytest.fixture(scope="module")
 def gold(results):
     # silver.core_customers sau lần SCD2 đầu tiên: mọi bản ghi là bản hiện hành
-    cust = results["core_customers"].valid.withColumn("valid_from", F.lit(AS_OF).cast("date")) \
-        .withColumn("valid_to", F.lit(None).cast("date")).withColumn("is_current", F.lit(True))
+    cust = (
+        results["core_customers"]
+        .valid.withColumn("valid_from", F.lit(AS_OF).cast("date"))
+        .withColumn("valid_to", F.lit(None).cast("date"))
+        .withColumn("is_current", F.lit(True))
+    )
     g = {"dim_customer": build_dim_customer(cust)}
     g["dim_product"] = build_dim_product(results["ref_products"].valid)
     g["fact_loan"] = build_fact_loan_daily(results["loan_snapshots"].valid, g["dim_customer"])
-    g["fact_txn"] = build_fact_transaction(results["core_transactions"].valid,
-                                           results["core_accounts"].valid, g["dim_customer"])
+    g["fact_txn"] = build_fact_transaction(
+        results["core_transactions"].valid, results["core_accounts"].valid, g["dim_customer"]
+    )
     g["overdue"] = build_mart_loan_overdue_daily(g["fact_loan"], g["dim_product"])
     return g
 
@@ -57,29 +62,41 @@ def test_fact_loan_links_customer_version(gold):
 def test_fact_transaction_signed_amount(results, gold):
     f = gold["fact_txn"]
     assert f.count() == results["core_transactions"].valid.count()
-    assert f.filter("(dr_cr = 'D' AND signed_amount >= 0) OR "
-                    "(dr_cr = 'C' AND signed_amount <= 0)").count() == 0
+    assert (
+        f.filter(
+            "(dr_cr = 'D' AND signed_amount >= 0) OR (dr_cr = 'C' AND signed_amount <= 0)"
+        ).count()
+        == 0
+    )
 
 
 def test_mart_overdue_reconciles_with_fact(gold):
     tot = gold["fact_loan"].agg(F.sum("balance_vnd")).first()[0]
-    mart = gold["overdue"].agg(F.sum("portfolio_balance"), F.sum("overdue_balance"),
-                               F.sum("npl_balance")).first()
+    mart = (
+        gold["overdue"]
+        .agg(F.sum("portfolio_balance"), F.sum("overdue_balance"), F.sum("npl_balance"))
+        .first()
+    )
     assert mart[0] == tot
-    assert 0 < mart[2] <= mart[1] <= mart[0]   # NPL ⊂ quá hạn ⊂ toàn danh mục
+    assert 0 < mart[2] <= mart[1] <= mart[0]  # NPL ⊂ quá hạn ⊂ toàn danh mục
 
 
 def test_mart_npl_daily_comparisons(spark):
-    rows = [(date(2025, 12, 31), 1000, 100, 50), (date(2026, 10, 30), 1000, 100, 20),
-            (date(2026, 11, 2), 1000, 100, 30), (date(2026, 11, 3), 1000, 100, 40)]
+    rows = [
+        (date(2025, 12, 31), 1000, 100, 50),
+        (date(2026, 10, 30), 1000, 100, 20),
+        (date(2026, 11, 2), 1000, 100, 30),
+        (date(2026, 11, 3), 1000, 100, 40),
+    ]
     m = spark.createDataFrame(
-        rows, "as_of_date date, portfolio_balance long, overdue_balance long, npl_balance long")
+        rows, "as_of_date date, portfolio_balance long, overdue_balance long, npl_balance long"
+    )
     r = {x.as_of_date: x for x in build_mart_npl_daily(m).collect()}
     d = r[date(2026, 11, 3)]
     assert d.npl_ratio == 0.04
-    assert d.npl_ratio_d1 == 0.03     # 02/11
-    assert d.npl_ratio_m1 == 0.02     # cuối tháng 10 không có file -> ngày gần nhất 30/10
-    assert d.npl_ratio_y1 == 0.05     # 31/12/2025
+    assert d.npl_ratio_d1 == 0.03  # 02/11
+    assert d.npl_ratio_m1 == 0.02  # cuối tháng 10 không có file -> ngày gần nhất 30/10
+    assert d.npl_ratio_y1 == 0.05  # 31/12/2025
     assert r[date(2025, 12, 31)].npl_ratio_d1 is None
 
 
@@ -91,8 +108,13 @@ def test_mart_deposit_excludes_loans(results):
 
 
 def test_customer_360(results, gold):
-    m = build_mart_customer_360(gold["dim_customer"], gold["fact_loan"],
-                                results["core_accounts"].valid, gold["fact_txn"], AS_OF)
+    m = build_mart_customer_360(
+        gold["dim_customer"],
+        gold["fact_loan"],
+        results["core_accounts"].valid,
+        gold["fact_txn"],
+        AS_OF,
+    )
     assert m.count() == gold["dim_customer"].count()
     assert m.groupBy("customer_id").count().filter("count > 1").count() == 0
     assert m.filter("loan_count > 0").count() > 0

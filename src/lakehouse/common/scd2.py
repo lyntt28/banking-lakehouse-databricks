@@ -31,7 +31,10 @@ def add_row_hash(df: DataFrame, tracked_cols: list[str]) -> DataFrame:
 
 
 def build_scd2_staging(
-    incoming: DataFrame, current: DataFrame, key: str, tracked_cols: list[str],
+    incoming: DataFrame,
+    current: DataFrame,
+    key: str,
+    tracked_cols: list[str],
     effective_date: str | None = None,
 ) -> DataFrame:
     """incoming: dữ liệu mới (mỗi key 1 dòng). current: bản ghi is_current = TRUE của bảng đích.
@@ -39,10 +42,10 @@ def build_scd2_staging(
     Cột _action: 'close' (đóng bản cũ), 'insert' (chèn bản mới), 'correct' (sửa tại chỗ bản
     đã bắt đầu đúng effective_date)."""
     inc = add_row_hash(incoming, tracked_cols)
-    vf = (F.col("valid_from") if "valid_from" in current.columns
-          else F.lit(None).cast("date"))
-    cur = current.select(F.col(key).alias("_cur_key"), F.col("row_hash").alias("_cur_hash"),
-                         vf.alias("_cur_from"))
+    vf = F.col("valid_from") if "valid_from" in current.columns else F.lit(None).cast("date")
+    cur = current.select(
+        F.col(key).alias("_cur_key"), F.col("row_hash").alias("_cur_hash"), vf.alias("_cur_from")
+    )
 
     joined = inc.join(cur, inc[key] == cur["_cur_key"], "left")
     new_rows = joined.filter(F.col("_cur_key").isNull())
@@ -52,7 +55,8 @@ def build_scd2_staging(
 
     if effective_date:
         same_day = F.coalesce(
-            F.col("_cur_from") == F.lit(check_date(effective_date)).cast("date"), F.lit(False))
+            F.col("_cur_from") == F.lit(check_date(effective_date)).cast("date"), F.lit(False)
+        )
     else:
         same_day = F.lit(False)
     correct = changed.filter(same_day)
@@ -61,8 +65,9 @@ def build_scd2_staging(
     cols = inc.columns
     key_type = inc.schema[key].dataType
     fix = correct.select(F.col(key).alias("merge_key"), F.lit("correct").alias("_action"), *cols)
-    close_old = changed.select(F.col(key).alias("merge_key"), F.lit("close").alias("_action"),
-                               *cols)
+    close_old = changed.select(
+        F.col(key).alias("merge_key"), F.lit("close").alias("_action"), *cols
+    )
     insert_new = changed.unionByName(new_rows).select(
         F.lit(None).cast(key_type).alias("merge_key"), F.lit("insert").alias("_action"), *cols
     )

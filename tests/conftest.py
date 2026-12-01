@@ -22,8 +22,9 @@ def spark(tmp_path_factory):
         .config("spark.driver.memory", "4g")  # integration: 2g bị OOM ở test cuối
         # Delta Lake local: test MERGE / SCD2 / replaceWhere như trên Databricks
         .config("spark.sql.extensions", "io.delta.sql.DeltaSparkSessionExtension")
-        .config("spark.sql.catalog.spark_catalog",
-                "org.apache.spark.sql.delta.catalog.DeltaCatalog")
+        .config(
+            "spark.sql.catalog.spark_catalog", "org.apache.spark.sql.delta.catalog.DeltaCatalog"
+        )
         .config("spark.sql.warehouse.dir", str(warehouse))
         # như serverless (ANSI bật mặc định): chia cho 0 / cast sai kiểu là LỖI, không ra NULL.
         # Không bật -> test xanh mà job thật lỗi (đã gặp: DIVIDE_BY_ZERO ở job ML)
@@ -35,8 +36,7 @@ def spark(tmp_path_factory):
 
 
 # ---- dữ liệu mẫu 1 ngày đi qua Bronze -> Silver (dùng chung cho test_silver / test_gold)
-SMALL_SIZES = dict(customers=600, accounts=800, loans=400, txns_per_day=1500,
-                   card_txns_per_day=50)
+SMALL_SIZES = dict(customers=600, accounts=800, loans=400, txns_per_day=1500, card_txns_per_day=50)
 
 
 @pytest.fixture(scope="session")
@@ -70,7 +70,7 @@ def results(bronze):
     from lakehouse.transforms.silver import ORDER, TABLES, prepare_silver
 
     out = {}
-    for t in ORDER:   # bảng tham chiếu chạy trước bảng có khóa ngoại
+    for t in ORDER:  # bảng tham chiếu chạy trước bảng có khóa ngoại
         spec = TABLES[t]
         ref = None
         if spec.fk:

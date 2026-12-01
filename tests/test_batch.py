@@ -32,17 +32,17 @@ def test_pending_dates_does_not_skip_a_day_without_files():
 
 
 def test_pending_dates_respects_holidays():
-    assert pending_dates(["2026-11-24", "2026-11-26"], None,
-                         holidays=frozenset({"2026-11-25"})) == ["2026-11-24", "2026-11-26"]
-    assert business_dates("2026-11-30", "2026-12-02") == ["2026-11-30", "2026-12-01",
-                                                         "2026-12-02"]
+    assert pending_dates(
+        ["2026-11-24", "2026-11-26"], None, holidays=frozenset({"2026-11-25"})
+    ) == ["2026-11-24", "2026-11-26"]
+    assert business_dates("2026-11-30", "2026-12-02") == ["2026-11-30", "2026-12-01", "2026-12-02"]
 
 
 def test_missing_required_file_is_detected():
     counts = {t: 10 for t in ORDER}
     assert missing_tables(counts, ORDER) == []
     counts["core_transactions"] = 0
-    counts["ref_branches"] = 0              # bảng tham chiếu: không gửi hằng ngày -> bỏ qua
+    counts["ref_branches"] = 0  # bảng tham chiếu: không gửi hằng ngày -> bỏ qua
     assert missing_tables(counts, ORDER) == ["core_transactions"]
     assert "ref_targets" not in required_tables(ORDER)
 
@@ -64,9 +64,11 @@ def test_freshness_gate():
 
 def test_corrected_days_detects_files_loaded_after_silver_success():
     done = {"2026-11-24": "2026-11-25 01:00", "2026-11-25": "2026-11-26 01:00"}
-    loaded = {"2026-11-24": "2026-11-25 00:30",     # nạp trước Silver -> bình thường
-              "2026-11-25": "2026-11-26 09:00",     # file sửa nạp sau Silver -> correction
-              "2026-11-26": "2026-11-27 00:30"}     # chưa có Silver -> ngày mới, không phải sửa
+    loaded = {
+        "2026-11-24": "2026-11-25 00:30",  # nạp trước Silver -> bình thường
+        "2026-11-25": "2026-11-26 09:00",  # file sửa nạp sau Silver -> correction
+        "2026-11-26": "2026-11-27 00:30",
+    }  # chưa có Silver -> ngày mới, không phải sửa
     assert corrected_days(loaded, done) == ["2026-11-25"]
     assert corrected_days(loaded, {}) == []
 
@@ -85,14 +87,18 @@ def test_history_month_ends_do_not_require_mid_month_days():
     # trong giai đoạn hằng ngày vẫn bắt được ngày thiếu
     assert pending_dates(hist + ["2026-02-01", "2026-02-03"], "2026-01-31") == daily
     # chỉ định rõ ngày bắt đầu hằng ngày
-    assert pending_dates(["2026-01-31", "2026-02-02"], None, daily_from="2026-02-01") == \
-        ["2026-01-31", "2026-02-01", "2026-02-02"]
+    assert pending_dates(["2026-01-31", "2026-02-02"], None, daily_from="2026-02-01") == [
+        "2026-01-31",
+        "2026-02-01",
+        "2026-02-02",
+    ]
 
 
 def test_expected_until_detects_today_without_any_file():
     # file mới nhất là 25/11, sáng 27/11 phải có file 26/11 -> 26/11 nằm trong danh sách chờ
-    assert pending_dates(["2026-11-24", "2026-11-25"], "2026-11-25",
-                         expected_until="2026-11-26") == ["2026-11-26"]
+    assert pending_dates(
+        ["2026-11-24", "2026-11-25"], "2026-11-25", expected_until="2026-11-26"
+    ) == ["2026-11-26"]
     assert pending_dates(["2026-11-24", "2026-11-25"], "2026-11-25") == []
     assert pending_dates(["2026-11-26"], "2026-11-26", expected_until="2026-11-26") == []
 
@@ -114,7 +120,7 @@ def test_gold_gap_detected():
 
     from lakehouse.pipelines.daily import GoldGap, assert_no_gold_gap
 
-    assert_no_gold_gap(["2026-11-03"], "2026-11-03")   # chỉ nợ ngày mới nhất: OK
+    assert_no_gold_gap(["2026-11-03"], "2026-11-03")  # chỉ nợ ngày mới nhất: OK
     with pytest.raises(GoldGap, match="2026-11-02"):
         assert_no_gold_gap(["2026-11-02", "2026-11-03"], "2026-11-03")
 
@@ -129,10 +135,10 @@ def _daily_with_state(monkeypatch, *, silver_wm, corrections, gold_missing):
     monkeypatch.setattr(daily, "_plan", lambda spark, cfg, wm: [])
     monkeypatch.setattr(daily, "find_corrections", lambda spark, cfg: corrections)
     monkeypatch.setattr(daily, "gold_missing_days", lambda spark, catalog: gold_missing)
-    monkeypatch.setattr(daily.silver, "run",
-                        lambda spark, cfg: calls.append(("silver", cfg.as_of_date)) or [1])
-    monkeypatch.setattr(daily, "_gold",
-                        lambda spark, cfg, d: calls.append(("gold", d)) or [d])
+    monkeypatch.setattr(
+        daily.silver, "run", lambda spark, cfg: calls.append(("silver", cfg.as_of_date)) or [1]
+    )
+    monkeypatch.setattr(daily, "_gold", lambda spark, cfg, d: calls.append(("gold", d)) or [d])
     return daily, calls
 
 
@@ -141,18 +147,23 @@ def test_gold_gap_blocks_correction_run(monkeypatch):
     GIỮA -> phải dừng GoldGap, không chạy correction rồi âm thầm bỏ qua ngày thiếu."""
     from lakehouse.pipelines.silver import SilverConfig
 
-    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03",
-                                     corrections=["2026-11-03"], gold_missing=["2026-11-01"])
+    daily, calls = _daily_with_state(
+        monkeypatch, silver_wm="2026-11-03", corrections=["2026-11-03"], gold_missing=["2026-11-01"]
+    )
     with pytest.raises(daily.GoldGap, match="2026-11-01"):
         daily._run(None, SilverConfig(catalog="c"))
-    assert calls == []          # dừng trước khi ghi gì
+    assert calls == []  # dừng trước khi ghi gì
 
 
 def test_gold_gap_blocks_recovery_run(monkeypatch):
     from lakehouse.pipelines.silver import SilverConfig
 
-    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03", corrections=[],
-                                     gold_missing=["2026-11-02", "2026-11-03"])
+    daily, calls = _daily_with_state(
+        monkeypatch,
+        silver_wm="2026-11-03",
+        corrections=[],
+        gold_missing=["2026-11-02", "2026-11-03"],
+    )
     with pytest.raises(daily.GoldGap, match="2026-11-02"):
         daily._run(None, SilverConfig(catalog="c"))
     assert calls == []
@@ -161,8 +172,9 @@ def test_gold_gap_blocks_recovery_run(monkeypatch):
 def test_recovery_rebuilds_only_latest_missing_day(monkeypatch):
     from lakehouse.pipelines.silver import SilverConfig
 
-    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03", corrections=[],
-                                     gold_missing=["2026-11-03"])
+    daily, calls = _daily_with_state(
+        monkeypatch, silver_wm="2026-11-03", corrections=[], gold_missing=["2026-11-03"]
+    )
     assert daily._run(None, SilverConfig(catalog="c")) == ["2026-11-03"]
     assert calls == [("gold", "2026-11-03")]
 
@@ -170,8 +182,9 @@ def test_recovery_rebuilds_only_latest_missing_day(monkeypatch):
 def test_correction_reruns_silver_then_gold(monkeypatch):
     from lakehouse.pipelines.silver import SilverConfig
 
-    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03",
-                                     corrections=["2026-11-03"], gold_missing=[])
+    daily, calls = _daily_with_state(
+        monkeypatch, silver_wm="2026-11-03", corrections=["2026-11-03"], gold_missing=[]
+    )
     assert daily._run(None, SilverConfig(catalog="c")) == ["2026-11-03"]
     assert calls == [("silver", "2026-11-03"), ("gold", "2026-11-03")]
 
@@ -183,13 +196,19 @@ def test_gold_missing_days_finds_gap_between_published_days(spark):
 
     spark.sql("DROP SCHEMA IF EXISTS ops CASCADE")
     spark.sql("CREATE SCHEMA ops")
-    rows = [(d, layer, f"{layer}-{d}", "SUCCESS")
-            for d in ("2026-11-01", "2026-11-02", "2026-11-03") for layer in ("silver", "gold")
-            if not (layer == "gold" and d == "2026-11-02")]
+    rows = [
+        (d, layer, f"{layer}-{d}", "SUCCESS")
+        for d in ("2026-11-01", "2026-11-02", "2026-11-03")
+        for layer in ("silver", "gold")
+        if not (layer == "gold" and d == "2026-11-02")
+    ]
     rows.append(("2026-11-02", "gold", "gold-failed", "FAILED"))
-    (spark.createDataFrame(rows, "as_of_date string, layer string, run_id string, status string")
-     .selectExpr("CAST(as_of_date AS DATE) AS as_of_date", "layer", "run_id", "status")
-     .write.format("delta").saveAsTable("ops.pipeline_runs"))
+    (
+        spark.createDataFrame(rows, "as_of_date string, layer string, run_id string, status string")
+        .selectExpr("CAST(as_of_date AS DATE) AS as_of_date", "layer", "run_id", "status")
+        .write.format("delta")
+        .saveAsTable("ops.pipeline_runs")
+    )
     try:
         assert gold_missing_days(spark, "") == ["2026-11-02"]
     finally:
@@ -201,12 +220,14 @@ def test_correction_waiting_does_not_build_gold(monkeypatch):
     Silver cũ, dừng lần chạy."""
     from lakehouse.pipelines.silver import SilverConfig
 
-    daily, calls = _daily_with_state(monkeypatch, silver_wm="2026-11-03",
-                                     corrections=["2026-11-03"], gold_missing=[])
-    monkeypatch.setattr(daily.silver, "run",
-                        lambda spark, cfg: calls.append(("silver", cfg.as_of_date)) and [])
+    daily, calls = _daily_with_state(
+        monkeypatch, silver_wm="2026-11-03", corrections=["2026-11-03"], gold_missing=[]
+    )
+    monkeypatch.setattr(
+        daily.silver, "run", lambda spark, cfg: calls.append(("silver", cfg.as_of_date)) and []
+    )
     assert daily._run(None, SilverConfig(catalog="c")) == []
-    assert calls == [("silver", "2026-11-03")]          # không có ("gold", ...)
+    assert calls == [("silver", "2026-11-03")]  # không có ("gold", ...)
 
 
 def test_retry_only_infrastructure_errors():
@@ -221,8 +242,7 @@ def test_retry_only_infrastructure_errors():
             raise OSError("storage timeout")
         return ["2026-11-03"]
 
-    assert daily.run_with_retries(flaky, attempts=2, wait_s=5, sleep=waits.append) == \
-        ["2026-11-03"]
+    assert daily.run_with_retries(flaky, attempts=2, wait_s=5, sleep=waits.append) == ["2026-11-03"]
     assert waits == [5]
 
     def dq_fail():
@@ -232,7 +252,7 @@ def test_retry_only_infrastructure_errors():
     attempts.clear()
     with pytest.raises(DQGateFailed):
         daily.run_with_retries(dq_fail, attempts=3, wait_s=5, sleep=waits.append)
-    assert len(attempts) == 1                                # lỗi nghiệp vụ: không thử lại
+    assert len(attempts) == 1  # lỗi nghiệp vụ: không thử lại
 
     def always_down():
         raise OSError("down")

@@ -45,6 +45,7 @@ if reset:
 # COMMAND ----------
 
 # Silver + Gold xen kẽ từng ngày (bắt buộc: Silver snapshot là MERGE, xem lakehouse/pipelines/daily.py)
-dbutils.notebook.run("../02_silver/00_daily_silver_gold", 14400,
-                     {"catalog": catalog, "as_of_date": ""})
+dbutils.notebook.run(
+    "../02_silver/00_daily_silver_gold", 14400, {"catalog": catalog, "as_of_date": ""}
+)
 display(spark.table(f"{catalog}.ops.pipeline_runs").orderBy("as_of_date", "layer", "started_at"))

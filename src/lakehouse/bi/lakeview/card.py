@@ -18,22 +18,33 @@ from lakehouse.bi.lakeview.core import (
 )
 
 # ============================================================ 1. CARD BUSINESS
-CARD_COLORS = {   # hệ màu thống nhất (core: GREEN / ORANGE / BLUE...)
-    "kpi": [INK, GREEN, ORANGE, BLUE_D, BLUE],   # màu số 5 thẻ KPI
-    "digital": GREEN, "branches": BLUE, "total": GREY,
-    "new_issuance": GREEN, "termination": GREY,
-    "base": GREEN, "using": BLUE, "balance": GREEN, "revolving": ORANGE,
-    "volume": GREEN, "ticket": ORANGE, "risk": INK,
-    "sector": {"Purchasing": BLUE, "Installment": ORANGE, "Cash Advance": LEAF,
-               "Flexi": GREY},
+CARD_COLORS = {  # hệ màu thống nhất (core: GREEN / ORANGE / BLUE...)
+    "kpi": [INK, GREEN, ORANGE, BLUE_D, BLUE],  # màu số 5 thẻ KPI
+    "digital": GREEN,
+    "branches": BLUE,
+    "total": GREY,
+    "new_issuance": GREEN,
+    "termination": GREY,
+    "base": GREEN,
+    "using": BLUE,
+    "balance": GREEN,
+    "revolving": ORANGE,
+    "volume": GREEN,
+    "ticket": ORANGE,
+    "risk": INK,
+    "sector": {"Purchasing": BLUE, "Installment": ORANGE, "Cash Advance": LEAF, "Flexi": GREY},
     "location": {"Domestic": BLUE, "X-Border": ORANGE},
     "channel": {"POS (Offline)": BLUE, "Online": ORANGE},
 }
 
 
-KPI_CODES = [("new_acquisition", "NEW_ACQ", "flow"), ("customer_base", "CUSTOMER_BASE", "stock"),
-             ("using_customer", "USING", "month"), ("sales_volume", "SALES_VOLUME", "flow"),
-             ("balance", "BALANCE", "stock")]
+KPI_CODES = [
+    ("new_acquisition", "NEW_ACQ", "flow"),
+    ("customer_base", "CUSTOMER_BASE", "stock"),
+    ("using_customer", "USING", "month"),
+    ("sales_volume", "SALES_VOLUME", "flow"),
+    ("balance", "BALANCE", "stock"),
+]
 
 
 def card_sql(catalog: str) -> dict[str, str]:
@@ -46,8 +57,11 @@ def card_sql(catalog: str) -> dict[str, str]:
     (như API gốc, KHÔNG phải YoY cùng kỳ). Tỷ lệ rủi ro so sánh bằng điểm % (pp).
     Chỉ tiêu: cùng loại KH với số thực hiện (mã CARD_<KPI>_CN / _TC)."""
     G, S = _q(catalog, "gold_serving"), _q(catalog, "silver")
-    CAL, M, D = (f"{G}.card_report_calendar", f"{G}.card_mart_kpi_monthly",
-                 f"{G}.card_mart_kpi_daily")
+    CAL, M, D = (
+        f"{G}.card_report_calendar",
+        f"{G}.card_mart_kpi_monthly",
+        f"{G}.card_mart_kpi_daily",
+    )
     ct = "CASE :customer_type WHEN 'consumer' THEN 'CN' ELSE 'TC' END"
     cust = f"(:customer_type = 'all' OR f.cust_type = {ct})"
     cur = f"""
@@ -64,7 +78,9 @@ WITH cur AS (
     def flow(c: str, flag: str = "flow_complete") -> str:
         return f"CASE WHEN bool_and(f.{flag}) THEN sum(f.{c}) END"
 
-    month = cur + f"""
+    month = (
+        cur
+        + f"""
 , m AS (
   SELECT f.year_month, max(f.snapshot_date) AS snapshot_date,
          {flow("new_members")} AS new_m, {flow("closed_members")} AS closed_m,
@@ -83,6 +99,7 @@ WITH cur AS (
   GROUP BY f.year_month),
 six AS (SELECT m.* FROM m CROSS JOIN cur
         WHERE m.year_month > date_format(add_months(cur.d, -6), 'yyyy-MM'))"""
+    )
     k = "/ cur.usd / 1000"
     tg_cols = ",\n".join(
         f"  sum(CASE WHEN t.code = 'CARD_{code}' AND t.period_type = 'MONTH' "
@@ -90,14 +107,22 @@ six AS (SELECT m.* FROM m CROSS JOIN cur
         f" AS {col}_tm,\n"
         f"  sum(CASE WHEN t.code = 'CARD_{code}' AND t.period_type = 'YEAR' "
         f"THEN t.target_value END)"
-        f" AS {col}_ty" for col, code, _ in KPI_CODES)
+        f" AS {col}_ty"
+        for col, code, _ in KPI_CODES
+    )
     mix_rows = {
-        "sector": [("Purchasing", "purchase"), ("Installment", "installment"),
-                   ("Cash Advance", "cash"), ("Flexi", "flexi")],
+        "sector": [
+            ("Purchasing", "purchase"),
+            ("Installment", "installment"),
+            ("Cash Advance", "cash"),
+            ("Flexi", "flexi"),
+        ],
         "location": [("Domestic", "domestic"), ("X-Border", "xborder")],
-        "channel": [("POS (Offline)", "pos"), ("Online", "online")]}
+        "channel": [("POS (Offline)", "pos"), ("Online", "online")],
+    }
     out = {
-        "card_kpi": month + f"""
+        "card_kpi": month
+        + f"""
 SELECT cur.d AS report_date, m.new_m AS new_acquisition, m.eop AS customer_base,
        m.usg AS using_customer, m.spend {k} AS sales_volume_k_usd, m.bal {k} AS balance_k_usd,
        m.dpd1 / nullif(m.bal, 0) * 100 AS dpd_1p, m.dpd10 / nullif(m.bal, 0) * 100 AS dpd_10p,
@@ -116,7 +141,8 @@ LEFT JOIN (
          sum(f.npl_90p_balance) / nullif(sum(f.balance), 0) * 100 AS npl_prev
   FROM {D} f JOIN cur c2 ON f.as_of_date = c2.previous_date WHERE {cust}) p ON true""",
         # % thay đổi tương đối (số) + % hoàn thành chỉ tiêu; thiếu dữ liệu -> NULL
-        "card_kpi_compare": month + f"""
+        "card_kpi_compare": month
+        + f"""
 , t AS (SELECT substr(f.metric_code, 1, length(f.metric_code) - 3) AS code, f.period_type,
                f.target_value
         FROM {S}.ref_targets f CROSS JOIN cur
@@ -156,7 +182,8 @@ SELECT 4, '% of Year Target',
        round(c.bal / nullif(tg.balance_ty, 0) * 100, 1)
 FROM tg LEFT JOIN c ON true
 ORDER BY 1""",
-        "card_new_acq": cur + f"""
+        "card_new_acq": cur
+        + f"""
 SELECT f.year_month AS month,
        CASE f.acquisition_channel WHEN 'DIGITAL' THEN 'Digital' ELSE 'Branches' END
            AS channel,
@@ -164,25 +191,31 @@ SELECT f.year_month AS month,
 FROM {M} f JOIN cur ON f.as_of_date = cur.d
 WHERE {cust} AND f.year_month > date_format(add_months(cur.d, -6), 'yyyy-MM')
 GROUP BY 1, 2""",
-        "card_in_out": month + """
+        "card_in_out": month
+        + """
 SELECT year_month AS month, 'New Issuance' AS series, new_m AS cards FROM six
 UNION ALL SELECT year_month, 'Termination', closed_m FROM six""",
-        "card_base_using": month + """
+        "card_base_using": month
+        + """
 SELECT year_month AS month, 'Customer Base' AS series, eop AS members FROM six
 UNION ALL SELECT year_month, 'Using Mem', usg FROM six""",
         # 2 cột riêng (Revolving là 1 phần của Balance -> KHÔNG xếp chồng)
-        "card_balance": month + f"""
+        "card_balance": month
+        + f"""
 SELECT six.year_month AS month, 'Balance' AS series, six.bal {k} AS k_usd
 FROM six CROSS JOIN cur
 UNION ALL SELECT six.year_month, 'Revolving', six.rev {k} FROM six CROSS JOIN cur""",
-        "card_volume": month + f"""
+        "card_volume": month
+        + f"""
 SELECT six.year_month AS month, six.spend {k} AS k_usd FROM six CROSS JOIN cur""",
         # chi tiêu / thẻ hiện hữu (EOP), như API gốc
-        "card_ticket": month + """
+        "card_ticket": month
+        + """
 SELECT six.year_month AS month, six.spend / cur.usd / nullif(six.eop, 0) AS spend_per_member
 FROM six CROSS JOIN cur""",
         # điểm % so với ngày trước / cuối tháng trước, trên mart ngày (đúng 3 ngày)
-        "card_risk_compare": cur + f"""
+        "card_risk_compare": cur
+        + f"""
 , rt AS (SELECT f.as_of_date, sum(f.dpd_1p_balance) / nullif(sum(f.balance), 0) * 100 AS r1,
                 sum(f.dpd_10p_balance) / nullif(sum(f.balance), 0) * 100 AS r10,
                 sum(f.dpd_30p_balance) / nullif(sum(f.balance), 0) * 100 AS r30,
@@ -204,49 +237,81 @@ SELECT explode(array('consumer', 'corporate', 'all')) AS customer_type""",
     }
     for donut, rows in mix_rows.items():
         pairs = ", ".join(f"'{label}', m.{col}" for label, col in rows)
-        out[f"card_mix_{donut}"] = month + f"""
+        out[f"card_mix_{donut}"] = (
+            month
+            + f"""
 SELECT stack({len(rows)}, {pairs}) AS (slice, amount)
 FROM m CROSS JOIN cur WHERE m.year_month = cur.cm"""
-    piv = ", ".join(f"max(CASE WHEN line = {ln} THEN {col} END) AS {col}_{ln}"
-                    for col, _, _ in KPI_CODES for ln in (1, 2, 3, 4))
+        )
+    piv = ", ".join(
+        f"max(CASE WHEN line = {ln} THEN {col} END) AS {col}_{ln}"
+        for col, _, _ in KPI_CODES
+        for ln in (1, 2, 3, 4)
+    )
     value_col = {"sales_volume": "sales_volume_k_usd", "balance": "balance_k_usd"}
 
     def note(col: str, ln: int, what: str) -> str:
-        return (f"coalesce(concat(format_number(c.{col}_{ln}, 0), '% of {what}'), "
-                f"'{what}: N/A')")
+        return f"coalesce(concat(format_number(c.{col}_{ln}, 0), '% of {what}'), '{what}: N/A')"
 
     out["card_kpi_cards"] = kpi_cards_sql(
         {"k": out["card_kpi"], "c": f"SELECT {piv} FROM ({out['card_kpi_compare']})"},
-        [{"kpi": lit(col), "title": lit(title), "value": f"k.{value_col.get(col, col)}",
-          "value_fmt": lit(",.0f"), "cmp1": f"c.{col}_1", "cmp1_label": lit("MoM"),
-          "cmp2": f"c.{col}_2", "cmp2_label": lit("vs YE"), "cmp_unit": lit("%"),
-          "cmp_fmt": lit(",.1f"), "note1": note(col, 3, "Month Target"),
-          "note2": note(col, 4, "Year Target")}
-         for (col, _, _), title in zip(KPI_CODES, ["New Acquisition", "Customer Base",
-                                                   "Using Customer", "Sales Volume (K USD)",
-                                                   "Balance (K USD)"], strict=True)])
+        [
+            {
+                "kpi": lit(col),
+                "title": lit(title),
+                "value": f"k.{value_col.get(col, col)}",
+                "value_fmt": lit(",.0f"),
+                "cmp1": f"c.{col}_1",
+                "cmp1_label": lit("MoM"),
+                "cmp2": f"c.{col}_2",
+                "cmp2_label": lit("vs YE"),
+                "cmp_unit": lit("%"),
+                "cmp_fmt": lit(",.1f"),
+                "note1": note(col, 3, "Month Target"),
+                "note2": note(col, 4, "Year Target"),
+            }
+            for (col, _, _), title in zip(
+                KPI_CODES,
+                [
+                    "New Acquisition",
+                    "Customer Base",
+                    "Using Customer",
+                    "Sales Volume (K USD)",
+                    "Balance (K USD)",
+                ],
+                strict=True,
+            )
+        ],
+    )
     return out
 
 
 def card_dashboard(catalog: str) -> dict:
     d = Dash("card_business", "Card Business Dashboard")
-    d.glossy_style()   # cùng phong cách Overdue (core.Dash.glossy_style)
+    d.glossy_style()  # cùng phong cách Overdue (core.Dash.glossy_style)
     d.param("report_date", "Report date", "DATE", "now/d")
     d.param("customer_type", "Customer type", "STRING", "consumer")
     sql = card_sql(catalog)
     rc = ["report_date", "customer_type"]
-    titles = {"card_kpi": "Overview KPI",
-              "card_kpi_compare": "Overview KPI vs last month / year-end / target",
-              "card_new_acq": "New Acquisition by channel", "card_in_out": "In & Out",
-              "card_base_using": "Customer Base & Using Mem", "card_balance": "Balance (K USD)",
-              "card_volume": "Sales Volume (K USD)", "card_ticket": "Spend per Member (USD)",
-              "card_mix_sector": "Spend by sector", "card_mix_location": "Spend by location",
-              "card_mix_channel": "Spend by channel",
-              "card_risk_compare": "Delinquency vs last day / month (pp)",
-              "card_kpi_cards": "KPI cards (Custom Viz)"}
+    titles = {
+        "card_kpi": "Overview KPI",
+        "card_kpi_compare": "Overview KPI vs last month / year-end / target",
+        "card_new_acq": "New Acquisition by channel",
+        "card_in_out": "In & Out",
+        "card_base_using": "Customer Base & Using Mem",
+        "card_balance": "Balance (K USD)",
+        "card_volume": "Sales Volume (K USD)",
+        "card_ticket": "Spend per Member (USD)",
+        "card_mix_sector": "Spend by sector",
+        "card_mix_location": "Spend by location",
+        "card_mix_channel": "Spend by channel",
+        "card_risk_compare": "Delinquency vs last day / month (pp)",
+        "card_kpi_cards": "KPI cards (Custom Viz)",
+    }
     ds = {n: d.dataset(n, t, sql[n], rc) for n, t in titles.items()}
-    ds_ct = d.dataset("card_customer_types", "Customer type options",
-                      sql["card_customer_types"], [])
+    ds_ct = d.dataset(
+        "card_customer_types", "Customer type options", sql["card_customer_types"], []
+    )
 
     c = CARD_COLORS
     # Bố cục theo card_dashboard_final.html: header + bộ lọc, Overview (5 thẻ KPI + dòng so
@@ -256,41 +321,113 @@ def card_dashboard(catalog: str) -> dict:
     d.text("### 🟧 Overview", 0, 2)
     # Thẻ KPI (Custom Viz): giá trị + MoM / vs YE xanh-đỏ + 2 dòng % chỉ tiêu (như bản gốc)
     # 5 thẻ trong 1 widget rộng 6 cột -> chia đều cả bề ngang
-    d.custom_viz(ds["card_kpi_cards"], "", vega.kpi_row([
-        vega.kpi_card(kpi, c["kpi"][i], n_cmp=2, center_head=True, center_notes=True)
-        for i, kpi in enumerate(["new_acquisition", "customer_base", "using_customer",
-                                 "sales_volume", "balance"])]), 0, 3, 6, 4)
+    d.custom_viz(
+        ds["card_kpi_cards"],
+        "",
+        vega.kpi_row(
+            [
+                vega.kpi_card(kpi, c["kpi"][i], n_cmp=2, center_head=True, center_notes=True)
+                for i, kpi in enumerate(
+                    [
+                        "new_acquisition",
+                        "customer_base",
+                        "using_customer",
+                        "sales_volume",
+                        "balance",
+                    ]
+                )
+            ]
+        ),
+        0,
+        3,
+        6,
+        4,
+    )
 
-    y = 7   # (đã bỏ khối Report scope + Delinquency theo yêu cầu)
+    y = 7  # (đã bỏ khối Report scope + Delinquency theo yêu cầu)
     d.text("### 🟧 New Acquisition & Sales Volume", 0, y)
-    d.custom_viz(ds["card_new_acq"], "New Acquisition", vega.stacked_with_total(
-        "month", "channel", "cards", {"Digital": c["digital"],
-                                      "Branches": c["branches"]},
-        total_color=c["total"]), 0, y + 1, 3, 7)
+    d.custom_viz(
+        ds["card_new_acq"],
+        "New Acquisition",
+        vega.stacked_with_total(
+            "month",
+            "channel",
+            "cards",
+            {"Digital": c["digital"], "Branches": c["branches"]},
+            total_color=c["total"],
+        ),
+        0,
+        y + 1,
+        3,
+        7,
+    )
     # In & Out đã bỏ; Sales Volume đưa lên thế chỗ (theo yêu cầu)
-    d.custom_viz(ds["card_volume"], "Sales Volume (K USD)", vega.bars(
-        "month", "k_usd", color=c["volume"], labels=True, glossy=True), 3, y + 1, 3, 7)
+    d.custom_viz(
+        ds["card_volume"],
+        "Sales Volume (K USD)",
+        vega.bars("month", "k_usd", color=c["volume"], labels=True, glossy=True),
+        3,
+        y + 1,
+        3,
+        7,
+    )
 
     y = 15
     d.text("### 🟧 Sales Performance", 0, y)
-    d.custom_viz(ds["card_base_using"], "Customer Base & Using Mem", vega.bars(
-        "month", "members", "series", {"Customer Base": c["base"], "Using Mem": c["using"]},
-        glossy=True),
-        0, y + 1, 3, 7)
-    d.custom_viz(ds["card_balance"], "Balance (K USD)", vega.bars(
-        "month", "k_usd", "series", {"Balance": c["balance"], "Revolving": c["revolving"]},
-        glossy=True),
-        3, y + 1, 3, 7)
+    d.custom_viz(
+        ds["card_base_using"],
+        "Customer Base & Using Mem",
+        vega.bars(
+            "month",
+            "members",
+            "series",
+            {"Customer Base": c["base"], "Using Mem": c["using"]},
+            glossy=True,
+        ),
+        0,
+        y + 1,
+        3,
+        7,
+    )
+    d.custom_viz(
+        ds["card_balance"],
+        "Balance (K USD)",
+        vega.bars(
+            "month",
+            "k_usd",
+            "series",
+            {"Balance": c["balance"], "Revolving": c["revolving"]},
+            glossy=True,
+        ),
+        3,
+        y + 1,
+        3,
+        7,
+    )
 
-    y = 23   # Spend per Member đã bỏ
+    y = 23  # Spend per Member đã bỏ
     d.text("### 🟧 Spending Distribution (MTD)", 0, y)
-    for i, (donut, title) in enumerate([("sector", "By Sectors"), ("location", "By Locations"),
-                                        ("channel", "By Channels")]):
-        d.custom_viz(ds[f"card_mix_{donut}"], title,
-                     vega.donut("slice", "amount", c[donut], glossy=True, big=True),
-                     2 * i, y + 1, 2, 6)
+    for i, (donut, title) in enumerate(
+        [("sector", "By Sectors"), ("location", "By Locations"), ("channel", "By Channels")]
+    ):
+        d.custom_viz(
+            ds[f"card_mix_{donut}"],
+            title,
+            vega.donut("slice", "amount", c[donut], glossy=True, big=True),
+            2 * i,
+            y + 1,
+            2,
+            6,
+        )
 
     d.param_filter("report_date", "Report date", "filter-date-picker", 4, 0)
-    d.param_filter("customer_type", "Customer type", "filter-single-select", 5, 0,
-                   options_ds=ds_ct, options_col="customer_type")
+    d.param_filter(
+        "customer_type",
+        "Customer type",
+        "filter-single-select",
+        5,
+        0,
+        options_ds=ds_ct,
+        options_col="customer_type",
+    )
     return d.to_json()

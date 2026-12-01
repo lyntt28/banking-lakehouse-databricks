@@ -54,8 +54,9 @@ def safe_rollback(spark, catalog: str, run_id: str, activated: bool = False) -> 
     return decision, rollback_publish(spark, catalog, run_id)
 
 
-def rollback_after_failure(spark, catalog: str, layer: str, day: str, run_id: str,
-                   activated: bool = False) -> str:
+def rollback_after_failure(
+    spark, catalog: str, layer: str, day: str, run_id: str, activated: bool = False
+) -> str:
     """Rollback an toàn sau lỗi publish; trả về ghi chú để nối vào message của run.
     Dùng chung cho Silver và Gold."""
     try:
@@ -79,10 +80,12 @@ def rollback_publish(spark, catalog: str, run_id: str) -> list[str]:
     version trước publish -> dọn dòng của batch lỗi. Không gọi sau khi đã kích hoạt (con trỏ
     sẽ trỏ vào batch bị xoá, xem pipelines/gold.py). Trả về các lệnh đã chạy."""
     t = fq(catalog, "ops", "publish_versions")
-    rows = spark.sql(f"SELECT table_name, version_before FROM {t} "
-                     f"WHERE run_id = '{run_id}'").collect()
-    stmts = rollback_statements([(r.table_name, r.version_before,
-                                  table_version(spark, r.table_name)) for r in rows])
+    rows = spark.sql(
+        f"SELECT table_name, version_before FROM {t} WHERE run_id = '{run_id}'"
+    ).collect()
+    stmts = rollback_statements(
+        [(r.table_name, r.version_before, table_version(spark, r.table_name)) for r in rows]
+    )
     for sql in stmts:
         spark.sql(sql)
     return stmts

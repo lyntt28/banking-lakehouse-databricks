@@ -29,13 +29,17 @@ from lakehouse.common.dates import check_date
 from lakehouse.pipelines.gold import GoldConfig, run
 
 as_of = dbutils.widgets.get("as_of_date").strip()
-cfg = GoldConfig(catalog=dbutils.widgets.get("catalog"),
-                 as_of_date=check_date(as_of) if as_of else "")
+cfg = GoldConfig(
+    catalog=dbutils.widgets.get("catalog"), as_of_date=check_date(as_of) if as_of else ""
+)
 assert_pipeline_identity(spark, cfg.catalog)  # governance bật -> phải thấy PII
 days = run(spark, cfg)
 
 # COMMAND ----------
 
 if days:
-    display(spark.table(f"{cfg.catalog}.gold_serving.loan_mart_npl_daily")
-            .orderBy("as_of_date", ascending=False).limit(10))
+    display(
+        spark.table(f"{cfg.catalog}.gold_serving.loan_mart_npl_daily")
+        .orderBy("as_of_date", ascending=False)
+        .limit(10)
+    )

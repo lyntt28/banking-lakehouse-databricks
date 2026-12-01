@@ -24,15 +24,23 @@ TARGET_METRICS = {
     # Thẻ: 5 KPI Overview x loại KH (hậu tố _CN cá nhân / _TC tổ chức; Total = cộng 2 loại).
     # FLOW (luỹ kế): năm = tổng 12 tháng. STOCK: năm = chỉ tiêu tháng 12 (KHÔNG cộng 12 tháng).
     # USING (thẻ dùng distinct trong tháng): chỉ có chỉ tiêu tháng, không có chỉ tiêu năm.
-    **{f"CARD_{k}_{t}": u for k, u in (("NEW_ACQ", "cards"), ("CUSTOMER_BASE", "cards"),
-                                       ("USING", "cards"), ("SALES_VOLUME", "VND"),
-                                       ("BALANCE", "VND")) for t in ("CN", "TC")},
+    **{
+        f"CARD_{k}_{t}": u
+        for k, u in (
+            ("NEW_ACQ", "cards"),
+            ("CUSTOMER_BASE", "cards"),
+            ("USING", "cards"),
+            ("SALES_VOLUME", "VND"),
+            ("BALANCE", "VND"),
+        )
+        for t in ("CN", "TC")
+    },
     # Tiền gửi: chỉ tiêu TĂNG TRƯỞNG số dư trong năm (so với cuối năm trước), theo chi nhánh x
     # năm (chỉ dòng YEAR). Vùng / toàn hàng = tổng chi nhánh. Hoàn thành = tăng trưởng YTD /
     # chỉ tiêu (như dashboard gốc), KHÔNG phải số dư / chỉ tiêu.
-    "DEPOSIT_GROWTH_ALL": "VND",      # tăng trưởng số dư mọi sản phẩm
-    "DEPOSIT_GROWTH_CASA": "VND",     # tăng trưởng số dư CASA
-    "DEPOSIT_GROWTH_TD_ISA": "VND",   # tăng trưởng số dư có kỳ hạn + ISA
+    "DEPOSIT_GROWTH_ALL": "VND",  # tăng trưởng số dư mọi sản phẩm
+    "DEPOSIT_GROWTH_CASA": "VND",  # tăng trưởng số dư CASA
+    "DEPOSIT_GROWTH_TD_ISA": "VND",  # tăng trưởng số dư có kỳ hạn + ISA
 }
 CARD_STOCK_TARGETS = ("CARD_CUSTOMER_BASE_", "CARD_BALANCE_")
 CARD_MONTH_ONLY = ("CARD_USING_",)
@@ -57,7 +65,7 @@ def target_rows(seed: int, year: int, per_branch_month: dict[str, float]) -> lis
                 rows.append([code, "MONTH", f"{year}-{m:02d}", b[0], f"{v:.0f}"])
             if code.startswith(CARD_MONTH_ONLY):
                 continue
-            if code.startswith(CARD_STOCK_TARGETS):   # tồn: chỉ tiêu năm = cuối năm
+            if code.startswith(CARD_STOCK_TARGETS):  # tồn: chỉ tiêu năm = cuối năm
                 year_total = v
             rows.append([code, "YEAR", str(year), b[0], f"{year_total:.0f}"])
     return rows

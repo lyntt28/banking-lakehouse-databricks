@@ -75,12 +75,20 @@ print(f"as_of_date={as_of_date} label_mode={label_mode}")
 
 # 1) Feature table (point-in-time: phiên bản KH có hiệu lực tại as_of)
 customers = spark.table(f"{S}.core_customers").filter(
-    (F.col("valid_from") <= day) & (F.col("valid_to").isNull() | (F.col("valid_to") >= day)))
+    (F.col("valid_from") <= day) & (F.col("valid_to").isNull() | (F.col("valid_to") >= day))
+)
 feats = build_customer_features(
-    as_of_date, customers, spark.table(f"{S}.core_accounts"), spark.table(f"{S}.loan_snapshots"),
-    spark.table(f"{S}.card_master"), spark.table(f"{S}.card_transactions_hist"),
-    spark.table(f"{S}.ref_fx_rates").filter(F.col("rate_date") <= day)
-    .groupBy("currencycd").agg(F.max_by("rate_to_vnd", "rate_date").alias("rate_to_vnd")))
+    as_of_date,
+    customers,
+    spark.table(f"{S}.core_accounts"),
+    spark.table(f"{S}.loan_snapshots"),
+    spark.table(f"{S}.card_master"),
+    spark.table(f"{S}.card_transactions_hist"),
+    spark.table(f"{S}.ref_fx_rates")
+    .filter(F.col("rate_date") <= day)
+    .groupBy("currencycd")
+    .agg(F.max_by("rate_to_vnd", "rate_date").alias("rate_to_vnd")),
+)
 overwrite_date(feats, f"{G}.ins_feature_customer", "as_of_date", as_of_date)
 feats = spark.table(f"{G}.ins_feature_customer").filter(F.col("as_of_date") == day)
 
@@ -97,30 +105,46 @@ user = spark.sql("SELECT current_user()").first()[0]
 mlflow.set_experiment(f"/Users/{user}/insurance_cross_sell")
 # Out-of-time: train trên snapshot feature CŨ đã lưu (point-in-time), chấm trên ngày as_of.
 # Cửa sổ nhãn của tập train phải kết thúc trước as_of (gap = horizon ở mode future).
-saved = [str(r[0]) for r in spark.table(f"{G}.ins_feature_customer")
-         .select("as_of_date").distinct().collect()]
-oot_date = out_of_time_train_date(as_of_date, saved,
-                                  horizon if label_mode == "future" else 0)
+saved = [
+    str(r[0])
+    for r in spark.table(f"{G}.ins_feature_customer").select("as_of_date").distinct().collect()
+]
+oot_date = out_of_time_train_date(as_of_date, saved, horizon if label_mode == "future" else 0)
 oot_metrics = {}
 if oot_date:
     old_feats = spark.table(f"{G}.ins_feature_customer").filter(
-        F.col("as_of_date") == F.lit(oot_date).cast("date"))
-    old_pdf = training_set(old_feats, build_labels(policies, oot_date, label_mode, horizon),
-                           policies, oot_date, label_mode).toPandas()
+        F.col("as_of_date") == F.lit(oot_date).cast("date")
+    )
+    old_pdf = training_set(
+        old_feats,
+        build_labels(policies, oot_date, label_mode, horizon),
+        policies,
+        oot_date,
+        label_mode,
+    ).toPandas()
     oot_metrics = {f"oot_{k}": v for k, v in evaluate_out_of_time(old_pdf, pdf).items()}
 else:
     print("Chưa có snapshot feature đủ cũ -> bỏ qua out-of-time (chạy job vài tuần để có)")
 
 with mlflow.start_run(run_name=f"hgb_{label_mode}_{as_of_date}") as run:
-    model, metrics = train_model(pdf)     # model dùng để chấm điểm: train trên ngày mới nhất
-    mlflow.log_params({"as_of_date": as_of_date, "label_mode": label_mode,
-                       "horizon_days": horizon, "n_features": len(NUMERIC_FEATURES),
-                       "oot_train_date": oot_date or "none"})
+    model, metrics = train_model(pdf)  # model dùng để chấm điểm: train trên ngày mới nhất
+    mlflow.log_params(
+        {
+            "as_of_date": as_of_date,
+            "label_mode": label_mode,
+            "horizon_days": horizon,
+            "n_features": len(NUMERIC_FEATURES),
+            "oot_train_date": oot_date or "none",
+        }
+    )
     mlflow.log_metrics({**metrics, **oot_metrics})
     sample = pdf[NUMERIC_FEATURES].astype(float).head(5)
     mlflow.sklearn.log_model(
-        model, "model", input_example=sample,
-        registered_model_name=f"{G}.ins_propensity_model" if register else None)
+        model,
+        "model",
+        input_example=sample,
+        registered_model_name=f"{G}.ins_propensity_model" if register else None,
+    )
 print(metrics)
 print(oot_metrics or "out-of-time: chưa có")
 
@@ -130,10 +154,16 @@ print(oot_metrics or "out-of-time: chưa có")
 holders = build_labels(policies, as_of_date, "holder").select("customer_id")
 cand = feats.join(holders, "customer_id", "left_anti").toPandas()
 cand["score"] = model.predict_proba(cand[NUMERIC_FEATURES].astype(float))[:, 1]
-scores = spark.createDataFrame(cand[["customer_id", "segment", "province", "score"]]) \
-    .withColumn("as_of_date", day) \
-    .withColumn("score_decile", F.ntile(10).over(Window.orderBy(F.desc("score")))) \
+scores = (
+    spark.createDataFrame(cand[["customer_id", "segment", "province", "score"]])
+    .withColumn("as_of_date", day)
+    .withColumn("score_decile", F.ntile(10).over(Window.orderBy(F.desc("score"))))
     .withColumn("model_run_id", F.lit(run.info.run_id))
+)
 overwrite_date(scores, f"{G}.ins_propensity_scores", "as_of_date", as_of_date)
-display(spark.table(f"{G}.ins_propensity_scores")
-        .filter(F.col("as_of_date") == day).orderBy(F.desc("score")).limit(20))
+display(
+    spark.table(f"{G}.ins_propensity_scores")
+    .filter(F.col("as_of_date") == day)
+    .orderBy(F.desc("score"))
+    .limit(20)
+)

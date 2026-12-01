@@ -43,7 +43,7 @@ def build_dim_date(spark: SparkSession, start: str, end: str) -> DataFrame:
         F.month("date").alias("month"),
         F.dayofmonth("date").alias("day"),
         F.date_format("date", "yyyy-MM").alias("year_month"),
-        F.dayofweek("date").alias("day_of_week"),          # 1 = Chủ nhật
+        F.dayofweek("date").alias("day_of_week"),  # 1 = Chủ nhật
         F.dayofweek("date").isin(1, 7).alias("is_weekend"),
         (F.col("date") == F.last_day("date")).alias("is_month_end"),
         (F.date_format("date", "MM-dd") == "12-31").alias("is_year_end"),
@@ -55,20 +55,45 @@ def build_dim_branch(branches: DataFrame) -> DataFrame:
 
 
 def build_dim_product(products: DataFrame) -> DataFrame:
-    return products.select("prodcode", "product_name", "product_family", "product_group",
-                           "scope", "mjacctcd", "miacctcd", "term_months")
+    return products.select(
+        "prodcode",
+        "product_name",
+        "product_family",
+        "product_group",
+        "scope",
+        "mjacctcd",
+        "miacctcd",
+        "term_months",
+    )
 
 
-CUSTOMER_COLS = ["customer_id", "cust_type", "full_name", "id_no", "dob", "gender", "phone",
-                 "email", "address", "province", "branchnbr", "segment", "monthly_income",
-                 "open_date", "nationality"]
+CUSTOMER_COLS = [
+    "customer_id",
+    "cust_type",
+    "full_name",
+    "id_no",
+    "dob",
+    "gender",
+    "phone",
+    "email",
+    "address",
+    "province",
+    "branchnbr",
+    "segment",
+    "monthly_income",
+    "open_date",
+    "nationality",
+]
 
 
 def build_dim_customer(customers_scd2: DataFrame) -> DataFrame:
     """silver.core_customers (SCD2) -> dim_customer có khóa thay thế ổn định giữa các lần chạy."""
     return customers_scd2.select(
         F.xxhash64("customer_id", "valid_from").alias("customer_sk"),
-        *CUSTOMER_COLS, "valid_from", "valid_to", "is_current",
+        *CUSTOMER_COLS,
+        "valid_from",
+        "valid_to",
+        "is_current",
     )
 
 
@@ -89,86 +114,152 @@ def _as_of_join(fact: DataFrame, dim_customer: DataFrame, date_col: str) -> Data
 def build_fact_loan_daily(loans: DataFrame, dim_customer: DataFrame) -> DataFrame:
     """Grain: as_of_date x acctnbr. balance_vnd = ducuoiqd (đã quy đổi VND)."""
     f = loans.select(
-        "as_of_date", "acctnbr", "customer_id", "branchnbr", "prodcode", "scope", "currencycd",
-        "int_rate", "datestart", "datemat", "loan_dur",
+        "as_of_date",
+        "acctnbr",
+        "customer_id",
+        "branchnbr",
+        "prodcode",
+        "scope",
+        "currencycd",
+        "int_rate",
+        "datestart",
+        "datemat",
+        "loan_dur",
         F.col("ducuoi").alias("balance"),
         F.coalesce("ducuoiqd", "ducuoi").alias("balance_vnd"),
         F.col("chovay").alias("disbursed"),
         F.col("thuno").alias("principal_repaid"),
         F.col("songay_nqh").alias("dpd"),
-        "debt_group", "is_npl",
+        "debt_group",
+        "is_npl",
         (F.col("songay_nqh") > 0).alias("is_overdue"),
     )
     f = _as_of_join(f, dim_customer, "as_of_date")
     return f.withColumn("date_key", date_key("as_of_date"))
 
 
-def build_fact_transaction(txns: DataFrame, accounts: DataFrame,
-                           dim_customer: DataFrame) -> DataFrame:
+def build_fact_transaction(
+    txns: DataFrame, accounts: DataFrame, dim_customer: DataFrame
+) -> DataFrame:
     """Grain: txn_id. Số tiền có dấu: Có (C) dương, Nợ (D) âm."""
-    acc = accounts.select(F.col("account_id").alias("_aid"), "customer_id",
-                          F.col("product_type").alias("account_product"))
+    acc = accounts.select(
+        F.col("account_id").alias("_aid"),
+        "customer_id",
+        F.col("product_type").alias("account_product"),
+    )
     f = txns.join(acc, txns["account_id"] == acc["_aid"], "left").drop("_aid")
     f = f.select(
-        "txn_id", "account_id", "customer_id", "account_product", "txn_ts", "value_date",
-        "amount", F.when(F.col("dr_cr") == "D", -F.col("amount")).otherwise(F.col("amount"))
+        "txn_id",
+        "account_id",
+        "customer_id",
+        "account_product",
+        "txn_ts",
+        "value_date",
+        "amount",
+        F.when(F.col("dr_cr") == "D", -F.col("amount"))
+        .otherwise(F.col("amount"))
         .alias("signed_amount"),
-        "dr_cr", "currencycd", "channel", "txn_type", "branchnbr", "teller_user",
+        "dr_cr",
+        "currencycd",
+        "channel",
+        "txn_type",
+        "branchnbr",
+        "teller_user",
     )
     f = _as_of_join(f, dim_customer, "value_date")
     return f.withColumn("date_key", date_key("value_date"))
 
 
-DIM_CARD_COLS = ["card_no", "customer_id", "cust_type", "branchnbr", "card_product",
-                 "card_grade", "acquisition_channel", "open_date", "close_date", "status"]
+DIM_CARD_COLS = [
+    "card_no",
+    "customer_id",
+    "cust_type",
+    "branchnbr",
+    "card_product",
+    "card_grade",
+    "acquisition_channel",
+    "open_date",
+    "close_date",
+    "status",
+]
 
 
 def build_dim_card(cards: DataFrame) -> DataFrame:
     """silver.card_master (bản mới nhất mỗi thẻ) -> dim_card, SCD1 (thuộc tính thẻ gần như
     không đổi; trạng thái theo ngày nằm ở fact_card_daily)."""
     w = Window.partitionBy("card_no").orderBy(F.col("snapshot_date").desc_nulls_last())
-    return (cards.withColumn("_rn", F.row_number().over(w)).filter("_rn = 1")
-            .select(*DIM_CARD_COLS))
+    return cards.withColumn("_rn", F.row_number().over(w)).filter("_rn = 1").select(*DIM_CARD_COLS)
 
 
-def build_fact_deposit_daily(accounts: DataFrame, fx: DataFrame,
-                             dim_customer: DataFrame, as_of_date: str) -> DataFrame:
+def build_fact_deposit_daily(
+    accounts: DataFrame, fx: DataFrame, dim_customer: DataFrame, as_of_date: str
+) -> DataFrame:
     """Periodic snapshot tài khoản TIỀN GỬI (bỏ TK vay - đã có loan_fact_daily).
     Giữ tên cột như silver.core_accounts để mart tiền gửi đọc thẳng từ fact;
     balance_vnd = balance x tỷ giá cùng ngày; customer_sk = phiên bản KH hiệu lực tại ngày."""
     rate = fx.select("currencycd", F.col("rate_to_vnd").alias("_rate"))
-    f = (accounts.filter(F.col("product_type") != "LOAN")
-         .select("account_id", "customer_id", "branchnbr", "product_type", "currencycd",
-                 "status", "open_date", "close_date", "balance", "int_rate", "tenor_months")
-         .join(rate, "currencycd", "left")
-         .withColumn("balance_vnd", F.col("balance") * F.col("_rate")).drop("_rate")
-         .withColumn("as_of_date", F.lit(as_of_date).cast("date")))
+    f = (
+        accounts.filter(F.col("product_type") != "LOAN")
+        .select(
+            "account_id",
+            "customer_id",
+            "branchnbr",
+            "product_type",
+            "currencycd",
+            "status",
+            "open_date",
+            "close_date",
+            "balance",
+            "int_rate",
+            "tenor_months",
+        )
+        .join(rate, "currencycd", "left")
+        .withColumn("balance_vnd", F.col("balance") * F.col("_rate"))
+        .drop("_rate")
+        .withColumn("as_of_date", F.lit(as_of_date).cast("date"))
+    )
     f = _as_of_join(f, dim_customer, "as_of_date")
     return f.withColumn("date_key", date_key("as_of_date"))
 
 
-def build_fact_card_daily(cards: DataFrame, statements: DataFrame,
-                          dim_customer: DataFrame, as_of_date: str) -> DataFrame:
+def build_fact_card_daily(
+    cards: DataFrame, statements: DataFrame, dim_customer: DataFrame, as_of_date: str
+) -> DataFrame:
     """Periodic snapshot thẻ: trạng thái thẻ trong ngày + sao kê cuối ngày (thẻ ACTIVE có sao
     kê; thẻ khác: số dư NULL). Giữ tên cột như silver để mart thẻ đọc thẳng từ fact."""
-    s = statements.select("card_no", "outstanding_balance", "revolving_balance",
-                          "min_payment_due", "dpd")
-    f = (cards.select(*[c for c in DIM_CARD_COLS], "credit_limit")
-         .join(s, "card_no", "left")
-         .withColumn("as_of_date", F.lit(as_of_date).cast("date")))
+    s = statements.select(
+        "card_no", "outstanding_balance", "revolving_balance", "min_payment_due", "dpd"
+    )
+    f = (
+        cards.select(*[c for c in DIM_CARD_COLS], "credit_limit")
+        .join(s, "card_no", "left")
+        .withColumn("as_of_date", F.lit(as_of_date).cast("date"))
+    )
     f = _as_of_join(f, dim_customer, "as_of_date")
     return f.withColumn("date_key", date_key("as_of_date"))
 
 
-def build_fact_card_transaction(txns: DataFrame, cards: DataFrame,
-                                dim_customer: DataFrame) -> DataFrame:
+def build_fact_card_transaction(
+    txns: DataFrame, cards: DataFrame, dim_customer: DataFrame
+) -> DataFrame:
     """Transaction fact giao dịch thẻ (grain txn_id). txn_date = ngày dữ liệu của giao dịch;
     branchnbr / customer từ thẻ (để lọc chi nhánh và nối dim_customer)."""
     c = cards.select("card_no", "customer_id", "branchnbr").dropDuplicates(["card_no"])
-    f = (txns.join(c, "card_no", "left")
-         .select("txn_id", "card_no", "customer_id", "branchnbr",
-                 F.col("_as_of_date").cast("date").alias("txn_date"), "txn_ts", "amount",
-                 "currencycd", "txn_type", "mcc", "merchant_name", "channel", "location"))
+    f = txns.join(c, "card_no", "left").select(
+        "txn_id",
+        "card_no",
+        "customer_id",
+        "branchnbr",
+        F.col("_as_of_date").cast("date").alias("txn_date"),
+        "txn_ts",
+        "amount",
+        "currencycd",
+        "txn_type",
+        "mcc",
+        "merchant_name",
+        "channel",
+        "location",
+    )
     f = _as_of_join(f, dim_customer, "txn_date")
     return f.withColumn("date_key", date_key("txn_date"))
 
@@ -183,10 +274,10 @@ def build_mart_loan_overdue_daily(fact_loan: DataFrame, dim_product: DataFrame) 
             F.count("*").alias("loan_count"),
             F.sum(F.col("is_overdue").cast("int")).alias("overdue_count"),
             F.sum("balance_vnd").alias("portfolio_balance"),
-            F.sum(F.when(F.col("is_overdue"), F.col("balance_vnd")).otherwise(0))
-            .alias("overdue_balance"),
-            F.sum(F.when(F.col("is_npl"), F.col("balance_vnd")).otherwise(0))
-            .alias("npl_balance"),
+            F.sum(F.when(F.col("is_overdue"), F.col("balance_vnd")).otherwise(0)).alias(
+                "overdue_balance"
+            ),
+            F.sum(F.when(F.col("is_npl"), F.col("balance_vnd")).otherwise(0)).alias("npl_balance"),
         )
     )
 
@@ -202,24 +293,32 @@ def build_mart_npl_daily(mart_overdue: DataFrame) -> DataFrame:
     """
     daily = (
         mart_overdue.groupBy("as_of_date")
-        .agg(F.sum("portfolio_balance").alias("portfolio_balance"),
-             F.sum("overdue_balance").alias("overdue_balance"),
-             F.sum("npl_balance").alias("npl_balance"))
+        .agg(
+            F.sum("portfolio_balance").alias("portfolio_balance"),
+            F.sum("overdue_balance").alias("overdue_balance"),
+            F.sum("npl_balance").alias("npl_balance"),
+        )
         .withColumn("overdue_ratio", _ratio("overdue_balance", "portfolio_balance"))
         .withColumn("npl_ratio", _ratio("npl_balance", "portfolio_balance"))
     )
-    hist = daily.select(F.col("as_of_date").alias("_d"),
-                        F.col("overdue_ratio").alias("_or"), F.col("npl_ratio").alias("_nr"),
-                        F.col("portfolio_balance").alias("_pb"))
-    out = daily.withColumn("_d1", F.date_sub("as_of_date", 1)) \
-        .withColumn("_m1", F.last_day(F.add_months("as_of_date", -1))) \
+    hist = daily.select(
+        F.col("as_of_date").alias("_d"),
+        F.col("overdue_ratio").alias("_or"),
+        F.col("npl_ratio").alias("_nr"),
+        F.col("portfolio_balance").alias("_pb"),
+    )
+    out = (
+        daily.withColumn("_d1", F.date_sub("as_of_date", 1))
+        .withColumn("_m1", F.last_day(F.add_months("as_of_date", -1)))
         .withColumn("_y1", F.make_date(F.year("as_of_date") - 1, F.lit(12), F.lit(31)))
+    )
     for tag in ["d1", "m1", "y1"]:
         h = hist.alias(f"h_{tag}")
         j = out.join(h, F.col(f"h_{tag}._d") <= F.col(f"_{tag}"), "left")
         w = Window.partitionBy("as_of_date").orderBy(F.col(f"h_{tag}._d").desc_nulls_last())
         out = (
-            j.withColumn("_rn", F.row_number().over(w)).filter("_rn = 1")
+            j.withColumn("_rn", F.row_number().over(w))
+            .filter("_rn = 1")
             .withColumn(f"npl_ratio_{tag}", F.col(f"h_{tag}._nr"))
             .withColumn(f"overdue_ratio_{tag}", F.col(f"h_{tag}._or"))
             .withColumn(f"portfolio_balance_{tag}", F.col(f"h_{tag}._pb"))
@@ -244,38 +343,68 @@ def build_mart_deposit_daily(accounts: DataFrame, as_of_date: str) -> DataFrame:
     )
 
 
-def build_mart_customer_360(dim_customer: DataFrame, fact_loan: DataFrame,
-                            accounts: DataFrame, fact_txn: DataFrame,
-                            as_of_date: str) -> DataFrame:
+def build_mart_customer_360(
+    dim_customer: DataFrame,
+    fact_loan: DataFrame,
+    accounts: DataFrame,
+    fact_txn: DataFrame,
+    as_of_date: str,
+) -> DataFrame:
     cur = dim_customer.filter("is_current")
     loans = (
         fact_loan.filter(F.col("as_of_date") == F.lit(as_of_date).cast("date"))
         .groupBy("customer_id")
-        .agg(F.count("*").alias("loan_count"), F.sum("balance_vnd").alias("loan_balance_vnd"),
-             F.max("dpd").alias("max_dpd"), F.max("debt_group").alias("worst_debt_group"))
+        .agg(
+            F.count("*").alias("loan_count"),
+            F.sum("balance_vnd").alias("loan_balance_vnd"),
+            F.max("dpd").alias("max_dpd"),
+            F.max("debt_group").alias("worst_debt_group"),
+        )
     )
     deps = (
         accounts.filter((F.col("product_type") != "LOAN") & (F.col("status") != "CLOSED"))
         .groupBy("customer_id")
-        .agg(F.count("*").alias("deposit_account_count"),
-             F.sum(F.when(F.col("currencycd") == "VND", F.col("balance")).otherwise(0))
-             .alias("deposit_balance_vnd"))
+        .agg(
+            F.count("*").alias("deposit_account_count"),
+            F.sum(F.when(F.col("currencycd") == "VND", F.col("balance")).otherwise(0)).alias(
+                "deposit_balance_vnd"
+            ),
+        )
     )
     since = F.date_sub(F.lit(as_of_date).cast("date"), 29)
     txns = (
         fact_txn.filter(F.col("value_date").between(since, F.lit(as_of_date).cast("date")))
         .groupBy("customer_id")
-        .agg(F.count("*").alias("txn_count_30d"),
-             F.sum("amount").alias("txn_amount_30d"),
-             F.max("value_date").alias("last_txn_date"))
+        .agg(
+            F.count("*").alias("txn_count_30d"),
+            F.sum("amount").alias("txn_amount_30d"),
+            F.max("value_date").alias("last_txn_date"),
+        )
     )
-    out = cur.select("customer_id", "customer_sk", "full_name", "cust_type", "segment",
-                     "province", "branchnbr", "monthly_income")
+    out = cur.select(
+        "customer_id",
+        "customer_sk",
+        "full_name",
+        "cust_type",
+        "segment",
+        "province",
+        "branchnbr",
+        "monthly_income",
+    )
     for df in [loans, deps, txns]:
         out = out.join(df, "customer_id", "left")
     return (
-        out.fillna(0, subset=["loan_count", "loan_balance_vnd", "deposit_account_count",
-                              "deposit_balance_vnd", "txn_count_30d", "txn_amount_30d"])
+        out.fillna(
+            0,
+            subset=[
+                "loan_count",
+                "loan_balance_vnd",
+                "deposit_account_count",
+                "deposit_balance_vnd",
+                "txn_count_30d",
+                "txn_amount_30d",
+            ],
+        )
         .withColumn("has_npl", F.coalesce(F.col("worst_debt_group") >= 3, F.lit(False)))
         .withColumn("as_of_date", F.lit(as_of_date).cast("date"))
     )

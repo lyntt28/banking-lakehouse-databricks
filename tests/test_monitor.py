@@ -31,11 +31,14 @@ def test_dq_spike_flags_rule_far_above_its_baseline():
     assert issue.check == "dq_spike" and "core_accounts.balance_not_negative" in issue.detail
 
 
-@pytest.mark.parametrize("pcts", [
-    [0.4, 0.5, 0.6, 0.5, 0.9],      # tăng nhưng chưa gấp đôi trung vị
-    [0.0, 0.0, 0.0, 0.0, 0.3],      # "gấp vô hạn" nhưng dưới min_pct -> không báo
-    [0.1, 3.0],                     # chưa đủ 3 lần trước để có mốc
-])
+@pytest.mark.parametrize(
+    "pcts",
+    [
+        [0.4, 0.5, 0.6, 0.5, 0.9],  # tăng nhưng chưa gấp đôi trung vị
+        [0.0, 0.0, 0.0, 0.0, 0.3],  # "gấp vô hạn" nhưng dưới min_pct -> không báo
+        [0.1, 3.0],  # chưa đủ 3 lần trước để có mốc
+    ],
+)
 def test_dq_spike_ignores_noise(pcts):
     assert dq_spike_issues(_runs("r", pcts)) == []
 
@@ -49,19 +52,33 @@ def test_check_all_reads_ops_tables(spark):
     spark.sql("DROP SCHEMA IF EXISTS ops CASCADE")
     spark.sql("CREATE SCHEMA ops")
     try:
-        (spark.createDataFrame([("2026-11-28", "b1")], "as_of_date string, run_id string")
-         .withColumn("as_of_date", F.col("as_of_date").cast("date"))
-         .write.format("delta").saveAsTable("ops.published_batches"))
-        rows = [("core_accounts", "balance_not_negative", f"run{i}", p)
-                for i, p in enumerate([0.5, 0.5, 0.5, 3.0])]
-        (spark.createDataFrame(rows, "table_name string, rule_name string, run_id string, "
-                                     "fail_pct double")
-         .withColumn("run_ts", F.current_timestamp() - F.expr("INTERVAL 1 DAYS")
-                     + F.make_interval(secs=F.monotonically_increasing_id().cast("int")))
-         .write.format("delta").saveAsTable("ops.dq_results"))
+        (
+            spark.createDataFrame([("2026-11-28", "b1")], "as_of_date string, run_id string")
+            .withColumn("as_of_date", F.col("as_of_date").cast("date"))
+            .write.format("delta")
+            .saveAsTable("ops.published_batches")
+        )
+        rows = [
+            ("core_accounts", "balance_not_negative", f"run{i}", p)
+            for i, p in enumerate([0.5, 0.5, 0.5, 3.0])
+        ]
+        (
+            spark.createDataFrame(
+                rows, "table_name string, rule_name string, run_id string, fail_pct double"
+            )
+            .withColumn(
+                "run_ts",
+                F.current_timestamp()
+                - F.expr("INTERVAL 1 DAYS")
+                + F.make_interval(secs=F.monotonically_increasing_id().cast("int")),
+            )
+            .write.format("delta")
+            .saveAsTable("ops.dq_results")
+        )
         issues = check_all(spark, "", "2026-11-30", max_age_days=1)
         assert sorted(i.check for i in issues) == ["dq_spike", "freshness"]
         assert check_all(spark, "", "2026-11-29", max_age_days=1) == [
-            i for i in issues if i.check == "dq_spike"]
+            i for i in issues if i.check == "dq_spike"
+        ]
     finally:
         spark.sql("DROP SCHEMA IF EXISTS ops CASCADE")

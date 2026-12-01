@@ -20,8 +20,11 @@ def _put_targets(func_name: str) -> list[str]:
     fn = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == func_name)
     out = []
     for node in ast.walk(fn):
-        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
-                and node.func.attr == "put"):
+        if (
+            isinstance(node, ast.Call)
+            and isinstance(node.func, ast.Attribute)
+            and node.func.attr == "put"
+        ):
             table = node.args[1]
             assert isinstance(table, ast.Constant), f"{func_name}: tên bảng phải là hằng chuỗi"
             out.append(table.value)
