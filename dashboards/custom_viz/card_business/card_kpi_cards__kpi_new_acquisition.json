@@ -130,7 +130,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : '–'"
           }
         }
       }
@@ -157,7 +157,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' && isValid(datum.cmp1) ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp1_label : ''"
           }
         },
         "color": {
@@ -197,7 +197,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' && isValid(datum.cmp2) ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp2_label : ''"
           }
         },
         "color": {
@@ -339,7 +339,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : '–'"
           }
         }
       }
@@ -366,7 +366,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' && isValid(datum.cmp1) ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp1_label : ''"
           }
         },
         "color": {
@@ -406,7 +406,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' && isValid(datum.cmp2) ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp2_label : ''"
           }
         },
         "color": {
@@ -548,7 +548,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : '–'"
           }
         }
       }
@@ -575,7 +575,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' && isValid(datum.cmp1) ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp1_label : ''"
           }
         },
         "color": {
@@ -615,7 +615,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' && isValid(datum.cmp2) ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp2_label : ''"
           }
         },
         "color": {
@@ -757,7 +757,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : '–'"
           }
         }
       }
@@ -784,7 +784,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' && isValid(datum.cmp1) ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp1_label : ''"
           }
         },
         "color": {
@@ -824,7 +824,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' && isValid(datum.cmp2) ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp2_label : ''"
           }
         },
         "color": {
@@ -966,7 +966,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : 'N/A'"
+            "expr": "isValid(datum.value) ? format(datum.value, datum.value_fmt) : '–'"
           }
         }
       }
@@ -993,7 +993,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp1_label : ''"
+            "expr": "isValid(datum.cmp1_label) && datum.cmp1_label != '' && isValid(datum.cmp1) ? (isValid(datum.cmp1) ? ((datum.cmp1) > 0 ? '▲ ' : (datum.cmp1) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp1), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp1_label : ''"
           }
         },
         "color": {
@@ -1033,7 +1033,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : 'N/A') + ' ' + datum.cmp2_label : ''"
+            "expr": "isValid(datum.cmp2_label) && datum.cmp2_label != '' && isValid(datum.cmp2) ? (isValid(datum.cmp2) ? ((datum.cmp2) > 0 ? '▲ ' : (datum.cmp2) < 0 ? '▼ ' : '▪ ') + format(abs(datum.cmp2), datum.cmp_fmt) + datum.cmp_unit : '') + ' ' + datum.cmp2_label : ''"
           }
         },
         "color": {

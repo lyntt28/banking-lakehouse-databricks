@@ -53,20 +53,29 @@ class Sizes:
     accounts: int = 30_000  # tài khoản tiền gửi (chưa tính TK vay)
     loans: int = 12_000
     txns_per_day: int = 100_000
-    card_txns_per_day: int = 50_000
+    card_txns_per_day: int = 5_000  # ~17 giao dịch / thẻ / tháng
 
 
-def card_targets(cards: list[dict], sizes: Sizes, nb: int) -> dict[str, float]:
-    """Chỉ tiêu tháng / chi nhánh cho 5 KPI thẻ, tách theo loại KH theo tỷ trọng thẻ."""
+# Tăng trưởng số thẻ mỗi tháng theo đúng tỷ lệ mở / đóng của cards.evolve_cards
+# (mở 0,15% - đóng 0,05% mỗi ngày, 30 ngày). Dùng để chiếu chỉ tiêu của các năm sau.
+CARD_MONTH_GROWTH = (1 + 0.0015 - 0.0005) ** 30
+
+
+def card_targets(cards: list[dict], sizes: Sizes, nb: int, growth: float = 1.0) -> dict[str, float]:
+    """Chỉ tiêu tháng / chi nhánh cho 5 KPI thẻ, tách theo loại KH theo tỷ trọng thẻ.
+
+    growth: hệ số chiếu quy mô thẻ của kỳ đặt chỉ tiêu so với ngày đầu sinh dữ liệu (số thẻ
+    tăng dần theo tháng). Chỉ áp cho chỉ tiêu đi theo số thẻ (mở mới, số thẻ, dư nợ); thẻ
+    dùng / doanh số đi theo số giao dịch mỗi tháng (cố định) nên giữ nguyên."""
     out = {}
     n = max(1, len(cards))
     for t in ("CN", "TC"):
         share = sum(1 for c in cards if c["cust_type"] == t) / n
-        out[f"CARD_NEW_ACQ_{t}"] = len(cards) * 0.0015 * 30 / nb * share
-        out[f"CARD_CUSTOMER_BASE_{t}"] = len(cards) * 1.02 / nb * share
+        out[f"CARD_NEW_ACQ_{t}"] = len(cards) * growth * 0.0015 * 30 / nb * share
+        out[f"CARD_CUSTOMER_BASE_{t}"] = len(cards) * growth * 1.02 / nb * share
         out[f"CARD_USING_{t}"] = len(cards) * 0.5 / nb * share
         out[f"CARD_SALES_VOLUME_{t}"] = sizes.card_txns_per_day * 2.5e6 * 30 / nb * share
-        out[f"CARD_BALANCE_{t}"] = len(cards) * 8e6 / nb * share
+        out[f"CARD_BALANCE_{t}"] = len(cards) * growth * 8e6 / nb * share
     return out
 
 
@@ -100,9 +109,12 @@ def generate(
     (KH đổi thông tin, thẻ mở/đóng, DPD tăng...), giống 1 ngày thường.
     """
     sizes = sizes or Sizes()
-    dates = month_ends_before(start, history_months) + [
-        start + timedelta(days=d) for d in range(days)
-    ]
+    hist = month_ends_before(start, history_months)
+    dates = hist + [start + timedelta(days=d) for d in range(days)]
+    # Mốc cuối tháng của lịch sử đại diện CẢ THÁNG -> sinh luồng của đủ số ngày trong tháng
+    # (mở / đóng thẻ, giao dịch). Ngày thường: span = 1. Nhờ vậy MoM / vs Year-end của các
+    # chỉ tiêu luồng là số THẬT, không phải 1 ngày đem so với cả tháng.
+    span_of = {d: d.day for d in hist}  # d là ngày cuối tháng -> d.day = số ngày của tháng
     start = dates[0]
     rnd = random.Random(seed)  # seed cố định: chạy lại ra đúng bộ data cũ
     out = Path(out)
@@ -127,6 +139,7 @@ def generate(
     dep_month: dict = {}
 
     for d, as_of in enumerate(dates):
+        span = span_of.get(as_of, 1)
         part = f"as_of_date={as_of.isoformat()}"
 
         def path(table: str, fname: str, _part: str = part) -> Path:
@@ -167,7 +180,14 @@ def generate(
                             seed,
                             y,
                             {
-                                **card_targets(cards, sizes, nb),
+                                # chỉ tiêu thẻ của năm y: quy mô chiếu tới giữa năm đó
+                                **card_targets(
+                                    cards,
+                                    sizes,
+                                    nb,
+                                    CARD_MONTH_GROWTH
+                                    ** max(0, (y - start.year) * 12 + 6 - start.month),
+                                ),
                                 # tăng trưởng năm ~8% số dư / chi nhánh
                                 "DEPOSIT_GROWTH_ALL": 0.08 * dep_vnd / nb,
                                 "DEPOSIT_GROWTH_CASA": 0.08
@@ -181,7 +201,7 @@ def generate(
             )
         else:
             core.evolve_customers(rnd, customers)
-            cd.evolve_cards(rnd, cards, customers, as_of)
+            cd.evolve_cards(rnd, cards, customers, as_of, span)
             cd.evolve_insurance(rnd, policies, customers, cards, as_of)
             # TK mở mới trong kỳ: danh sách RIÊNG + rnd riêng (cả lúc mở lẫn lúc snapshot),
             # nên chuỗi ngẫu nhiên của mọi dữ liệu khác (thẻ, giao dịch...) giữ nguyên
@@ -240,7 +260,7 @@ def generate(
                 path("cards", "cards.csv"), cd.HEADERS["cards"], cd.snap_cards(rnd, cards, as_of)
             ),
         )
-        ctx, ctx_clean = cd.gen_card_transactions(rnd, sizes.card_txns_per_day, cards, as_of)
+        ctx, ctx_clean = cd.gen_card_transactions(rnd, sizes.card_txns_per_day * span, cards, as_of)
         add(
             "card_transactions",
             write_jsonl(path("card_transactions", "card_transactions.json"), ctx),

@@ -112,14 +112,25 @@ def base_cards(rnd: random.Random, customers: list[dict], as_of: date) -> list[d
     return cards
 
 
-def evolve_cards(rnd: random.Random, cards: list[dict], customers: list[dict], as_of: date) -> None:
-    """Ngày mới: mở thẻ mới (~0.15%) và đóng thẻ (~0.05%)."""
-    for card in cards:
-        if card["status"] == "ACTIVE" and rnd.random() < 0.0005:
-            card["status"], card["close_date"] = "CLOSED", as_of
-            card["balance"], card["dpd"] = 0.0, 0
-    for _ in range(max(1, int(len(cards) * 0.0015))):
-        cards.append(_new_card(rnd, len(cards), rnd.choice(customers), as_of, as_of))
+def evolve_cards(
+    rnd: random.Random,
+    cards: list[dict],
+    customers: list[dict],
+    as_of: date,
+    span: int = 1,
+) -> None:
+    """Mở thẻ mới (~0.15% / ngày) và đóng thẻ (~0.05% / ngày).
+
+    span = số ngày mà mốc này đại diện (mốc cuối tháng của lịch sử = cả tháng): lặp đúng
+    `span` bước tiến hoá ngày -> số thẻ mở / đóng là luồng THẬT của cả kỳ, không phải 1 ngày.
+    Ngày mở / đóng ghi nhận ở `as_of` (mốc chốt duy nhất của kỳ)."""
+    for _ in range(max(1, span)):
+        for card in cards:
+            if card["status"] == "ACTIVE" and rnd.random() < 0.0005:
+                card["status"], card["close_date"] = "CLOSED", as_of
+                card["balance"], card["dpd"] = 0.0, 0
+        for _ in range(max(1, int(len(cards) * 0.0015))):
+            cards.append(_new_card(rnd, len(cards), rnd.choice(customers), as_of, as_of))
 
 
 def snap_cards(rnd: random.Random, cards: list[dict], as_of: date) -> list[list]:

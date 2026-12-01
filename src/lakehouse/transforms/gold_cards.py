@@ -177,8 +177,10 @@ def build_mart_card_kpi_monthly(
     (mart tháng của ngày publish trước) -> incremental; lần đầu dựng từ `history_daily` /
     `history_using`. Không đọc dữ liệu sau T.
 
-    flow_complete = có đủ dữ liệu mọi ngày của kỳ (tháng đóng: cả tháng; tháng hiện tại: 1..T).
-    Lịch sử chỉ có snapshot cuối tháng -> tồn đúng, luỹ kế KHÔNG đủ -> dashboard hiện N/A."""
+    flow_complete = có đủ dữ liệu mọi ngày của kỳ (tháng đóng: cả tháng; tháng hiện tại: 1..T),
+    HOẶC tháng chỉ có duy nhất snapshot cuối tháng: generator sinh luồng của CẢ THÁNG tại mốc
+    đó (data_generator.generate: span = số ngày của tháng) -> luỹ kế là số thật của cả tháng.
+    Tháng có vài ngày lẻ (không đủ, cũng không phải mốc cuối tháng duy nhất) vẫn là chưa đủ."""
     from datetime import date
 
     t = date.fromisoformat(as_of_date)
@@ -210,10 +212,16 @@ def build_mart_card_kpi_monthly(
     expected = F.when(F.col("year_month") == month_now, F.lit(t.day)).otherwise(
         F.dayofmonth(F.last_day(month_start))
     )
+    closed = F.col("snapshot_date") == F.last_day("snapshot_date")
+    # mốc cuối tháng DUY NHẤT của tháng = ảnh chụp đại diện cả tháng (luồng đã gộp cả tháng)
+    month_end_only = closed & (F.col("days_with_data") == 1)
     m = (
         m.withColumn("days_expected", expected)
-        .withColumn("flow_complete", F.col("days_with_data") == F.col("days_expected"))
-        .withColumn("is_month_closed", F.col("snapshot_date") == F.last_day("snapshot_date"))
+        .withColumn(
+            "flow_complete",
+            (F.col("days_with_data") == F.col("days_expected")) | month_end_only,
+        )
+        .withColumn("is_month_closed", closed)
     )
     w = (
         Window.partitionBy(*DIMS, F.substring("year_month", 1, 4))

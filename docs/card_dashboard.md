@@ -21,10 +21,12 @@ Comparisons: **vs Last Month** = previous month (month-end stock, full-month flo
 **vs Last Year-end** = December of the previous year (as the original API — not same-period YoY).
 Trends: 6 points = 5 previous months + the report month (current month stops at T).
 
-Completeness: a month's flow (and YTD) is shown only when every day of the period has data
-(`flow_complete`, `ytd_complete`); otherwise `N/A`. History generated as month-end snapshots
-only gives correct stock but incomplete flows — those months show `N/A` for New / Using /
-Sales instead of treating one day as a month.
+Completeness: a month's flow (and YTD) is shown only when the period is covered
+(`flow_complete`, `ytd_complete`). Covered means every day of the period has data, **or** the
+month has a single month-end snapshot — the generator writes a whole month of activity at that
+mark (`data_generator.generate`: `span` = days in the month), so the flow is the real monthly
+figure, not one day. A month with a few scattered days is still incomplete; missing comparisons
+are hidden on the KPI cards (no `N/A` text, no 0).
 
 ## 2. Targets
 Codes `CARD_<KPI>_<CN|TC>` for the 5 Overview KPIs (branch × month / year; Total = CN + TC):
@@ -33,7 +35,7 @@ Codes `CARD_<KPI>_<CN|TC>` for the 5 Overview KPIs (branch × month / year; Tota
 |---|---|---|
 | NEW_ACQ, SALES_VOLUME (flow) | MTD / month target | YTD / annual target (Σ 12 months) |
 | CUSTOMER_BASE, BALANCE (stock) | current / month-end target | current / year-end target (December, not summed) |
-| USING (distinct) | MTD distinct / month target | none (N/A) |
+| USING (distinct) | MTD distinct / month target | none (hidden) |
 
 The customer-type filter applies to both actual and target.
 

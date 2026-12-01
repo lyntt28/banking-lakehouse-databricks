@@ -1,7 +1,8 @@
 """Card Business: logic nghiệp vụ mart tháng + dataset dashboard trên dữ liệu tính tay.
 
 - Using members = distinct thẻ MTD (không SUM / MAX theo ngày)
-- Tồn (stock) tại ngày chốt, luỹ kế (flow) cộng đủ ngày; thiếu ngày -> N/A
+- Tồn (stock) tại ngày chốt, luỹ kế (flow) cộng đủ ngày; thiếu ngày -> ẩn so sánh
+  (mốc cuối tháng duy nhất = luồng cả tháng -> vẫn đủ)
 - Chọn ngày giữa tháng: tháng hiện tại vẫn có, không đọc ngày sau
 - Mart tháng incremental = dựng lại từ đầu
 - Dashboard: Balance / Revolving không xếp chồng, spend / EOP, chỉ tiêu đúng loại KH,
@@ -117,8 +118,9 @@ def test_stock_flow_and_mid_month(daily, txns):
     assert cn.flow_complete and cn.days_expected == 15
     assert cn.using_members == 3  # thẻ D (18/11) chưa tính
     octo = m[("2026-10", "CN")]
-    assert octo.eop_members == 100 and not octo.flow_complete  # chỉ có ngày cuối tháng
-    assert not cn.ytd_complete  # tháng 1-10 thiếu ngày
+    # chỉ có mốc cuối tháng -> generator đã gộp luồng cả tháng vào mốc đó: coi là đủ
+    assert octo.eop_members == 100 and octo.flow_complete
+    assert cn.ytd_complete  # mọi tháng của năm đều đủ (cuối tháng hoặc đủ ngày)
     assert {r.as_of_date for r in m.values()} == {date(2026, 11, 15)}
     assert min(k[0] for k in m) == "2025-12"  # từ tháng 1 năm trước
 
@@ -179,12 +181,13 @@ def test_kpi_mtd_and_stock(spark, views):
 def test_compare_last_month_year_end_and_targets(spark, views):
     c = {r.line: r for r in run(spark, "card_kpi_compare", "2026-11-15")}
     assert "2026-10" in c[1].compare and "2025-12" in c[2].compare
-    assert c[1].new_acquisition is None  # tháng 10 thiếu ngày -> N/A
+    # mốc 31/10 = luồng cả tháng 10 (1 thẻ) -> MoM có số: 30 vs 1
+    assert float(c[1].new_acquisition) == pytest.approx(2900.0)
     assert float(c[1].customer_base) == pytest.approx(14.0)  # 114 vs 100
     assert float(c[3].new_acquisition) == pytest.approx(50.0)  # 30 / 60 (chỉ tiêu CN, không TC)
     assert float(c[3].balance) == pytest.approx(50.0)
     assert float(c[4].customer_base) == pytest.approx(50.0)  # tồn: hiện tại / chỉ tiêu cuối năm
-    assert c[4].new_acquisition is None  # YTD thiếu tháng -> N/A
+    assert c[4].new_acquisition is None  # fixture không có chỉ tiêu NĂM cho NEW_ACQ
     assert c[4].using_customer is None  # không có chỉ tiêu năm
 
 

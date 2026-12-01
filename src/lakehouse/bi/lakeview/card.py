@@ -51,7 +51,7 @@ def card_sql(catalog: str) -> dict[str, str]:
     """SQL dataset Card. Ngày báo cáo = ngày publish gần nhất <= :report_date (lịch
     `gold_serving.card_report_calendar`), đọc `card_mart_kpi_monthly` tại ĐÚNG ngày đó (mart
     đã chốt tồn / MTD / YTD / thẻ dùng distinct theo ngày này -> chọn giữa tháng vẫn có tháng
-    hiện tại, không đọc tương lai). Luỹ kế thiếu ngày -> NULL (N/A), không hiện 0.
+    hiện tại, không đọc tương lai). Luỹ kế thiếu ngày -> NULL (ẩn ô so sánh), không hiện 0.
 
     So sánh: vs Last Month = tháng trước (cuối tháng); vs Last Year-end = tháng 12 năm trước
     (như API gốc, KHÔNG phải YoY cùng kỳ). Tỷ lệ rủi ro so sánh bằng điểm % (pp).
@@ -198,7 +198,7 @@ UNION ALL SELECT year_month, 'Termination', closed_m FROM six""",
         "card_base_using": month
         + """
 SELECT year_month AS month, 'Customer Base' AS series, eop AS members FROM six
-UNION ALL SELECT year_month, 'Using Mem', usg FROM six""",
+UNION ALL SELECT year_month, 'Using Members', usg FROM six""",
         # 2 cột riêng (Revolving là 1 phần của Balance -> KHÔNG xếp chồng)
         "card_balance": month
         + f"""
@@ -226,7 +226,8 @@ FROM six CROSS JOIN cur""",
          GROUP BY f.as_of_date),
 l AS (SELECT 1 AS line, 'vs Last Day' AS cmp, previous_date AS dd FROM cur
       UNION ALL SELECT 2, 'vs Last Month', previous_month_date FROM cur)
-SELECT l.line, concat(l.cmp, ' (', coalesce(date_format(l.dd, 'yyyy-MM-dd'), 'N/A'), ') pp')
+SELECT l.line, CASE WHEN l.dd IS NULL THEN concat(l.cmp, ' pp')
+                    ELSE concat(l.cmp, ' (', date_format(l.dd, 'yyyy-MM-dd'), ') pp') END
            AS compare,
        round(c.r1 - p.r1, 2) AS dpd_1p, round(c.r10 - p.r10, 2) AS dpd_10p,
        round(c.r30 - p.r30, 2) AS dpd_30p, round(c.rn - p.rn, 2) AS npl
@@ -251,7 +252,8 @@ FROM m CROSS JOIN cur WHERE m.year_month = cur.cm"""
     value_col = {"sales_volume": "sales_volume_k_usd", "balance": "balance_k_usd"}
 
     def note(col: str, ln: int, what: str) -> str:
-        return f"coalesce(concat(format_number(c.{col}_{ln}, 0), '% of {what}'), '{what}: N/A')"
+        # thiếu chỉ tiêu -> để trống (không hiện 'N/A')
+        return f"coalesce(concat(format_number(c.{col}_{ln}, 0), '% of {what}'), '')"
 
     out["card_kpi_cards"] = kpi_cards_sql(
         {"k": out["card_kpi"], "c": f"SELECT {piv} FROM ({out['card_kpi_compare']})"},
@@ -298,7 +300,7 @@ def card_dashboard(catalog: str) -> dict:
         "card_kpi_compare": "Overview KPI vs last month / year-end / target",
         "card_new_acq": "New Acquisition by channel",
         "card_in_out": "In & Out",
-        "card_base_using": "Customer Base & Using Mem",
+        "card_base_using": "Customer Base & Using Members",
         "card_balance": "Balance (K USD)",
         "card_volume": "Sales Volume (K USD)",
         "card_ticket": "Spend per Member (USD)",
@@ -376,12 +378,12 @@ def card_dashboard(catalog: str) -> dict:
     d.text("### 🟧 Sales Performance", 0, y)
     d.custom_viz(
         ds["card_base_using"],
-        "Customer Base & Using Mem",
+        "Customer Base & Using Members",
         vega.bars(
             "month",
             "members",
             "series",
-            {"Customer Base": c["base"], "Using Mem": c["using"]},
+            {"Customer Base": c["base"], "Using Members": c["using"]},
             glossy=True,
         ),
         0,

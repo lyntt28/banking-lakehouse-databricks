@@ -89,7 +89,7 @@ Mô tả 1 lần cho mọi bảng Silver / Gold có cột đó. Task `table_docs
 | `year_month` | Tháng của kỳ, dạng yyyy-MM |
 | `snapshot_date` | Ngày của snapshot dùng cho kỳ (tháng hiện tại: ngày báo cáo; tháng đã đóng: ngày cuối có dữ liệu) |
 | `is_month_closed` | Kỳ là tháng đã kết thúc |
-| `flow_complete` | Có đủ dữ liệu mọi ngày của kỳ; false thì chỉ tiêu luỹ kế để NULL (N/A), không hiện số thiếu |
+| `flow_complete` | Kỳ được phủ đủ: có dữ liệu mọi ngày, HOẶC tháng chỉ có mốc cuối tháng (generator ghi luồng cả tháng ở mốc đó); false thì chỉ tiêu luỹ kế để NULL, dashboard ẩn ô so sánh |
 | `ytd_complete` | Có đủ dữ liệu mọi ngày từ đầu năm đến kỳ này |
 | `monthly_avg_complete` | Có đủ số dư mọi ngày trong tháng để tính bình quân tháng |
 | `valid_from` | SCD2: ngày bắt đầu hiệu lực của phiên bản |

@@ -126,7 +126,7 @@
           "scale": {
             "domain": [
               "Customer Base",
-              "Using Mem"
+              "Using Members"
             ],
             "range": [
               "#27ae60",
@@ -141,7 +141,7 @@
     }
   ],
   "title": {
-    "text": "Customer Base & Using Mem",
+    "text": "Customer Base & Using Members",
     "fontSize": 22,
     "fontWeight": 700,
     "color": "#1a202c",

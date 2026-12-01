@@ -116,7 +116,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.all_pct) ? format(datum.all_pct, '.1f') + '%' : 'N/A'"
+            "expr": "isValid(datum.all_pct) ? format(datum.all_pct, '.1f') + '%' : '–'"
           }
         }
       }

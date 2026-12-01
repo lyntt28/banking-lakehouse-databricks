@@ -114,11 +114,14 @@ def _base(config: dict | None = None, **kw) -> dict:
     }
 
 
+MISSING = "–"  # thiếu dữ liệu: gạch ngang xám, KHÔNG hiện 'N/A' và không hiện 0
+
+
 def _signed(expr: str, unit: str = "", digits: int = 1) -> str:
-    """Biểu thức Vega: '▲ 1.2%' / '▼ 0.9%' / 'N/A' (NULL không hiện thành 0)."""
+    """Biểu thức Vega: '▲ 1.2%' / '▼ 0.9%' / '–' (NULL không hiện thành 0)."""
     return (
         f"(isValid({expr}) ? (({expr}) > 0 ? '▲ ' : ({expr}) < 0 ? '▼ ' : '▪ ') + "
-        f"format(abs({expr}), ',.{digits}f') + '{unit}' : 'N/A')"
+        f"format(abs({expr}), ',.{digits}f') + '{unit}' : '{MISSING}')"
     )
 
 
@@ -159,10 +162,11 @@ def kpi_card(
     thẻ của bản gốc Overdue).
 
     Dataset dạng dài *_kpi_cards (1 dòng / KPI, cột = KPI_FIELDS); spec lọc dòng `kpi`.
-    value_fmt / cmp_fmt: định dạng d3; cmp_unit: '%', ' pp' hoặc ''. So sánh NULL -> 'N/A'
-    xám. `lower_is_better` (tỷ lệ quá hạn, nợ xấu): tăng -> đỏ. notes=False: bỏ 2 dòng ghi
-    chú. center_head: tiêu đề + số lớn căn giữa cả khung, cỡ chữ +5. compact (với stacked):
-    3 dòng so sánh gom vào khối giữa thẻ (nhãn và số gần nhau), chữ to hơn."""
+    value_fmt / cmp_fmt: định dạng d3; cmp_unit: '%', ' pp' hoặc ''. So sánh NULL -> ẨN cả dòng
+    (không hiện 'N/A'). `lower_is_better` (tỷ lệ quá hạn, nợ xấu): tăng -> đỏ.
+    notes=False: bỏ 2 dòng ghi chú. center_head: tiêu đề + số lớn căn giữa cả khung, cỡ
+    chữ +5. compact (với stacked): 3 dòng so sánh gom vào khối giữa thẻ (nhãn và số gần
+    nhau), chữ to hơn."""
     up, down = (RED, GREEN) if lower_is_better else (GREEN, RED)
     size = 13 if compact else 11 if n_cmp == 3 else 11.5
 
@@ -170,7 +174,7 @@ def kpi_card(
         f = f"datum.cmp{n}"
         signed = (
             f"(isValid({f}) ? (({f}) > 0 ? '▲ ' : ({f}) < 0 ? '▼ ' : '▪ ') + "
-            f"format(abs({f}), datum.cmp_fmt) + datum.cmp_unit : 'N/A')"
+            f"format(abs({f}), datum.cmp_fmt) + datum.cmp_unit : '')"
         )
         return {
             "mark": {
@@ -186,7 +190,7 @@ def kpi_card(
                 "text": {
                     "value": {
                         "expr": f"isValid(datum.cmp{n}_label) && "
-                        f"datum.cmp{n}_label != '' ? {signed} + ' ' + "
+                        f"datum.cmp{n}_label != '' && isValid({f}) ? {signed} + ' ' + "
                         f"datum.cmp{n}_label : ''"
                     }
                 },
@@ -215,9 +219,9 @@ def kpi_card(
         f = f"datum.cmp{n}"
         signed = (
             f"(isValid({f}) ? (({f}) > 0 ? '▲ ' : ({f}) < 0 ? '▼ ' : '▪ ') + "
-            f"format(abs({f}), datum.cmp_fmt) + datum.cmp_unit : 'N/A')"
+            f"format(abs({f}), datum.cmp_fmt) + datum.cmp_unit : '')"
         )
-        show = f"isValid(datum.cmp{n}_label) && datum.cmp{n}_label != ''"
+        show = f"isValid(datum.cmp{n}_label) && datum.cmp{n}_label != '' && isValid({f})"
         row["mark"]["y"] = y
         row["encoding"]["text"] = {"value": {"expr": f"{show} ? {signed} : ''"}}
         label = {
@@ -288,7 +292,7 @@ def kpi_card(
                         "value": {
                             "expr": "isValid(datum.value) ? "
                             "format(datum.value, datum.value_fmt) "
-                            ": 'N/A'"
+                            f": '{MISSING}'"
                         }
                     }
                 },
@@ -371,7 +375,7 @@ def stat_tile(
                     "text": {
                         "value": {
                             "expr": f"isValid(datum.{field}) ? "
-                            f"format(datum.{field}, '{fmt}') : 'N/A'"
+                            f"format(datum.{field}, '{fmt}') : '{MISSING}'"
                         }
                     }
                 },
@@ -565,7 +569,7 @@ def product_table(
 # ---------------------------------------------------------------- gauge (Deposit)
 def gauge(color: str, field: str = "pct") -> dict:
     """Đồng hồ bán nguyệt % hoàn thành chỉ tiêu (1 cột `field`), co giãn theo ô widget.
-    Cung kẹp trong [0, 120]%, số ở giữa là giá trị thật (có thể âm / > 100). NULL -> 'N/A'."""
+    Cung kẹp trong [0, 120]%, số ở giữa là giá trị thật (có thể âm / > 100). NULL -> '–'."""
     r = "min(width / 2 - 10, height - 34)"  # bán kính
     cy = "height - 22"  # tâm (đáy cung)
     clamp = f"clamp(isValid(datum.{field}) ? datum.{field} : 0, 0, 120)"
@@ -595,7 +599,7 @@ def gauge(color: str, field: str = "pct") -> dict:
                         "value": {
                             "expr": f"isValid(datum.{field}) ? "
                             f"format(datum.{field}, '.1f') + '%' "
-                            ": 'N/A'"
+                            f": '{MISSING}'"
                         }
                     }
                 },
@@ -1201,7 +1205,7 @@ def signed_table(
     label: str, columns: list[tuple[str, str]], unit: str = "", lower_is_better: bool = False
 ) -> dict:
     """Bảng so sánh với số tăng xanh / giảm đỏ (ngược lại khi `lower_is_better`, vd tỷ lệ
-    nợ quá hạn), NULL 'N/A'. columns: (field, tiêu đề)."""
+    nợ quá hạn), NULL '–'. columns: (field, tiêu đề)."""
     up, down = (RED, GREEN) if lower_is_better else (GREEN, RED)
     fold = [c for c, _ in columns]
     titles = {c: t for c, t in columns}

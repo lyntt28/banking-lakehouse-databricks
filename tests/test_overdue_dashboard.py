@@ -202,7 +202,7 @@ def test_mid_month_never_reads_future_or_unpublished(spark, views):
 def test_missing_comparison_is_na_not_zero(spark, views):
     rows = {r.period: r for r in run(spark, "ovd_compare", "2025-11-30")}
     assert rows["Y1"].actual_date is None
-    assert rows["Y1"].overdue_usd is None and rows["Y1"].ratio_txt == "N/A"
+    assert rows["Y1"].overdue_usd is None and rows["Y1"].ratio_txt == "–"
 
 
 def test_zero_denominator_ratio_is_null(spark, views):
@@ -263,10 +263,10 @@ def test_debt_groups_single_snapshot_and_total(spark, views):
 # ---------------------------------------------------------------- product / branch
 def test_product_amount_and_top5_ratio(spark, views):
     amt = {r.product_group: r for r in run(spark, "ovd_product", "2026-11-05")}
-    assert set(amt) == {"GOLD", "CLASSIC", "PLATINUM"}
-    assert amt["PLATINUM"].overdue_ratio is None
+    assert set(amt) == {"Gold", "Classic", "Platinum"}  # tên nhóm hiển thị dạng Title Case
+    assert amt["Platinum"].overdue_ratio is None
     top = run(spark, "ovd_product_top5", "2026-11-05")
-    assert [r.product_group for r in top] == ["CLASSIC", "GOLD"]  # PLATINUM: mẫu = 0
+    assert [r.product_group for r in top] == ["Classic", "Gold"]  # Platinum: mẫu = 0
     assert float(top[0].overdue_ratio) == pytest.approx(400_000_000 / 700_000_000 * 100)
 
 

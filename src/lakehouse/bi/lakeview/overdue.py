@@ -47,7 +47,7 @@ def overdue_sql(catalog: str) -> dict[str, str]:
     Lịch `gold_serving.overdue_report_calendar` chỉ chứa ngày có batch Overdue đã kích hoạt.
     Ngày báo cáo = ngày publish gần nhất <= :report_date (không bao giờ đọc tương lai).
     Tỷ lệ = sum(ovd_bal) / sum(port_bal) * 100 trên tử / mẫu đã tổng hợp (không cộng tỷ lệ);
-    mẫu = 0 -> NULL. Kỳ so sánh không có dữ liệu -> NULL / 'N/A', không coi là 0.
+    mẫu = 0 -> NULL. Kỳ so sánh không có dữ liệu -> NULL / '–', không coi là 0.
     USD = VND / tỷ giá USD gần nhất <= :report_date (cùng 1 tỷ giá cho mọi kỳ, như bản gốc)."""
     G = _q(catalog, "gold_serving")  # view batch đang dùng (lakehouse.control.serving)
     T, CAL = f"{G}.card_mart_overdue_daily", f"{G}.overdue_report_calendar"
@@ -88,7 +88,7 @@ k AS (
 
     def arrow(e: str, places: int, unit: str = "") -> str:
         return (
-            f"CASE WHEN {e} IS NULL THEN 'N/A' ELSE concat(CASE WHEN {e} > 0 THEN '▲ ' "
+            f"CASE WHEN {e} IS NULL THEN '–' ELSE concat(CASE WHEN {e} > 0 THEN '▲ ' "
             f"WHEN {e} < 0 THEN '▼ ' ELSE '▪ ' END, format_number(abs({e}), {places}), "
             f"'{unit}') END"
         )
@@ -110,7 +110,8 @@ FROM k WHERE period = 'CURRENT'""",
         + f"""
 , c AS (SELECT * FROM k WHERE period = 'CURRENT')
 SELECT k.ord, k.period, k.actual_date,
-       concat(k.cmp, ' (', coalesce(date_format(k.actual_date, 'yyyy-MM-dd'), 'N/A'), ')') AS cmp,
+       CASE WHEN k.actual_date IS NULL THEN k.cmp
+            ELSE concat(k.cmp, ' (', date_format(k.actual_date, 'yyyy-MM-dd'), ')') END AS cmp,
        round(c.overdue_ratio - k.overdue_ratio, 2) AS ratio_pp,
        round(c.overdue_usd - k.overdue_usd, 0) AS overdue_usd,
        round(c.ending_balance_usd - k.ending_balance_usd, 0) AS ending_usd,
@@ -157,8 +158,8 @@ ORDER BY month, v.del_grp""",
 , v AS ({
             agg(
                 "(SELECT report_date AS d FROM cur)",
-                ", coalesce(f.product_group, 'Other') AS pg",
-                ", coalesce(f.product_group, 'Other')",
+                ", initcap(lower(coalesce(f.product_group, 'Other'))) AS pg",
+                ", initcap(lower(coalesce(f.product_group, 'Other')))",
             )
         })
 SELECT pg AS product_group, ovd / cur.usd / 1000 AS overdue_k_usd,
@@ -169,8 +170,8 @@ FROM v CROSS JOIN cur""",
 , v AS ({
             agg(
                 "(SELECT report_date AS d FROM cur)",
-                ", coalesce(f.product_group, 'Other') AS pg",
-                ", coalesce(f.product_group, 'Other')",
+                ", initcap(lower(coalesce(f.product_group, 'Other'))) AS pg",
+                ", initcap(lower(coalesce(f.product_group, 'Other')))",
             )
         })
 SELECT pg AS product_group, ovd / nullif(port, 0) * 100 AS overdue_ratio

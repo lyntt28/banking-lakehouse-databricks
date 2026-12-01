@@ -114,7 +114,8 @@ per AS (SELECT stack(3, 1, 'vs Last Day', previous_date, 2, 'vs Last Month',
 cc AS (SELECT f.as_of_date, sum(f.retail_customers) AS r FROM {CASA} f
        WHERE f.as_of_date IN (SELECT d FROM cur UNION ALL SELECT dd FROM per) AND {loc()}
        GROUP BY f.as_of_date)
-SELECT per.ord, concat(per.cmp, ' (', coalesce(date_format(per.dd, 'yyyy-MM-dd'), 'N/A'), ')')
+SELECT per.ord, CASE WHEN per.dd IS NULL THEN per.cmp
+                     ELSE concat(per.cmp, ' (', date_format(per.dd, 'yyyy-MM-dd'), ')') END
            AS compare,
        round(CASE per.ord WHEN 1 THEN t.b1 WHEN 2 THEN t.b2 ELSE t.b3 END {k}, 0)
            AS ending_balance,

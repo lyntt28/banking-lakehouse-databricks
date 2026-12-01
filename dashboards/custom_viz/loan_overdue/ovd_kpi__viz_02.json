@@ -91,7 +91,7 @@
       "encoding": {
         "text": {
           "value": {
-            "expr": "isValid(datum.fx_vnd_usd) ? format(datum.fx_vnd_usd, ',.0f') : 'N/A'"
+            "expr": "isValid(datum.fx_vnd_usd) ? format(datum.fx_vnd_usd, ',.0f') : '–'"
           }
         }
       }
