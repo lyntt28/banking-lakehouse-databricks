@@ -2,6 +2,10 @@
 # Mỗi target = 1 môi trường. Code giống nhau, chỉ khác catalog.
 bundle:
   name: banking-lakehouse
+  # dataset_catalog (resources/dashboards.yml) cần CLI >= 0.281.0. CLI cũ hơn chỉ cảnh báo
+  # "unknown field" rồi bỏ qua -> dashboard deploy lên mất catalog, mọi chart báo
+  # TABLE_OR_VIEW_NOT_FOUND. Ràng buộc này làm CLI cũ dừng hẳn thay vì deploy hỏng.
+  databricks_cli_version: ">= 0.281.0"
 
 include:
   - resources/*.yml
