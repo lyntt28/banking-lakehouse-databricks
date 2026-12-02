@@ -18,7 +18,8 @@ def _v(dash: str, order: int, name: str, desc: str, sql: str) -> None:
 
 
 G = "{catalog}.gold_serving"  # view batch đang dùng (lakehouse.control.serving)
-# ngày Gold đang phục vụ: chỉ đổi khi publish đủ 17 bảng (lakehouse/pipelines/gold.py)
+# ngày Gold đang phục vụ: chỉ đổi khi publish đủ mọi bảng trong control/gold_tables.py
+# (lakehouse/pipelines/gold.py chặn kích hoạt nếu nhánh publish ghi lệch danh mục)
 PUB = "(SELECT max(as_of_date) FROM {catalog}.ops.published_batches)"
 
 # ============================================================ 1. CARD BUSINESS

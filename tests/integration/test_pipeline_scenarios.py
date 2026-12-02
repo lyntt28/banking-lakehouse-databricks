@@ -726,6 +726,51 @@ def test_6c_correction_older_than_watermark_stops_for_replay(spark, published):
     assert _gold_fingerprint(spark) == published["gold_ok"]
 
 
+def test_6c2_correction_older_than_the_window_is_not_detected(spark, published):
+    """Cửa sổ soi correction (ADR-023): file sửa cho D1 trong khi watermark ở D2.
+
+    Cửa sổ mặc định bao D1 -> dừng để replay. Cửa sổ 0 ngày -> job KHÔNG thấy, chạy bình thường
+    (người vận hành replay). Nhờ cửa sổ, `find_corrections` không phải quét mọi ngày Bronze."""
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.daily import CorrectionNeedsReplay
+    from lakehouse.pipelines.silver import SilverConfig
+
+    _resend(spark, "loans", D1)
+    assert daily.find_corrections(spark, SilverConfig(catalog="")) == [D1]
+    assert daily.find_corrections(spark, SilverConfig(catalog="", correction_window_days=0)) == []
+    # ngoài cửa sổ -> không chặn job; không có ngày mới nên không xử lý gì
+    assert daily.run(spark, SilverConfig(catalog="", correction_window_days=0)) == []
+    with pytest.raises(CorrectionNeedsReplay, match=D1):
+        daily.run(spark, SilverConfig(catalog=""))
+    assert _silver_fingerprint(spark) == published["silver_ok"]
+    assert _gold_fingerprint(spark) == published["gold_ok"]
+
+
+def test_7b_date_spine_covers_a_date_missing_from_the_loans_feed(spark, fresh_bronze):
+    """Kế hoạch ngày lấy từ MỌI bảng bắt buộc, không chỉ `bronze.loans`.
+
+    Trước đây date spine chỉ đọc `bronze.loans`: một ngày mà nguồn gửi các bảng khác nhưng
+    thiếu loans sẽ không vào kế hoạch -> dev / test (không có `expected_until`) bỏ qua ngày đó
+    im lặng. Giờ ngày đó vẫn được lên kế hoạch và dừng lại ở `SourceFilesMissing`."""
+    from pyspark.sql import functions as F
+
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines import silver as ps
+    from lakehouse.pipelines.silver import SilverConfig, SourceFilesMissing
+
+    cfg = SilverConfig(catalog="")
+    assert ps.bronze_dates(spark, cfg) == [D1, D2]
+    spark.sql(f"DELETE FROM bronze.loans WHERE _as_of_date = DATE'{D2}'")
+    assert spark.table("bronze.loans").filter(F.col("_as_of_date") == F.lit(D2)).count() == 0
+    assert ps.bronze_dates(spark, cfg) == [D1, D2]  # vẫn thấy D2 qua các bảng khác
+
+    # D1 chạy xong, D2 dừng lại vì thiếu file bắt buộc - không nhảy qua
+    with pytest.raises(SourceFilesMissing, match=D2):
+        daily.run(spark, cfg)
+    assert _runs(spark, "silver")[-1] == (D2, "FAILED")
+    assert [d for d, st in _runs(spark, "gold") if st == "SUCCESS"] == [D1]
+
+
 def test_7_daily_runner_catches_up_silver_and_gold_per_day(spark, fresh_bronze):
     """Gián đoạn nhiều ngày: Silver + Gold phải chạy XEN KẼ từng ngày (snapshot MERGE)."""
     from lakehouse.pipelines import daily

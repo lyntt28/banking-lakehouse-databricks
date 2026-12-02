@@ -36,8 +36,21 @@ ngược lại** (`tests/test_architecture.py` kiểm tra trong CI):
 - **SQL động**: ngày đi qua `check_date`, chuỗi tự do phải escape; không ghép input người dùng.
 - **Quyền**: bảng mới ở `gold`/`ops` mặc định không cấp cho nhóm đọc giới hạn; thêm vào
   `TABLE_GRANTS` có chủ đích.
+- **Quyết định kiến trúc phải có ADR.** Đổi `write_mode` của bảng Silver, thêm / bỏ một gate,
+  đổi cách publish, đổi ngữ nghĩa chạy lại, chọn (hay loại) một dịch vụ của Databricks → thêm 1
+  mục vào `docs/decisions.md` theo đúng khung *context → decision → alternatives → consequences*.
+  Không có ADR thì người đọc sau chỉ thấy phần hệ quả (vd `GoldGap`) mà không biết vì sao nó tồn
+  tại — xem ADR-023 là ví dụ về khoảng trống đó.
+- **Ngôn ngữ**: mọi thứ người ngoài đọc đầu tiên khi đánh giá repo là **tiếng Anh** —
+  `README.md`, `docs/*.md`, `databricks.yml`, `resources/*.yml`, `.github/workflows/*`.
+  Comment / docstring **tiếng Việt** chỉ dùng trong code Python để giải thích nghiệp vụ ngân
+  hàng (TT 11/2021, grain file nguồn, ngữ nghĩa correction); tên biến / hàm / bảng luôn tiếng
+  Anh. `CONTRIBUTING.md` và PR template giữ tiếng Việt (dành cho người đóng góp).
 - Python 3.11, `ruff` (line 100; độ phức tạp hàm <= 12, <= 60 câu lệnh: tách hàm thay vì tắt
-  rule). Comment/docstring tiếng Việt cho nghiệp vụ, tên code tiếng Anh. Format bằng `ruff format` (CI chạy `ruff format --check`, phiên bản ruff ghim trong requirements-dev.txt).
+  rule). Format bằng `ruff format` (CI chạy `ruff format --check`, phiên bản ruff ghim trong requirements-dev.txt).
+- **Coverage là gate, không phải báo cáo**: `[tool.coverage.report] fail_under` trong
+  `pyproject.toml`. Tính cho CẢ package `lakehouse` (gồm `bi/lakeview`); giảm coverage thì nâng
+  test, không hạ ngưỡng.
 - Tên bảng luôn qua `lakehouse.common.names.fq` (kiểm tra identifier: tên ghép vào SQL).
 
 ## Chạy local

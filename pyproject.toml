@@ -14,11 +14,14 @@ where = ["src", "."]
 include = ["lakehouse*", "data_generator*"]
 
 [tool.coverage.run]
+# Cả package, kể cả bi/lakeview (~3.5k dòng sinh dashboard): bỏ ra ngoài thì con số coverage
+# chỉ nói về 2/3 repo.
 source = ["src/lakehouse"]
-omit = ["src/lakehouse/bi/lakeview/*"]
 
 [tool.coverage.report]
 skip_empty = true
+# Ngưỡng sàn (ratchet): CI đỏ nếu coverage tụt xuống dưới. Nâng dần khi thêm test, không hạ.
+fail_under = 60
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,7 +1,8 @@
-# 3 dashboard AI/BI (Lakeview) dựng lại từ dashboard Flask + Chart.js gốc.
-# File JSON sinh từ src/lakehouse/bi/lakeview/ (1 file / dashboard):  PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards
-# Bảng trong JSON không có catalog (gold.xxx, silver.xxx); dataset_catalog gắn catalog
-# của từng môi trường (bank_dev / bank_test / bank_prod).
+# 4 AI/BI (Lakeview) dashboards, rebuilt from the original Flask + Chart.js dashboards.
+# The JSON is generated from src/lakehouse/bi/lakeview/ (one file per dashboard):
+#   PYTHONPATH=src python -m lakehouse.bi.lakeview dashboards
+# Table names inside the JSON carry no catalog (gold.xxx, silver.xxx); dataset_catalog binds
+# each environment's catalog (bank_dev / bank_test / bank_prod).
 resources:
   dashboards:
     card_business:
@@ -25,7 +26,7 @@ resources:
       dataset_catalog: ${var.catalog}
       embed_credentials: false
 
-    # Dashboard vận hành cho Data Engineer (đọc bảng ops.*)
+    # Operations dashboard for the data engineer (reads the ops.* tables)
     ops_monitor:
       display_name: Lakehouse Operations Monitor
       file_path: ../dashboards/ops_monitor.lvdash.json

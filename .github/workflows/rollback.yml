@@ -1,18 +1,19 @@
 name: Rollback prod
 
-# Deploy lại code của 1 lần release prod trước (tag prod-*, do cd.yml tạo sau mỗi lần deploy prod).
-# Chỉ đưa CODE + định nghĩa job / dashboard về bản cũ; KHÔNG đụng dữ liệu. Dữ liệu sai thì xử lý
-# theo docs/incident_runbook.md (RESTORE / chạy lại ngày). Quy trình: docs/runbook.md mục Rollback.
+# Re-deploy the code of an earlier prod release (a prod-* tag, created by cd.yml after every
+# successful prod deploy). It rolls back CODE plus the job / dashboard definitions only; it does
+# NOT touch data. Wrong data is handled with docs/incident_runbook.md (RESTORE / re-run the date).
+# Procedure: docs/runbook.md, section "Rollback deploy".
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag release cần quay về (vd prod-20261201-0715-b66b01b)"
+        description: "Release tag to roll back to (e.g. prod-20261201-0715-b66b01b)"
         required: true
 
 concurrency:
-  group: cd-refs/heads/main     # cùng nhóm với cd.yml: không deploy chồng lên nhau
+  group: cd-refs/heads/main     # same group as cd.yml: never two overlapping deploys
   cancel-in-progress: false
 
 permissions:
@@ -21,7 +22,7 @@ permissions:
 jobs:
   rollback-prod:
     runs-on: ubuntu-latest
-    environment: prod            # Required reviewers: rollback cũng phải được duyệt
+    environment: prod            # Required reviewers: a rollback needs approval too
     permissions:
       contents: read
       id-token: write
@@ -35,15 +36,17 @@ jobs:
     steps:
       - name: Check tag format
         run: |
-          [[ "$TAG" =~ ^prod-[0-9]{8}-[0-9]{4}-[0-9a-f]{7}$ ]] || { echo "::error::tag phải dạng prod-YYYYMMDD-HHMM-<sha7>"; exit 1; }
+          [[ "$TAG" =~ ^prod-[0-9]{8}-[0-9]{4}-[0-9a-f]{7}$ ]] || { echo "::error::tag must look like prod-YYYYMMDD-HHMM-<sha7>"; exit 1; }
       - uses: actions/checkout@v4
         with:
           ref: refs/tags/${{ inputs.tag }}
       - uses: databricks/setup-cli@v1.28.0
+        with:
+          version: 0.299.0   # same pin as cd.yml: roll back with the CLI that deployed
       - name: Require OIDC config
         run: |
           for v in DATABRICKS_HOST DATABRICKS_CLIENT_ID RUN_AS_SP BUNDLE_VAR_notification_email; do
-            [ -n "${!v}" ] || { echo "::error::environment 'prod' thiếu $v"; exit 1; }
+            [ -n "${!v}" ] || { echo "::error::environment 'prod' is missing $v"; exit 1; }
           done
           echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"
           if [ -n "$WAREHOUSE_ID" ]; then echo "BUNDLE_VAR_warehouse_id=$WAREHOUSE_ID" >> "$GITHUB_ENV"; fi

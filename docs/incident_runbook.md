@@ -104,4 +104,4 @@ Job daily tự nhận diện file sửa: Bronze có file nạp SAU lần Silver 
 
 ## Sau sự cố
 - Ghi lại: ngày, run_id, nguyên nhân, thời gian khắc phục.
-- Thêm regression test (`tests/integration/test_pipeline_e2e.py` có mẫu kịch bản lỗi).
+- Thêm regression test (`tests/integration/test_pipeline_scenarios.py` có mẫu kịch bản lỗi).

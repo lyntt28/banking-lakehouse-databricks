@@ -1,7 +1,12 @@
 import pytest
 
 from lakehouse.contract import missing_tables, required_tables
-from lakehouse.control.calendar import business_dates, corrected_days, pending_dates
+from lakehouse.control.calendar import (
+    business_dates,
+    corrected_days,
+    correction_window_start,
+    pending_dates,
+)
 from lakehouse.control.runs import assert_fresh, assert_reset_allowed
 from lakehouse.transforms.silver import ORDER
 
@@ -60,6 +65,29 @@ def test_freshness_gate():
         assert_fresh("2026-11-20", "2026-11-26", 2)
     with pytest.raises(RuntimeError):
         assert_fresh(None, "2026-11-26", 2)
+
+
+def test_correction_window_start_bounds_the_bronze_scan():
+    # cửa sổ tính LÙI từ watermark Silver; vượt mốc tháng vẫn đúng
+    assert correction_window_start("2026-11-30", 35) == "2026-10-26"
+    assert correction_window_start("2026-01-01", 1) == "2025-12-31"
+    # 0 = chỉ soi đúng ngày watermark
+    assert correction_window_start("2026-11-30", 0) == "2026-11-30"
+    with pytest.raises(ValueError, match="correction_window_days"):
+        correction_window_start("2026-11-30", -1)
+    with pytest.raises(ValueError, match="Ngày không hợp lệ"):
+        correction_window_start("30/11/2026", 7)
+
+
+def test_corrected_days_ignores_dates_outside_the_window():
+    """Ghép `correction_window_start` + `corrected_days`: ngày cũ hơn cửa sổ bị loại khỏi
+    `silver_done_at` trước khi so, nên không bị báo là correction (xem find_corrections)."""
+    loaded = {"2026-09-01": 20, "2026-11-30": 20}
+    done = {"2026-09-01": 10, "2026-11-30": 10}
+    assert corrected_days(loaded, done) == ["2026-09-01", "2026-11-30"]
+    since = correction_window_start("2026-11-30", 35)
+    in_window = {d: ts for d, ts in done.items() if d >= since}
+    assert corrected_days(loaded, in_window) == ["2026-11-30"]
 
 
 def test_corrected_days_detects_files_loaded_after_silver_success():

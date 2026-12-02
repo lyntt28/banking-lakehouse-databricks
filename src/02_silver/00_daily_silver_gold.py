@@ -14,6 +14,10 @@ dbutils.widgets.text("max_fail_pct", "5")
 dbutils.widgets.text("expected_lag_days", "")  # "" = tắt ngày dự kiến / SLA
 dbutils.widgets.text("sla_hour", "9")
 dbutils.widgets.text("daily_from", "")  # "" = tự suy ra
+# múi giờ nghiệp vụ: quyết định "hôm nay" cho ngày dự kiến + hạn SLA
+dbutils.widgets.text("timezone", "Asia/Ho_Chi_Minh")
+# cửa sổ soi file sửa (ngày lùi từ watermark Silver); cũ hơn -> replay tay, xem ADR-023
+dbutils.widgets.text("correction_window_days", "35")
 # smoke test CD: true = không xử lý ngày nào thì FAIL (job xanh phải chứng minh có xử lý)
 dbutils.widgets.text("require_progress", "false")
 # true = kiểm tra các bảng Silver cùng tầng + 3 nhánh Gold song song (mặc định tắt, xem
@@ -31,7 +35,7 @@ if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
 from lakehouse.admin.governance import assert_pipeline_identity
-from lakehouse.common.dates import check_date
+from lakehouse.common.dates import DEFAULT_TZ, check_date
 from lakehouse.control.runs import watermark
 from lakehouse.pipelines import daily
 from lakehouse.pipelines.silver import SilverConfig
@@ -48,6 +52,8 @@ cfg = SilverConfig(
     ),
     sla_hour=int(dbutils.widgets.get("sla_hour") or 9),
     daily_from=dbutils.widgets.get("daily_from").strip(),
+    tz=dbutils.widgets.get("timezone").strip() or DEFAULT_TZ,
+    correction_window_days=int(dbutils.widgets.get("correction_window_days") or 35),
     parallel=dbutils.widgets.get("parallel").strip() == "true",
 )
 assert_pipeline_identity(spark, cfg.catalog)

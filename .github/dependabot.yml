@@ -1,0 +1,28 @@
+# Dependency updates. The repo pins exact versions (requirements-dev.txt, pinned action SHAs /
+# tags, a pinned gitleaks release with a checksum), which is only safe if something tells us when
+# a pin goes stale. CI runs on every Dependabot PR, so a bump that breaks lint or the Spark tests
+# never reaches main.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # pyspark + delta-spark must move together: delta-spark is built against a Spark minor
+      # version, and a mismatch fails at session start, not at install time.
+      spark:
+        patterns: ["pyspark", "delta-spark"]
+      dev-tools:
+        patterns: ["ruff", "pytest", "pytest-cov"]
+    labels: ["dependencies"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    labels: ["dependencies", "ci"]

@@ -1,10 +1,11 @@
-# Databricks Asset Bundle (DAB) - mô tả toàn bộ project dưới dạng code.
-# Mỗi target = 1 môi trường. Code giống nhau, chỉ khác catalog.
+# Databricks Asset Bundle (DAB) - the whole project described as code.
+# One target = one environment. Same code everywhere, only the catalog differs.
 bundle:
   name: banking-lakehouse
-  # dataset_catalog (resources/dashboards.yml) cần CLI >= 0.281.0. CLI cũ hơn chỉ cảnh báo
-  # "unknown field" rồi bỏ qua -> dashboard deploy lên mất catalog, mọi chart báo
-  # TABLE_OR_VIEW_NOT_FOUND. Ràng buộc này làm CLI cũ dừng hẳn thay vì deploy hỏng.
+  # dataset_catalog (resources/dashboards.yml) needs CLI >= 0.281.0. An older CLI only warns
+  # "unknown field" and drops it -> the dashboard deploys without a catalog and every chart
+  # fails with TABLE_OR_VIEW_NOT_FOUND. This constraint stops an old CLI outright instead of
+  # letting it deploy something broken.
   databricks_cli_version: ">= 0.281.0"
 
 include:
@@ -16,41 +17,48 @@ variables:
     default: bank_dev
   notification_email:
     description: >
-      Email nhận cảnh báo khi Job lỗi (chỉ dùng ở test/prod).
-      Truyền khi deploy: databricks bundle deploy -t prod --var notification_email=you@example.com
+      Address that receives job failure alerts (test / prod only).
+      Pass it at deploy time: databricks bundle deploy -t prod --var notification_email=you@example.com
     default: alerts@example.com
 
   warehouse_id:
     description: >
-      SQL warehouse chạy dashboard AI/BI. Mặc định tra theo tên warehouse có sẵn của Free
-      Edition; workspace khác truyền ID khi deploy: --var warehouse_id=<id>
-      (hoặc biến môi trường BUNDLE_VAR_warehouse_id trong CD), không cần sửa file.
+      SQL warehouse that runs the AI/BI dashboards. Defaults to a lookup by the name of the
+      warehouse that Free Edition ships with; on another workspace pass the id at deploy time:
+      --var warehouse_id=<id> (or the BUNDLE_VAR_warehouse_id env var in CD). No file edit needed.
     lookup:
       warehouse: Serverless Starter Warehouse
   governance_dry_run:
     description: >
-      true = chỉ in SQL governance (Free Edition không có account groups);
-      false = áp dụng GRANT / column mask / row filter. Prod luôn false (xem target prod).
+      true = only print the governance SQL (Free Edition has no account groups);
+      false = actually apply GRANT / column mask / row filter. Prod is always false (see target prod).
     default: "true"
   expected_lag_days:
     description: >
-      Ngày dữ liệu phải có = hôm nay - N (1 = file hôm qua). "" = tắt kiểm tra ngày dự kiến / SLA
-      (dev, test chạy theo file có sẵn). Prod = 1.
+      The business date that must be present = today - N (1 = yesterday's files). "" turns the
+      expected-date / SLA check off (dev and test run on whatever files exist). Prod = 1.
     default: ""
   max_gold_age_days:
     description: >
-      Job giám sát: batch Gold mới nhất được cũ tối đa N ngày. Prod = 1 (sáng nay phải có số
-      hôm qua); dev / test chạy theo dữ liệu có sẵn nên nới hơn.
+      Monitoring job: how many days old the newest Gold batch may be. Prod = 1 (this morning must
+      hold yesterday's numbers); dev / test run on whatever data exists, so the limit is looser.
     default: "2"
+  timezone:
+    description: >
+      Business time zone (IANA name). Drives the job schedules and what the pipeline considers
+      "today" for the expected date and the SLA deadline. Override per environment / region:
+      --var timezone=Asia/Singapore
+    default: Asia/Ho_Chi_Minh
   run_as_sp:
     description: >
-      Application ID của service principal CHẠY job (runtime identity) ở test/prod.
-      Khác với identity deploy (CI/CD). Truyền khi deploy: --var run_as_sp=<application-id>
+      Application id of the service principal that RUNS the jobs (runtime identity) on test/prod.
+      Different from the deploy identity used by CI/CD. Pass it at deploy time:
+      --var run_as_sp=<application-id>
     default: ""
 
 targets:
   dev:
-    mode: development       # tên Job có tiền tố [dev <user>], Job bị pause sẵn
+    mode: development       # job names get a "[dev <user>]" prefix and schedules are paused
     default: true
     variables:
       catalog: bank_dev
@@ -87,7 +95,7 @@ targets:
     mode: production
     variables:
       catalog: bank_prod
-      # Prod enforce governance thật; Free Edition (không có account group) chỉ chạy dev/test.
+      # Prod enforces governance for real; Free Edition (no account groups) only runs dev/test.
       governance_dry_run: "false"
       expected_lag_days: "1"
       max_gold_age_days: "1"
@@ -99,44 +107,46 @@ targets:
     resources:
       jobs:
         banking_lakehouse_daily:
-          # Chỉ prod chạy theo lịch: mỗi giờ 06:30 -> 10:30 giờ Việt Nam. File chưa về trước
-          # SLA (09:00) -> WAITING, lần sau chạy tiếp; 09:30 vẫn thiếu -> FAILED + email.
-          # Đã xử lý xong thì các lần sau không có ngày chờ (idempotent).
+          # Only prod runs on a schedule: hourly at :30 from 06:30 to 10:30 business time. Files
+          # that have not arrived before the SLA (09:00) leave the date WAITING and the next run
+          # continues; still missing at 09:30 -> FAILED + email. Once a date is done the later
+          # runs find nothing pending (idempotent) and stop after skip_gate.
           schedule:
             quartz_cron_expression: "0 30 6-10 * * ?"
-            timezone_id: Asia/Ho_Chi_Minh
+            timezone_id: ${var.timezone}
             pause_status: UNPAUSED
           email_notifications:
             on_failure:
               - ${var.notification_email}
         banking_maintenance_weekly:
           schedule:
-            quartz_cron_expression: "0 0 3 ? * SUN"   # 03:00 Chủ nhật
-            timezone_id: Asia/Ho_Chi_Minh
+            quartz_cron_expression: "0 0 3 ? * SUN"   # 03:00 Sunday
+            timezone_id: ${var.timezone}
             pause_status: UNPAUSED
           email_notifications:
             on_failure:
               - ${var.notification_email}
         banking_ml_cross_sell_weekly:
-          # Notebook ML tự kiểm tra Gold đã publish trong 2 ngày gần nhất, không thì dừng.
+          # The ML notebook checks itself that Gold was published within the last 2 days and
+          # stops otherwise, so it never trains on stale data.
           schedule:
-            quartz_cron_expression: "0 30 8 ? * MON"   # 08:30 thứ Hai, sau job daily
-            timezone_id: Asia/Ho_Chi_Minh
+            quartz_cron_expression: "0 30 8 ? * MON"   # 08:30 Monday, after the daily job
+            timezone_id: ${var.timezone}
             pause_status: UNPAUSED
           email_notifications:
             on_failure:
               - ${var.notification_email}
         banking_monitor_daily:
-          # 11:15 giờ VN: sau lần chạy daily cuối (10:30) và hạn SLA 09:00
+          # 11:15 business time: after the last daily run (10:30) and after the 09:00 SLA.
           schedule:
             quartz_cron_expression: "0 15 11 * * ?"
-            timezone_id: Asia/Ho_Chi_Minh
+            timezone_id: ${var.timezone}
             pause_status: UNPAUSED
           email_notifications:
             on_failure:
               - ${var.notification_email}
 
-  # Đợt 2: thêm target azure (host = workspace Azure Databricks, cluster riêng)
+  # Phase 2: add an `azure` target (host = Azure Databricks workspace, its own compute)
   # azure:
   #   mode: production
   #   workspace:

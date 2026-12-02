@@ -76,7 +76,7 @@ def rollback_after_failure(
 
 
 def rollback_publish(spark, catalog: str, run_id: str) -> list[str]:
-    """Publish Gold lỗi TRƯỚC khi kích hoạt batch (vd: bảng thứ 3/18): đưa mọi bảng đã ghi về
+    """Publish Gold lỗi TRƯỚC khi kích hoạt batch (vd: lỗi ở bảng thứ 3): đưa mọi bảng đã ghi về
     version trước publish -> dọn dòng của batch lỗi. Không gọi sau khi đã kích hoạt (con trỏ
     sẽ trỏ vào batch bị xoá, xem pipelines/gold.py). Trả về các lệnh đã chạy."""
     t = fq(catalog, "ops", "publish_versions")

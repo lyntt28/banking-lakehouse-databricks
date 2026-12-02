@@ -6,8 +6,8 @@ on:
     branches: [main]
 
 jobs:
-  # Quét secret (mật khẩu, token, khoá) trong TOÀN BỘ lịch sử git, không chỉ commit mới:
-  # secret đã lọt vào 1 commit cũ vẫn đọc được trên repo public.
+  # Scan for secrets (passwords, tokens, keys) across the WHOLE git history, not just the new
+  # commits: a secret that slipped into an old commit is still readable on a public repo.
   secret-scan:
     runs-on: ubuntu-latest
     permissions:
@@ -69,31 +69,32 @@ jobs:
           name: coverage
           path: coverage.xml
 
-  # Chỉ chạy khi repo variable CD_ENABLED = 'true' (Settings -> Variables). Khi đã bật mà
-  # thiếu secret -> FAIL (không còn "xanh mà thật ra bị bỏ qua").
-  # Chưa bật -> job hiện "skipped" trên PR, đúng với thực tế là bundle CHƯA được validate.
+  # Runs only when the repo variable CD_ENABLED = 'true' (Settings -> Variables). Once enabled,
+  # a missing secret FAILS the job (never "green but actually skipped").
+  # Not enabled -> the job shows as "skipped" on the PR, which is the truth: the bundle was NOT
+  # validated.
   bundle-validate:
     runs-on: ubuntu-latest
     needs: lint-and-test
     if: vars.CD_ENABLED == 'true'
-    # environment riêng -> OIDC subject = repo:<owner>/<repo>:environment:ci
-    # (tạo federation policy riêng cho CI, quyền chỉ đủ để validate)
+    # Its own environment -> OIDC subject = repo:<owner>/<repo>:environment:ci
+    # (a separate federation policy for CI, with just enough permission to validate)
     environment: ci
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
     permissions:
       contents: read
-      id-token: write   # OIDC, chỉ job này
+      id-token: write   # OIDC, this job only
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@v1.28.0
         with:
-          version: 0.299.0   # >= 0.281.0, xem databricks.yml
+          version: 0.299.0   # >= 0.281.0, see databricks.yml
       - name: Require OIDC config
         run: |
           if [ -z "$DATABRICKS_HOST" ] || [ -z "$DATABRICKS_CLIENT_ID" ]; then
-            echo "::error::CD_ENABLED=true nhưng environment 'ci' thiếu DATABRICKS_HOST / DATABRICKS_CLIENT_ID"
+            echo "::error::CD_ENABLED=true but environment 'ci' is missing DATABRICKS_HOST / DATABRICKS_CLIENT_ID"
             exit 1
           fi
           echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"
