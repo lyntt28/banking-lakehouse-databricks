@@ -7,6 +7,9 @@
 # MAGIC   Bị chặn trên catalog prod: prod dùng quy trình staging -> gate -> publish (docs/runbook.md),
 # MAGIC   không drop bảng mà người dùng đang đọc. Sau reset phải chạy lại governance (mask/filter
 # MAGIC   gắn trên bảng bị drop sẽ mất).
+# MAGIC   CHẠY VỚI `max_retries = 0`: task fail giữa chừng mà job retry thì lần chạy lại sẽ
+# MAGIC   reset lần nữa, xoá sạch tiến độ. Muốn chạy tiếp sau khi fail: `reset=false`
+# MAGIC   (chạy tiếp từ watermark của `ops.pipeline_runs`).
 
 # COMMAND ----------
 
@@ -45,7 +48,10 @@ if reset:
 # COMMAND ----------
 
 # Silver + Gold xen kẽ từng ngày (bắt buộc: Silver snapshot là MERGE, xem lakehouse/pipelines/daily.py)
+# timeout 0 = KHÔNG giới hạn: backfill nhiều tháng (mỗi mốc cuối tháng mang trọn 1 tháng giao
+# dịch) chạy lâu hơn mọi mốc cố định; hết timeout -> task fail -> job retry chạy lại reset và
+# xoá sạch tiến độ. Muốn chặn thời gian thì đặt timeout ở cấp job, đừng đặt ở đây.
 dbutils.notebook.run(
-    "../02_silver/00_daily_silver_gold", 14400, {"catalog": catalog, "as_of_date": ""}
+    "../02_silver/00_daily_silver_gold", 0, {"catalog": catalog, "as_of_date": ""}
 )
 display(spark.table(f"{catalog}.ops.pipeline_runs").orderBy("as_of_date", "layer", "started_at"))
