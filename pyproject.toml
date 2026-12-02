@@ -20,8 +20,9 @@ source = ["src/lakehouse"]
 
 [tool.coverage.report]
 skip_empty = true
-# Ngưỡng sàn (ratchet): CI đỏ nếu coverage tụt xuống dưới. Nâng dần khi thêm test, không hạ.
-fail_under = 60
+# Ngưỡng sàn (ratchet): CI đỏ nếu coverage tụt xuống dưới. Nâng khi thêm test, KHÔNG hạ.
+# Đo 2026-12-02 trên `pytest -m "not integration" --cov`: 81.6% (bi/lakeview 93%).
+fail_under = 80
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

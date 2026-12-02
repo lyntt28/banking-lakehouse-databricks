@@ -49,8 +49,8 @@ ngược lại** (`tests/test_architecture.py` kiểm tra trong CI):
 - Python 3.11, `ruff` (line 100; độ phức tạp hàm <= 12, <= 60 câu lệnh: tách hàm thay vì tắt
   rule). Format bằng `ruff format` (CI chạy `ruff format --check`, phiên bản ruff ghim trong requirements-dev.txt).
 - **Coverage là gate, không phải báo cáo**: `[tool.coverage.report] fail_under` trong
-  `pyproject.toml`. Tính cho CẢ package `lakehouse` (gồm `bi/lakeview`); giảm coverage thì nâng
-  test, không hạ ngưỡng.
+  `pyproject.toml` (hiện 80, đo được 81.6% từ `pytest -m "not integration" --cov`). Tính cho CẢ
+  package `lakehouse`, gồm `bi/lakeview`. Giảm coverage thì nâng test, không hạ ngưỡng.
 - Tên bảng luôn qua `lakehouse.common.names.fq` (kiểm tra identifier: tên ghép vào SQL).
 
 ## Chạy local
