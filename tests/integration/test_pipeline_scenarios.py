@@ -21,8 +21,11 @@ Kịch bản sự cố:
     5b. lỗi GIỮA bước publish Gold -> tự rollback mọi bảng đã ghi, không publish batch
     6. backfill ngày cũ hơn SCD2   -> bị từ chối, dữ liệu hiện tại không đổi
     6b. file sửa (correction)      -> ngày mới nhất: chạy lại Silver rồi Gold; ngày cũ: dừng
+    6c3. file sửa NGOÀI cửa sổ      -> job không tự thấy, không chặn; replay do người vận hành
     6d. file sửa có giá trị KHÁC    -> giá trị sửa vào Silver + Gold, dòng bị rút khỏi file mất
     7. gián đoạn nhiều ngày        -> daily chạy bù xen kẽ Silver/Gold = chạy từng ngày
+    7b. ngày thiếu riêng file loans -> vẫn vào kế hoạch (date spine đọc MỌI bảng bắt buộc) và
+                                      dừng ở SourceFilesMissing, không bị bỏ qua im lặng
 """
 
 from datetime import date
@@ -726,7 +729,7 @@ def test_6c_correction_older_than_watermark_stops_for_replay(spark, published):
     assert _gold_fingerprint(spark) == published["gold_ok"]
 
 
-def test_6c2_correction_older_than_the_window_is_not_detected(spark, published):
+def test_6c3_correction_older_than_the_window_is_not_detected(spark, published):
     """Cửa sổ soi correction (ADR-023): file sửa cho D1 trong khi watermark ở D2.
 
     Cửa sổ mặc định bao D1 -> dừng để replay. Cửa sổ 0 ngày -> job KHÔNG thấy, chạy bình thường
