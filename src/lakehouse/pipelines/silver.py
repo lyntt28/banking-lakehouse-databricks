@@ -288,6 +288,15 @@ def check_tables(
 
 
 # ---------------------------------------------------------------- 3) ghi kết quả DQ
+def union_by_name(a: DataFrame, b: DataFrame) -> DataFrame:
+    """Gộp 2 DataFrame theo tên cột.
+
+    KHÔNG dùng `DataFrame.unionByName` dạng unbound (method của lớp classic): trên Spark
+    Connect (serverless) object là `pyspark.sql.connect.dataframe.DataFrame`, chạy bản
+    classic sẽ chạm `_jdf` -> PySparkAttributeError."""
+    return a.unionByName(b)
+
+
 def record_dq(
     spark: SparkSession, cfg: SilverConfig, day: str, run_id: str, checked: dict[str, TableCheck]
 ) -> dict[str, int]:
@@ -296,7 +305,7 @@ def record_dq(
     if not checked:
         return {}
     tables = [checked[n] for n in ORDER if n in checked]
-    summaries = reduce(DataFrame.unionByName, [tc.summary for tc in tables])
+    summaries = reduce(union_by_name, [tc.summary for tc in tables])
     (
         summaries.select(F.lit(run_id).alias("run_id"), F.current_timestamp().alias("run_ts"), "*")
         .write.format("delta")
@@ -305,7 +314,7 @@ def record_dq(
     )
 
     quarantine = reduce(
-        DataFrame.unionByName,
+        union_by_name,
         [quarantine_records(tc.result.quarantine, tc.name, run_id) for tc in tables],
     )
     target = cfg.t("ops", "dq_quarantine")
