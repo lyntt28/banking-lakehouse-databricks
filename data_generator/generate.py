@@ -218,7 +218,10 @@ def generate(
                 new_accounts,
                 customers,
                 as_of,
-                max(1, sizes.accounts // 100),
+                # mốc cuối tháng: mở TK của CẢ THÁNG, không phải 1 ngày - nếu không thì các
+                # tháng lịch sử gần như không tăng số dư, còn tháng có đủ ngày thật nhảy vọt
+                # (gauge "% chỉ tiêu tăng trưởng" vọt lên vài trăm %).
+                max(1, sizes.accounts // 100) * span,
             )
 
         add(
@@ -268,7 +271,7 @@ def generate(
                 path("cards", "cards.csv"), cd.HEADERS["cards"], cd.snap_cards(rnd, cards, as_of)
             ),
         )
-        ctx, ctx_clean = cd.gen_card_transactions(rnd, sizes.card_txns_per_day * span, cards, as_of)
+        ctx, ctx_clean = cd.gen_card_transactions(rnd, sizes.card_txns_per_day, cards, as_of, span)
         add(
             "card_transactions",
             write_jsonl(path("card_transactions", "card_transactions.json"), ctx),

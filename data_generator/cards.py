@@ -156,55 +156,66 @@ def snap_cards(rnd: random.Random, cards: list[dict], as_of: date) -> list[list]
 
 
 def gen_card_transactions(
-    rnd: random.Random, n: int, cards: list[dict], as_of: date
+    rnd: random.Random, n: int, cards: list[dict], as_of: date, span: int = 1
 ) -> tuple[list[dict], list[dict]]:
-    """Trả về (tất cả giao dịch có lỗi cài cố ý, giao dịch sạch dùng tính KPI)."""
-    # Trong ngày chỉ một phần thẻ có phát sinh giao dịch (tỷ lệ sử dụng ~25%)
-    active = [c for c in cards if c["status"] == "ACTIVE" and rnd.random() < c["activity"] * 0.6]
-    active = active or [c for c in cards if c["status"] == "ACTIVE"]
-    weights = [c["activity"] for c in active]
+    """Trả về (tất cả giao dịch có lỗi cài cố ý, giao dịch sạch dùng tính KPI).
+
+    span > 1 (mốc cuối tháng đại diện CẢ THÁNG): sinh `span` lượt x `n` giao dịch, mỗi lượt
+    BỐC LẠI tập thẻ hoạt động của ngày đó. KHÔNG nhân thẳng n lên span: làm vậy thì cả tháng
+    giao dịch chỉ rơi vào tập thẻ của một ngày, khiến "số thẻ có dùng" (using_members) của các
+    tháng lịch sử thấp giả tạo so với tháng có đủ ngày thật."""
     day0 = datetime.combine(as_of, datetime.min.time())
     out, clean = [], []
-    for i in range(n):
-        c = rnd.choices(active, weights)[0]
-        ttype = rnd.choices(TXN_TYPES, [80, 4, 10, 6])[0]
-        if ttype == "CASH_ADVANCE":
-            mcc = MCC[-1]
-        elif c["lifestyle"] and rnd.random() < 0.4:
-            mcc = rnd.choice([m for m in MCC if m[0] in LIFESTYLE_MCC])
-        else:
-            mcc = rnd.choice(MCC[:-1])
-        amt = round(rnd.lognormvariate(13.5 + GRADE_RANK[c["grade"]] * 0.3, 1.1), -3) or 1000.0
-        if ttype == "INSTALLMENT":
-            amt = round(amt * 5, -3)
-        xborder = mcc[0] in ("4511", "7011") and rnd.random() < 0.3 or rnd.random() < 0.03
-        t = {
-            "txn_id": f"CTX{as_of:%Y%m%d}{i:08d}",
-            "card_no": c["card_no"],
-            "txn_ts": (day0 + timedelta(seconds=rnd.randint(0, 86399))).strftime(
-                "%Y-%m-%d %H:%M:%S"
-            ),
-            "amount": amt,
-            "currencycd": "VND",
-            "txn_type": ttype,
-            "mcc": mcc[0],
-            "merchant_name": rnd.choice(mcc[2]),
-            "channel": "ONLINE" if (mcc[0] in ("5999", "4511") or rnd.random() < 0.1) else "POS",
-            "location": "XBORDER" if xborder else "DOMESTIC",
-        }
-        bad = False
-        if hit(rnd):
-            t["amount"], bad = rnd.choice([0.0, -amt]), True  # số tiền <= 0 (FAIL)
-        elif hit(rnd, ERROR_RATE / 2):
-            t["card_no"], bad = f"9{i:015d}", True  # thẻ không tồn tại (FAIL)
-        elif i and hit(rnd, ERROR_RATE / 4):
-            # trùng txn_id khác nội dung (FAIL): Silver quarantine CẢ HAI bản ghi
-            # vì không biết bản nào đúng -> bản gốc cũng bị loại khỏi `clean` (xem cuối hàm)
-            t["txn_id"], bad = out[rnd.randint(0, i - 1)]["txn_id"], True
-        out.append(t)
-        if not bad:
-            clean.append(t)
-            c["balance"] = min(c["limit"] * 1.1, c["balance"] + amt)
+    for _day in range(max(1, span)):
+        # Trong ngày chỉ một phần thẻ có phát sinh giao dịch (tỷ lệ sử dụng ~25%)
+        active = [
+            c for c in cards if c["status"] == "ACTIVE" and rnd.random() < c["activity"] * 0.6
+        ]
+        active = active or [c for c in cards if c["status"] == "ACTIVE"]
+        weights = [c["activity"] for c in active]
+        for _k in range(n):
+            i = len(out)
+            c = rnd.choices(active, weights)[0]
+            ttype = rnd.choices(TXN_TYPES, [80, 4, 10, 6])[0]
+            if ttype == "CASH_ADVANCE":
+                mcc = MCC[-1]
+            elif c["lifestyle"] and rnd.random() < 0.4:
+                mcc = rnd.choice([m for m in MCC if m[0] in LIFESTYLE_MCC])
+            else:
+                mcc = rnd.choice(MCC[:-1])
+            amt = round(rnd.lognormvariate(13.5 + GRADE_RANK[c["grade"]] * 0.3, 1.1), -3) or 1000.0
+            if ttype == "INSTALLMENT":
+                amt = round(amt * 5, -3)
+            xborder = mcc[0] in ("4511", "7011") and rnd.random() < 0.3 or rnd.random() < 0.03
+            t = {
+                "txn_id": f"CTX{as_of:%Y%m%d}{i:08d}",
+                "card_no": c["card_no"],
+                "txn_ts": (day0 + timedelta(seconds=rnd.randint(0, 86399))).strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
+                "amount": amt,
+                "currencycd": "VND",
+                "txn_type": ttype,
+                "mcc": mcc[0],
+                "merchant_name": rnd.choice(mcc[2]),
+                "channel": (
+                    "ONLINE" if (mcc[0] in ("5999", "4511") or rnd.random() < 0.1) else "POS"
+                ),
+                "location": "XBORDER" if xborder else "DOMESTIC",
+            }
+            bad = False
+            if hit(rnd):
+                t["amount"], bad = rnd.choice([0.0, -amt]), True  # số tiền <= 0 (FAIL)
+            elif hit(rnd, ERROR_RATE / 2):
+                t["card_no"], bad = f"9{i:015d}", True  # thẻ không tồn tại (FAIL)
+            elif i and hit(rnd, ERROR_RATE / 4):
+                # trùng txn_id khác nội dung (FAIL): Silver quarantine CẢ HAI bản ghi
+                # vì không biết bản nào đúng -> bản gốc cũng bị loại khỏi `clean` (xem cuối hàm)
+                t["txn_id"], bad = out[rnd.randint(0, i - 1)]["txn_id"], True
+            out.append(t)
+            if not bad:
+                clean.append(t)
+                c["balance"] = min(c["limit"] * 1.1, c["balance"] + amt)
     seen: set[str] = set()
     dup_ids = {t["txn_id"] for t in out if t["txn_id"] in seen or seen.add(t["txn_id"])}
     clean = [t for t in clean if t["txn_id"] not in dup_ids]
