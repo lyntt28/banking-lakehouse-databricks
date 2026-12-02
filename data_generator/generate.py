@@ -61,6 +61,9 @@ class Sizes:
 # Tăng trưởng số thẻ mỗi tháng theo đúng tỷ lệ mở / đóng của cards.evolve_cards
 # (mở 0,15% - đóng 0,05% mỗi ngày, 30 ngày). Dùng để chiếu chỉ tiêu của các năm sau.
 CARD_MONTH_GROWTH = (1 + 0.0015 - 0.0005) ** 30
+# Tỷ lệ sử dụng hạn mức đặt làm chỉ tiêu dư nợ thẻ (cards.gen_card_transactions đẩy dư nợ
+# lên sát hạn mức, thực tế quanh 0,76).
+CARD_UTILIZATION = 0.75
 
 
 def card_targets(cards: list[dict], sizes: Sizes, nb: int, growth: float = 1.0) -> dict[str, float]:
@@ -72,12 +75,15 @@ def card_targets(cards: list[dict], sizes: Sizes, nb: int, growth: float = 1.0) 
     out = {}
     n = max(1, len(cards))
     for t in ("CN", "TC"):
-        share = sum(1 for c in cards if c["cust_type"] == t) / n
+        cards_t = [c for c in cards if c["cust_type"] == t]
+        share = len(cards_t) / n
         out[f"CARD_NEW_ACQ_{t}"] = len(cards) * growth * 0.0015 * 30 / nb * share
         out[f"CARD_CUSTOMER_BASE_{t}"] = len(cards) * growth * 1.02 / nb * share
         out[f"CARD_USING_{t}"] = len(cards) * 0.5 / nb * share
         out[f"CARD_SALES_VOLUME_{t}"] = sizes.card_txns_per_day * 2.5e6 * 30 / nb * share
-        out[f"CARD_BALANCE_{t}"] = len(cards) * growth * 8e6 / nb * share
+        # Dư nợ: theo TỔNG HẠN MỨC của chính nhóm thẻ đó, không theo hằng số mỗi thẻ -
+        # hạn mức chênh nhau tới 200 lần giữa CLASSIC và CORPORATE (common.CARD_PRODUCTS).
+        out[f"CARD_BALANCE_{t}"] = sum(c["limit"] for c in cards_t) * growth * CARD_UTILIZATION / nb
     return out
 
 
