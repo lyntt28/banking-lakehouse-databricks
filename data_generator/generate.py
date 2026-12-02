@@ -53,7 +53,9 @@ class Sizes:
     accounts: int = 30_000  # tài khoản tiền gửi (chưa tính TK vay)
     loans: int = 12_000
     txns_per_day: int = 100_000
-    card_txns_per_day: int = 5_000  # ~17 giao dịch / thẻ / tháng
+    # Mốc cuối tháng sinh span (28-31) lần số này -> ~1,5 triệu giao dịch thẻ / tháng
+    # lịch sử. Giảm bằng --scale nếu cần nhẹ hơn.
+    card_txns_per_day: int = 50_000
 
 
 # Tăng trưởng số thẻ mỗi tháng theo đúng tỷ lệ mở / đóng của cards.evolve_cards
