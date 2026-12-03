@@ -17,12 +17,15 @@ Quy ước so sánh (thống nhất mọi mart / dashboard):
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from datetime import date, timedelta
 
 from pyspark.sql import DataFrame, Window
 from pyspark.sql import functions as F
 
 DIMS = ["account_group", "group_class", "currencycd", "region", "branchnbr", "nationality"]
+# Kiểu tiền dùng chung cho mọi cột số dư / bình quân của các mart tiền gửi.
+MONEY = "decimal(38,6)"
 COMPARE_TAGS = ("d1", "m1", "y1")
 # kỳ hạn (tháng) -> nhóm như cột TENNOR của bang5; biên: [lo, hi) theo tháng
 TENOR_BUCKETS = [
@@ -117,8 +120,203 @@ def _snapshot(history: DataFrame, d: date | None, cols: list[str]) -> DataFrame 
     h = history
     for c in cols:
         if c not in h.columns:
-            h = h.withColumn(c, F.lit(None).cast("decimal(38,6)"))
+            h = h.withColumn(c, F.lit(None).cast(MONEY))
     return h.filter(F.col("as_of_date") == F.lit(d.isoformat()).cast("date")).select(*DIMS, *cols)
+
+
+@dataclass(frozen=True)
+class _TrendHistory:
+    """Lịch sử mart đã publish, rút gọn còn đúng ba thứ `build_mart_deposit_trend` cần.
+
+    snapshots       tag -> snapshot của ngày so sánh (None = kỳ đó chưa có dữ liệu)
+    compare_dates   tag -> ngày so sánh thực tế
+    avg_complete_at ngày -> MTD average của ngày đó có hợp lệ không (chuỗi ngày liên tục)
+    """
+
+    snapshots: dict[str, DataFrame | None]
+    compare_dates: dict[str, date | None]
+    avg_complete_at: dict[date, bool]
+
+    @staticmethod
+    def empty() -> _TrendHistory:
+        none_per_tag: dict[str, None] = dict.fromkeys(COMPARE_TAGS)
+        return _TrendHistory(dict(none_per_tag), dict(none_per_tag), {})
+
+
+def _read_trend_history(history: DataFrame | None, as_of_date: str) -> _TrendHistory:
+    """Đọc lịch sử mart MỘT lần: ngày so sánh, cờ đủ ngày, và snapshot của từng kỳ.
+
+    Chỉ đọc đúng ba snapshot D-1 / M-1 / Y-1 chứ không join với toàn bộ lịch sử.
+    """
+    if history is None:
+        return _TrendHistory.empty()
+    # bảng publish trước khi có các cột này -> thêm vào để schema khớp
+    for col, typ in (("branchnbr", "string"), ("nationality", "string")):
+        if col not in history.columns:
+            history = history.withColumn(col, F.lit(None).cast(typ))
+    past = history.filter(F.col("as_of_date") < F.lit(as_of_date).cast("date"))
+    complete_flag = (
+        F.max(F.col("monthly_avg_complete").cast("int"))
+        if "monthly_avg_complete" in past.columns
+        else F.lit(None)
+    )
+    # 1 dòng / ngày đã publish (vài trăm dòng) -> collect về driver an toàn
+    per_date = past.groupBy("as_of_date").agg(complete_flag.alias("complete")).collect()
+    avg_complete_at = {r.as_of_date: bool(r.complete) for r in per_date}
+    compare_dates = resolve_compare_dates(list(avg_complete_at), as_of_date)
+    snapshots = {
+        tag: _snapshot(past, compare_dates[tag], ["balance_vnd", "monthly_avg_balance_vnd"])
+        for tag in COMPARE_TAGS
+    }
+    return _TrendHistory(snapshots, compare_dates, avg_complete_at)
+
+
+def _left_join_on_dims(left: DataFrame, right: DataFrame, values: dict[str, str]) -> DataFrame:
+    """LEFT JOIN `right` vào `left` theo DIMS, so sánh null-safe (dimension có thể NULL).
+
+    Cột dimension của `right` được đổi tên tạm rồi bỏ đi, nên kết quả giữ đúng cột của `left`
+    và không bao giờ có tên cột trùng. `values`: cột giá trị của `right` -> tên trong kết quả.
+    """
+    renamed = right.select(
+        *[F.col(k).alias(f"_j_{k}") for k in DIMS],
+        *[F.col(src).alias(dst) for src, dst in values.items()],
+    )
+    on = [left[k].eqNullSafe(renamed[f"_j_{k}"]) for k in DIMS]
+    return left.join(renamed, on, "left").drop(*[f"_j_{k}" for k in DIMS])
+
+
+def _aggregate_report_day(
+    accounts: DataFrame,
+    products: DataFrame,
+    fx: DataFrame,
+    branches: DataFrame,
+    customers: DataFrame | None,
+) -> DataFrame:
+    """Số dư VND và số tài khoản đang mở của ngày báo cáo, gộp theo DIMS."""
+    deposits = _with_dims(_deposits_vnd(accounts, products, fx), branches, customers)
+    return deposits.groupBy(*DIMS).agg(
+        F.sum("balance_vnd").alias("balance_vnd"),
+        F.sum(_open().cast("int")).alias("open_accounts"),
+    )
+
+
+def _key_universe(report_day: DataFrame, hist: _TrendHistory) -> DataFrame:
+    """Tổ hợp dimension mà mart phải có dòng.
+
+    = tổ hợp của hôm nay
+    ∪ tổ hợp còn số dư ở D-1 / M-1 / Y-1 (khoản đã tất toán vẫn cần 1 dòng số dư 0, nếu không
+      dashboard sẽ không thấy phần giảm)
+    ∪ tổ hợp có MTD average ở D-1 (để bình quân tháng của tổ hợp đó vẫn cộng đủ).
+    """
+    keys = report_day.select(*DIMS)
+    for tag in COMPARE_TAGS:
+        snapshot = hist.snapshots[tag]
+        if snapshot is None:
+            continue
+        still_relevant = F.col("balance_vnd") != 0
+        if tag == "d1":
+            still_relevant = still_relevant | (F.coalesce("monthly_avg_balance_vnd", F.lit(0)) != 0)
+        keys = keys.unionByName(snapshot.filter(still_relevant).select(*DIMS))
+    return keys.distinct()
+
+
+def _add_comparisons(mart: DataFrame, hist: _TrendHistory) -> DataFrame:
+    """Thêm balance / monthly_avg / ngày so sánh / chênh lệch cho từng kỳ D-1, M-1, Y-1.
+
+    Kỳ không có snapshot -> NULL (không thay bằng 0); có snapshot nhưng thiếu tổ hợp dimension
+    -> số dư 0 (tài khoản đã tất toán hoặc mới mở). Xem "Quy ước so sánh" ở đầu file.
+    """
+    for tag in COMPARE_TAGS:
+        snapshot = hist.snapshots[tag]
+        compare_date = hist.compare_dates[tag]
+        if snapshot is None:
+            mart = mart.withColumn(f"balance_vnd_{tag}", F.lit(None).cast(MONEY)).withColumn(
+                f"monthly_avg_balance_{tag}", F.lit(None).cast(MONEY)
+            )
+        else:
+            # MTD average của kỳ so sánh chỉ dùng được khi chính ngày đó có chuỗi ngày đủ
+            avg_usable = hist.avg_complete_at.get(compare_date, False)
+            mart = (
+                _left_join_on_dims(
+                    mart,
+                    snapshot,
+                    {"balance_vnd": "_snap_balance", "monthly_avg_balance_vnd": "_snap_avg"},
+                )
+                .withColumn(f"balance_vnd_{tag}", F.coalesce("_snap_balance", F.lit(0)).cast(MONEY))
+                .withColumn(
+                    f"monthly_avg_balance_{tag}",
+                    (F.coalesce("_snap_avg", F.lit(0)) if avg_usable else F.lit(None)).cast(MONEY),
+                )
+                .drop("_snap_balance", "_snap_avg")
+            )
+        mart = mart.withColumn(
+            f"comparison_date_{tag}",
+            F.lit(compare_date.isoformat() if compare_date else None).cast("date"),
+        )
+        mart = mart.withColumn(f"diff_{tag}", F.col("balance_vnd") - F.col(f"balance_vnd_{tag}"))
+    return mart
+
+
+def _add_mtd_average(mart: DataFrame, as_of_date: str, hist: _TrendHistory) -> DataFrame:
+    """Bình quân từ đầu tháng, tính đệ quy từ ngày hôm trước:
+
+        avg_T = (avg_{T-1} * (n - 1) + balance_T) / n,  n = ngày trong tháng của T
+
+    Cộng được qua mọi dimension vì mọi tổ hợp dùng chung mẫu số n. Chỉ hợp lệ khi chuỗi ngày
+    liên tục từ ngày 1; đứt chuỗi -> NULL + monthly_avg_complete = false, KHÔNG lấy số dư cuối
+    ngày thay (sẽ ra một con số trông hợp lý nhưng sai).
+    """
+    report_date = _d(as_of_date)
+    day_of_month = report_date.day
+    previous_date = hist.compare_dates["d1"]
+    chain_unbroken = previous_date == report_date - timedelta(days=1) and hist.avg_complete_at.get(
+        previous_date, False
+    )
+    if day_of_month == 1:
+        complete, average = True, F.col("balance_vnd")
+    elif chain_unbroken:
+        complete = True
+        average = (
+            F.col("monthly_avg_balance_d1") * (day_of_month - 1) + F.col("balance_vnd")
+        ) / day_of_month
+    else:
+        complete, average = False, F.lit(None)
+    return mart.withColumn("monthly_avg_balance_vnd", average.cast(MONEY)).withColumn(
+        "monthly_avg_complete", F.lit(complete)
+    )
+
+
+def _add_share_pct(mart: DataFrame) -> DataFrame:
+    """Tỷ trọng trên tổng của ngày. Chỉ để tham khảo: dashboard KHÔNG cộng cột này mà tính lại
+    từ balance_vnd, vì tỷ trọng không cộng được."""
+    day_total = F.sum("balance_vnd").over(Window.partitionBy("as_of_date"))
+    return mart.withColumn(
+        "share_pct",
+        F.col("balance_vnd").cast("double")
+        / F.when(day_total != 0, day_total).cast("double")
+        * 100,
+    )
+
+
+_TREND_COLUMNS = [
+    "as_of_date",
+    *DIMS,
+    "balance_vnd",
+    "open_accounts",
+    "share_pct",
+    "monthly_avg_balance_vnd",
+    "monthly_avg_complete",
+    *[
+        col
+        for tag in COMPARE_TAGS
+        for col in (
+            f"balance_vnd_{tag}",
+            f"diff_{tag}",
+            f"monthly_avg_balance_{tag}",
+            f"comparison_date_{tag}",
+        )
+    ],
+]
 
 
 def build_mart_deposit_trend(
@@ -133,124 +331,26 @@ def build_mart_deposit_trend(
     """Mart ngày T. `history` = các ngày đã publish của chính mart (chỉ đọc đúng snapshot
     D-1 / M-1 / Y-1, không join với toàn bộ lịch sử); `customers` = KH hiệu lực tại T.
 
-    MTD average (cộng được qua mọi dimension vì cùng mẫu số = số ngày từ đầu tháng):
-        avg_T = (avg_{T-1} * (n - 1) + balance_T) / n,  n = ngày trong tháng của T
-    chỉ hợp lệ khi có đủ snapshot liên tục từ ngày 1 (ngày 1: avg = balance). Thiếu ngày ->
-    monthly_avg_balance_vnd = NULL, monthly_avg_complete = false (không lấy số dư cuối thay).
+    Đọc theo thứ tự các bước dưới đây; chi tiết từng bước ở docstring của hàm tương ứng.
     """
-    t = _d(as_of_date)
-    for c, typ in (("branchnbr", "string"), ("nationality", "string")):
-        if history is not None and c not in history.columns:
-            history = history.withColumn(c, F.lit(None).cast(typ))
-    dep = _with_dims(_deposits_vnd(accounts, products, fx), branches, customers)
-    cur = dep.groupBy(*DIMS).agg(
-        F.sum("balance_vnd").alias("balance_vnd"), F.sum(_open().cast("int")).alias("open_accounts")
-    )
+    hist = _read_trend_history(history, as_of_date)
+    report_day = _aggregate_report_day(accounts, products, fx, branches, customers)
 
-    hist = None
-    dates: dict[str, date | None] = {k: None for k in COMPARE_TAGS}
-    complete_at: dict[date, bool] = {}
-    if history is not None:
-        hist = history.filter(F.col("as_of_date") < F.lit(as_of_date).cast("date"))
-        flag = (
-            F.max(F.col("monthly_avg_complete").cast("int"))
-            if "monthly_avg_complete" in hist.columns
-            else F.lit(None)
-        )
-        meta = hist.groupBy("as_of_date").agg(flag.alias("c")).collect()  # vài trăm dòng
-        complete_at = {r.as_of_date: bool(r.c) for r in meta}
-        dates = resolve_compare_dates(list(complete_at), as_of_date)
+    mart = _left_join_on_dims(
+        _key_universe(report_day, hist),
+        report_day,
+        {"balance_vnd": "balance_vnd", "open_accounts": "open_accounts"},
+    )
+    # tổ hợp chỉ có ở kỳ so sánh -> hôm nay số dư 0, không phải NULL
+    mart = mart.withColumn(
+        "balance_vnd", F.coalesce("balance_vnd", F.lit(0)).cast(MONEY)
+    ).withColumn("open_accounts", F.coalesce("open_accounts", F.lit(0)).cast("long"))
 
-    # khóa = hiện tại ∪ khóa còn số dư ở D-1 / M-1 / Y-1 (khoản đã tất toán vẫn có dòng, số
-    # dư 0) ∪ khóa có MTD avg trong tháng (để bình quân tháng của khóa đó vẫn cộng đủ)
-    keys = cur.select(*DIMS)
-    snaps = {}
-    for tag in COMPARE_TAGS:
-        s = (
-            _snapshot(hist, dates[tag], ["balance_vnd", "monthly_avg_balance_vnd"])
-            if hist is not None
-            else None
-        )
-        snaps[tag] = s
-        if s is not None:
-            keep = F.col("balance_vnd") != 0
-            if tag == "d1":
-                keep = keep | (F.coalesce("monthly_avg_balance_vnd", F.lit(0)) != 0)
-            keys = keys.unionByName(s.filter(keep).select(*DIMS))
-    out = keys.distinct()
-    c2 = cur.select(*[F.col(k).alias(f"_c_{k}") for k in DIMS], "balance_vnd", "open_accounts")
-    out = (
-        out.join(c2, [out[k].eqNullSafe(c2[f"_c_{k}"]) for k in DIMS], "left")
-        .drop(*[f"_c_{k}" for k in DIMS])
-        .withColumn("balance_vnd", F.coalesce("balance_vnd", F.lit(0)).cast("decimal(38,6)"))
-        .withColumn("open_accounts", F.coalesce("open_accounts", F.lit(0)).cast("long"))
-    )
-    for tag, s in snaps.items():
-        if s is None:
-            out = out.withColumn(
-                f"balance_vnd_{tag}", F.lit(None).cast("decimal(38,6)")
-            ).withColumn(f"monthly_avg_balance_{tag}", F.lit(None).cast("decimal(38,6)"))
-        else:
-            r = s.select(
-                *[F.col(k).alias(f"_s_{k}") for k in DIMS],
-                F.col("balance_vnd").alias("_b"),
-                F.col("monthly_avg_balance_vnd").alias("_a"),
-            )
-            ok = complete_at.get(dates[tag], False)
-            out = (
-                out.join(r, [out[k].eqNullSafe(r[f"_s_{k}"]) for k in DIMS], "left")
-                .drop(*[f"_s_{k}" for k in DIMS])
-                .withColumn(f"balance_vnd_{tag}", F.coalesce("_b", F.lit(0)).cast("decimal(38,6)"))
-                .withColumn(
-                    f"monthly_avg_balance_{tag}",
-                    (F.coalesce("_a", F.lit(0)) if ok else F.lit(None)).cast("decimal(38,6)"),
-                )
-                .drop("_b", "_a")
-            )
-        out = out.withColumn(
-            f"comparison_date_{tag}",
-            F.lit(dates[tag].isoformat() if dates[tag] else None).cast("date"),
-        )
-        out = out.withColumn(f"diff_{tag}", F.col("balance_vnd") - F.col(f"balance_vnd_{tag}"))
-
-    # MTD average
-    n = t.day
-    d1 = dates["d1"]
-    if n == 1:
-        complete, avg = True, F.col("balance_vnd")
-    elif d1 == t - timedelta(days=1) and complete_at.get(d1, False):
-        complete = True
-        avg = (F.col("monthly_avg_balance_d1") * (n - 1) + F.col("balance_vnd")) / n
-    else:
-        complete, avg = False, F.lit(None)
-    out = (
-        out.withColumn("monthly_avg_balance_vnd", avg.cast("decimal(38,6)"))
-        .withColumn("monthly_avg_complete", F.lit(complete))
-        .withColumn("as_of_date", F.lit(as_of_date).cast("date"))
-    )
-    # tỷ trọng: tham khảo, dashboard KHÔNG cộng cột này (tính lại từ balance_vnd)
-    total = F.sum("balance_vnd").over(Window.partitionBy("as_of_date"))
-    out = out.withColumn(
-        "share_pct",
-        F.col("balance_vnd").cast("double") / F.when(total != 0, total).cast("double") * 100,
-    )
-    cols = [
-        "as_of_date",
-        *DIMS,
-        "balance_vnd",
-        "open_accounts",
-        "share_pct",
-        "monthly_avg_balance_vnd",
-        "monthly_avg_complete",
-    ]
-    for tag in COMPARE_TAGS:
-        cols += [
-            f"balance_vnd_{tag}",
-            f"diff_{tag}",
-            f"monthly_avg_balance_{tag}",
-            f"comparison_date_{tag}",
-        ]
-    return out.select(*cols)
+    mart = _add_comparisons(mart, hist)
+    mart = _add_mtd_average(mart, as_of_date, hist)
+    # as_of_date phải có trước _add_share_pct (window partition theo ngày)
+    mart = mart.withColumn("as_of_date", F.lit(as_of_date).cast("date"))
+    return _add_share_pct(mart).select(*_TREND_COLUMNS)
 
 
 def build_mart_deposit_monthly(
@@ -291,9 +391,9 @@ def build_mart_deposit_monthly(
             & (F.col("as_of_date") >= F.lit(start).cast("date"))
         )
         if "monthly_avg_complete" not in h.columns:
-            h = h.withColumn(
-                "monthly_avg_balance_vnd", F.lit(None).cast("decimal(38,6)")
-            ).withColumn("monthly_avg_complete", F.lit(False))
+            h = h.withColumn("monthly_avg_balance_vnd", F.lit(None).cast(MONEY)).withColumn(
+                "monthly_avg_complete", F.lit(False)
+            )
         last = h.groupBy(F.date_format("as_of_date", "yyyy-MM").alias("_m")).agg(
             F.max("as_of_date").alias("_d")
         )
