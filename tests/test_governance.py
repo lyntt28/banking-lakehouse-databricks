@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from lakehouse.admin import governance as gov
 from lakehouse.admin.governance import (
     BRANCH_FILTERED,
     GROUPS,
@@ -175,3 +176,87 @@ def test_table_grants_after_row_filters():
     last_filter = max(i for i, s in enumerate(SQL) if "SET ROW FILTER" in s)
     first_grant = min(i for i, s in enumerate(SQL) if s.startswith("GRANT SELECT ON TABLE"))
     assert last_filter < first_grant
+
+
+# ---------------------------------------------------------------- thiếu account group
+# Lỗi thật gặp trên workspace dev (run `targets_reload_and_views`, task governance): job chạy
+# với dry_run=false trong khi account chưa có nhóm nào -> Unity Catalog ném ra stack trace 40
+# dòng không nói được phải làm gì. Giữ nguyên văn ở đây: Databricks đổi câu chữ thì test đỏ,
+# chứ không âm thầm quay lại hành vi cũ.
+UC_PRINCIPAL_ERROR = (
+    "[RequestId=400a6446-c6bc-406f-9b28-6690d6ce1475 "
+    "ErrorClass=PRINCIPAL_DOES_NOT_EXIST.PRINCIPAL_DOES_NOT_EXIST] "
+    "Could not find principal with name bank_admins. | | JVM stacktrace: | "
+    "com.databricks.sql.managedcatalog.UnityCatalogServiceException"
+)
+
+
+class _FakeSpark:
+    """Spark giả cho preflight: `groups` = None nghĩa là SHOW GROUPS không chạy được."""
+
+    def __init__(self, groups=None, fail_sql=None):
+        self.groups, self.fail_sql, self.ran = groups, fail_sql, []
+
+    def sql(self, q):
+        if q == "SHOW GROUPS":
+            if self.groups is None:
+                raise RuntimeError("[PARSE_SYNTAX_ERROR] SHOW GROUPS")
+            return _FakeResult([{"name": g} for g in self.groups])
+        if self.fail_sql:
+            raise RuntimeError(self.fail_sql)
+        self.ran.append(q)
+        return _FakeResult([])
+
+
+class _FakeResult:
+    def __init__(self, rows):
+        self._rows = rows
+
+    def collect(self):
+        return self._rows
+
+
+def test_missing_groups_keeps_declared_order():
+    assert gov.missing_groups(gov.GROUPS) == []
+    assert gov.missing_groups(["bank_admins", " data_engineers "]) == [
+        "risk_analysts",
+        "branch_users",
+    ]
+    assert gov.missing_groups([]) == list(gov.GROUPS)
+
+
+def test_preflight_stops_before_applying_anything_when_a_group_is_missing():
+    """Chặn TRƯỚC câu lệnh đầu tiên: statements() sinh hơn trăm câu, thiếu nhóm ở giữa mà chạy
+    tới nơi thì catalog đã bị cấp quyền một nửa."""
+    spark = _FakeSpark(groups=["bank_admins", "data_engineers"])
+    with pytest.raises(gov.MissingAccountGroups) as err:
+        gov.assert_account_groups(spark)
+    assert "risk_analysts" in str(err.value)
+    assert "dry_run=true" in str(err.value)
+    assert spark.ran == []
+
+
+def test_preflight_passes_when_every_group_exists():
+    gov.assert_account_groups(_FakeSpark(groups=[*gov.GROUPS, "someone_else"]))
+
+
+def test_preflight_does_not_block_when_groups_cannot_be_listed():
+    """SHOW GROUPS không chạy được KHÁC với 'account không có nhóm nào' -> không chặn nhầm;
+    run_statement vẫn bắt được nếu thực sự thiếu."""
+    gov.assert_account_groups(_FakeSpark(groups=None))
+
+
+def test_run_statement_translates_the_unity_catalog_principal_error():
+    spark = _FakeSpark(groups=None, fail_sql=UC_PRINCIPAL_ERROR)
+    with pytest.raises(gov.MissingAccountGroups) as err:
+        gov.run_statement(spark, "GRANT USE CATALOG ON CATALOG bank_prod TO `bank_admins`")
+    msg = str(err.value)
+    assert "['bank_admins']" in msg  # tên nhóm tách ra sạch, không dính dấu chấm cuối câu
+    assert "Account Console" in msg
+    assert "GRANT USE CATALOG" in msg  # nói rõ chết ở câu lệnh nào
+
+
+def test_run_statement_does_not_swallow_other_errors():
+    spark = _FakeSpark(groups=None, fail_sql="TABLE_OR_VIEW_NOT_FOUND: gold.nope")
+    with pytest.raises(RuntimeError, match="TABLE_OR_VIEW_NOT_FOUND"):
+        gov.run_statement(spark, "GRANT SELECT ON TABLE bank_dev.gold.nope TO `risk_analysts`")

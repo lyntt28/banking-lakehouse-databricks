@@ -23,6 +23,7 @@ Least privilege: SELECT cấp theo BẢNG ở TABLE_GRANTS, schema chỉ cấp U
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 
 from lakehouse.bi.dashboard_views import VIEWS
@@ -300,6 +301,75 @@ def statements(catalog: str) -> list[str]:
 def target_tables() -> set[str]:
     """Bảng mà governance cần tồn tại trước khi chạy (để notebook bỏ qua bảng chưa có)."""
     return set(PII_COLUMNS) | set(BRANCH_FILTERED) | {t for ts in TABLE_GRANTS.values() for t in ts}
+
+
+class MissingAccountGroups(RuntimeError):
+    """Nhóm account mà governance cần chưa tồn tại."""
+
+
+# Unity Catalog báo thiếu principal bằng các chuỗi này (ErrorClass + câu chữ).
+_PRINCIPAL_MISSING = ("PRINCIPAL_DOES_NOT_EXIST", "Could not find principal")
+
+
+def missing_groups(existing) -> list[str]:
+    """Nhóm trong GROUPS mà account chưa có, giữ thứ tự GROUPS. Thuần Python -> test được."""
+    have = {str(g).strip() for g in existing}
+    return [g for g in GROUPS if g not in have]
+
+
+def groups_error(missing: list[str]) -> str:
+    """Thông báo nói rõ phải làm gì, thay cho stack trace Unity Catalog."""
+    return (
+        f"Governance không chạy được: account thiếu nhóm {missing}. "
+        f"Tạo đủ {len(GROUPS)} nhóm {GROUPS} ở Account Console / SCIM rồi chạy lại (ADR-008), "
+        "hoặc chạy task governance với dry_run=true để chỉ in SQL. Free Edition không tạo được "
+        "account group nên luôn dùng dry_run=true."
+    )
+
+
+def _group_names(spark) -> list[str] | None:
+    """Tên nhóm account mà workspace nhìn thấy.
+
+    None = KHÔNG hỏi được (môi trường không hỗ trợ `SHOW GROUPS`, thiếu quyền, Spark local),
+    khác hẳn với "account không có nhóm nào" -> không chặn nhầm, để `run_statement` bắt sau.
+    """
+    try:
+        rows = spark.sql("SHOW GROUPS").collect()
+    except Exception:  # noqa: BLE001 - không hỏi được thì bỏ qua preflight, không chặn
+        return None
+    names = []
+    for r in rows:
+        try:
+            names.append(r["name"])
+        except Exception:  # noqa: BLE001 - schema khác -> lấy cột đầu
+            names.append(r[0])
+    return names
+
+
+def assert_account_groups(spark) -> None:
+    """Preflight TRƯỚC khi áp dụng governance thật.
+
+    Vì sao phải chặn trước: `statements()` sinh hơn trăm câu lệnh; nhóm thiếu nằm ở giữa thì
+    job đã cấp quyền một nửa rồi mới chết, để lại catalog ở trạng thái nửa vời.
+    """
+    names = _group_names(spark)
+    if names is None:
+        return
+    if missing := missing_groups(names):
+        raise MissingAccountGroups(groups_error(missing))
+
+
+def run_statement(spark, sql: str) -> None:
+    """Chạy 1 câu lệnh governance, dịch lỗi thiếu principal của UC thành thông báo dùng được."""
+    try:
+        spark.sql(sql)
+    except Exception as e:
+        if not any(k in str(e) for k in _PRINCIPAL_MISSING):
+            raise
+        # UC viết: Could not find principal with name bank_admins.  -> bỏ dấu câu cuối
+        found = re.search(r"principal with name ([^\s'\"]+)", str(e))
+        missing = [found.group(1).rstrip(".,;")] if found else list(GROUPS)
+        raise MissingAccountGroups(f"{groups_error(missing)} Câu lệnh: {sql}") from e
 
 
 def assert_pipeline_identity(spark, catalog: str) -> None:
