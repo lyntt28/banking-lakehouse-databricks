@@ -43,6 +43,22 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
+      # Spark resolves `--packages io.delta:delta-spark_2.12:<ver>` through Ivy every time a
+      # SparkSession starts (configure_spark_with_delta_pip in tests/conftest.py). The
+      # delta-spark pip package is pure Python and ships no jar, so without a cache every run
+      # has to reach Maven, and one bad minute there means not a single Spark test can start
+      # (UNRESOLVED DEPENDENCIES -> JAVA_GATEWAY_EXITED; it happened on PR #52).
+      # Checked both ways with the JVM's network blocked: an empty ~/.ivy2 reproduces that
+      # failure exactly, a warm one starts the session fine.
+      - name: Cache Ivy (Delta jars)
+        uses: actions/cache@v4
+        with:
+          path: ~/.ivy2
+          # requirements-dev.txt pins pyspark + delta-spark, which decide the coordinates
+          key: ivy-${{ runner.os }}-${{ hashFiles('requirements-dev.txt') }}
+          # A stale entry is still worth restoring: Ivy then fetches only what is missing
+          restore-keys: ivy-${{ runner.os }}-
+
       - name: Lint (ruff)
         run: ruff check .
 
