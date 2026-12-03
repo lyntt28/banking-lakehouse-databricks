@@ -6,7 +6,7 @@ requires-python = ">=3.11,<3.12"
 # `pip install -e .` -> import lakehouse / data_generator không cần sys.path.
 # Notebook trên Databricks vẫn tự thêm src/ vào sys.path (bundle đồng bộ source, không build wheel).
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=84.2.1"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
