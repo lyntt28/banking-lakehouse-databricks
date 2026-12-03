@@ -260,3 +260,26 @@ def test_run_statement_does_not_swallow_other_errors():
     spark = _FakeSpark(groups=None, fail_sql="TABLE_OR_VIEW_NOT_FOUND: gold.nope")
     with pytest.raises(RuntimeError, match="TABLE_OR_VIEW_NOT_FOUND"):
         gov.run_statement(spark, "GRANT SELECT ON TABLE bank_dev.gold.nope TO `risk_analysts`")
+
+
+class _PositionalRow:
+    """Dòng kết quả chỉ truy cập được theo vị trí (SHOW GROUPS đổi tên cột giữa các bản
+    runtime) -> `_group_names` phải lùi về cột đầu thay vì coi như không đọc được."""
+
+    def __init__(self, value):
+        self._value = value
+
+    def __getitem__(self, key):
+        if key == 0:
+            return self._value
+        raise KeyError(key)
+
+
+def test_group_names_falls_back_to_the_first_column():
+    spark = _FakeSpark(groups=[])
+    spark.sql = lambda q: _FakeResult([_PositionalRow(g) for g in gov.GROUPS])
+    gov.assert_account_groups(spark)  # đọc được đủ nhóm -> không raise
+
+    spark.sql = lambda q: _FakeResult([_PositionalRow("bank_admins")])
+    with pytest.raises(gov.MissingAccountGroups, match="branch_users"):
+        gov.assert_account_groups(spark)
