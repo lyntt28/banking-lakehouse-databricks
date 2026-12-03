@@ -8,7 +8,9 @@ lần chạy sau xử lý D, D+1, ... mỗi ngày đủ Silver + Gold.
 Mỗi lần chạy (`_run`), theo thứ tự:
     1. plan             - các ngày chờ xử lý sau watermark Silver
     2. correction       - nguồn gửi lại file cho ngày = watermark Silver: chạy lại Silver rồi Gold
-                          ngày đó. Ngày < watermark: dừng với CorrectionNeedsReplay (runbook)
+                          ngày đó. Ngày < watermark: dừng với CorrectionNeedsReplay (runbook).
+                          Chỉ soi trong cửa sổ `correction_window_days` ngày lùi từ watermark
+                          (ADR-023); cũ hơn thì người vận hành replay, job không tự thấy
     3. gold catch-up    - Silver đã xong mà Gold chưa (Gold lỗi gate / hạ tầng lần trước)
 Trước bước 2 và 3: Gold thiếu ngày nào CŨ HƠN watermark Silver (so từng ngày, không chỉ
 watermark) -> dừng với GoldGap, kể cả khi đang có correction.
@@ -24,7 +26,11 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
 from lakehouse.common.ops_log import log
-from lakehouse.control.calendar import corrected_days, pending_dates
+from lakehouse.control.calendar import (
+    corrected_days,
+    correction_window_start,
+    pending_dates,
+)
 from lakehouse.control.lock import writer_lock
 from lakehouse.control.runs import gold_missing_days, watermark
 from lakehouse.pipelines import gold, silver
@@ -87,7 +93,13 @@ def assert_progress(days: list[str]) -> None:
 
 # ---------------------------------------------------------------- đọc trạng thái
 def find_corrections(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
-    """Ngày Silver SUCCESS mà Bronze nhận thêm file sau thời điểm đó."""
+    """Ngày Silver SUCCESS mà Bronze nhận thêm file sau thời điểm đó (nguồn gửi file sửa).
+
+    Chỉ xét cửa sổ `cfg.correction_window_days` ngày lùi từ watermark Silver, ở CẢ hai phía:
+    `ops.pipeline_runs` và `_as_of_date` của Bronze. Quét mọi ngày Bronze mỗi lần chạy làm chi
+    phí tăng theo số ngày đã nạp, mà correction cũ hơn watermark dù sao cũng chỉ sửa được bằng
+    replay (xem `correction_window_start`, ADR-023).
+    """
     runs = cfg.t("ops", "pipeline_runs")
     done = {
         str(r[0]): r[1]
@@ -98,10 +110,15 @@ def find_corrections(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]
     }
     if not done:
         return []
+    since = correction_window_start(max(done), cfg.correction_window_days)
+    done = {d: ts for d, ts in done.items() if d >= since}
+    if not done:
+        return []
     loads = None
     for name in ORDER:
         df = (
             spark.table(cfg.t("bronze", TABLES[name].bronze))
+            .filter(F.col("_as_of_date") >= F.lit(since).cast("date"))
             .groupBy("_as_of_date")
             .agg(F.max("_load_ts").alias("ts"))
         )
@@ -111,12 +128,8 @@ def find_corrections(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]
 
 
 def _plan(spark: SparkSession, cfg: silver.SilverConfig, silver_wm: str | None) -> list[str]:
-    bronze_dates = [
-        r[0]
-        for r in spark.table(cfg.t("bronze", "loans")).select("_as_of_date").distinct().collect()
-    ]
     return pending_dates(
-        bronze_dates,
+        silver.bronze_dates(spark, cfg),
         silver_wm,
         daily_from=cfg.daily_from or None,
         expected_until=cfg.expected_until(),

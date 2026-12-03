@@ -14,6 +14,7 @@ dbutils.widgets.text("max_fail_pct", "5")
 dbutils.widgets.text("expected_lag_days", "")  # "" = tắt ngày dự kiến / SLA
 dbutils.widgets.text("sla_hour", "9")
 dbutils.widgets.text("daily_from", "")  # "" = tự suy ra
+dbutils.widgets.text("timezone", "Asia/Ho_Chi_Minh")  # múi giờ nghiệp vụ ("hôm nay")
 
 # COMMAND ----------
 
@@ -26,7 +27,7 @@ if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
 from lakehouse.admin.governance import assert_pipeline_identity
-from lakehouse.common.dates import check_date
+from lakehouse.common.dates import DEFAULT_TZ, check_date
 from lakehouse.pipelines.silver import SilverConfig, run
 
 as_of = dbutils.widgets.get("as_of_date").strip()
@@ -39,6 +40,7 @@ cfg = SilverConfig(
     ),
     sla_hour=int(dbutils.widgets.get("sla_hour") or 9),
     daily_from=dbutils.widgets.get("daily_from").strip(),
+    tz=dbutils.widgets.get("timezone").strip() or DEFAULT_TZ,
 )
 assert_pipeline_identity(spark, cfg.catalog)  # governance bật -> phải thấy PII
 days = run(spark, cfg)

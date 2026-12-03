@@ -1,42 +1,51 @@
-# Định nghĩa Job. Free Edition chỉ có serverless nên không khai báo cluster.
+# Job definitions. Free Edition only has serverless, so no cluster is declared.
 resources:
   jobs:
     banking_lakehouse_daily:
       name: banking_lakehouse_daily
       max_concurrent_runs: 1
-      # Email cảnh báo khi lỗi: chỉ khai báo ở target test/prod (databricks.yml),
-      # vì email rỗng ở dev làm bundle deploy báo lỗi.
+      # Failure alert email is declared only on the test / prod targets (databricks.yml):
+      # an empty address makes `bundle deploy` fail on dev.
 
       parameters:
         - name: catalog
           default: ${var.catalog}
-        - name: as_of_date        # trống = mọi ngày chưa xử lý sau watermark (ops.pipeline_runs)
+        - name: as_of_date        # empty = every unprocessed date after the watermark (ops.pipeline_runs)
           default: ""
-        # Ngày dự kiến + SLA: "" = tắt (dev/test chạy theo file có sẵn). Prod = 1: mỗi lần chạy
-        # phải có file của hôm qua; thiếu trước sla_hour -> WAITING, quá giờ -> FAILED + email
+        # Expected date + SLA: "" = off (dev / test run on whatever files exist). Prod = 1: every
+        # run must find yesterday's files; missing before sla_hour -> WAITING, after it -> FAILED + email.
         - name: expected_lag_days
           default: ${var.expected_lag_days}
         - name: sla_hour
           default: "9"
-        # Ngày bắt đầu lịch hằng ngày; trước đó chỉ đòi snapshot cuối tháng. "" = tự suy ra
+        # Business time zone: decides what "today" is for the expected date and the SLA deadline.
+        - name: timezone
+          default: ${var.timezone}
+        # First date of the daily schedule; before it only month-end snapshots are required.
+        # "" = derive it from the dates already received.
         - name: daily_from
           default: ""
-        # Smoke test (CD): true = job không xử lý ngày nào thì FAIL. Dùng với as_of_date=latest
+        # How far back (days from the Silver watermark) the job looks for corrected files.
+        # Anything older is fixed by an operator-driven replay instead (ADR-023).
+        - name: correction_window_days
+          default: "35"
+        # Smoke test (CD): true = fail the job if it processed no date. Use with as_of_date=latest.
         - name: require_progress
           default: "false"
-        # true = bảng Silver cùng tầng khoá ngoại + 3 nhánh Gold chạy song song. Tắt mặc định
-        # tới khi đo trên Databricks (bật thử: --params parallel=true, so ops.task_runs)
+        # true = Silver tables on the same foreign-key level, and the 3 Gold branches, run in
+        # parallel. Off by default until measured on Databricks (try: --params parallel=true,
+        # then compare ops.task_runs).
         - name: parallel
           default: "false"
-        # true = bỏ qua gate, chạy đủ job kể cả khi Gold ngày dự kiến đã publish (vd file sửa về
-        # sau khi đã publish, xem docs/runbook.md mục Chi phí)
+        # true = ignore the skip gate and run the whole job even when Gold for the expected date
+        # is already published (e.g. a corrected file arrived after the publish, see docs/runbook.md).
         - name: force
           default: "false"
 
       tasks:
-        # Gate chi phí: prod chạy 5 lần / sáng để đợi file; Gold ngày dự kiến đã publish -> các
-        # task sau bị bỏ qua (Excluded), job vẫn SUCCESS. dev / test không có ngày dự kiến ->
-        # luôn chạy. Chỉ đọc ops.published_batches.
+        # Cost gate: prod runs 5 times a morning waiting for files. If Gold for the expected date
+        # is already published, every later task is Excluded and the job still reports SUCCESS.
+        # Reads ops.published_batches only.
         - task_key: skip_gate
           notebook_task:
             notebook_path: ../src/00_setup/00_skip_gate.py
@@ -60,7 +69,7 @@ resources:
           max_retries: 1
           min_retry_interval_millis: 60000
 
-        # Bronze: Auto Loader nạp file mới từ Volume landing (chạy lại không nhân đôi)
+        # Bronze: Auto Loader picks up new files from the landing volume (re-running never doubles rows)
         - task_key: bronze
           depends_on:
             - task_key: setup
@@ -69,10 +78,11 @@ resources:
           max_retries: 1
           min_retry_interval_millis: 60000
 
-        # Silver -> Gold xen kẽ từng ngày chờ xử lý: DQ gate, MERGE / SCD2, rồi Gold
-        # staging -> gate đối soát -> publish. Job KHÔNG retry (không phân biệt được loại lỗi);
-        # notebook tự thử lại 1 lần chỉ với lỗi hạ tầng (daily.run_with_retries). Lỗi DQ /
-        # thiếu file / đối soát không tự hết -> dừng ngay; chạy lại job sau khi xử lý.
+        # Silver -> Gold, interleaved one pending business date at a time: DQ gate, MERGE / SCD2,
+        # then Gold staging -> reconciliation gate -> publish. The job itself does NOT retry
+        # (it cannot tell the failure kinds apart); the notebook retries once, and only for
+        # infrastructure errors (daily.run_with_retries). A DQ / missing-file / reconciliation
+        # failure does not heal by itself -> stop now, re-run the job after fixing it.
         - task_key: silver_gold
           depends_on:
             - task_key: bronze
@@ -80,7 +90,7 @@ resources:
             notebook_path: ../src/02_silver/00_daily_silver_gold.py
           max_retries: 0
 
-        # View cho dashboard (1 view / visual)
+        # Dashboard views (one view per visual)
         - task_key: dashboard_views
           depends_on:
             - task_key: silver_gold
@@ -89,8 +99,8 @@ resources:
           max_retries: 1
           min_retry_interval_millis: 60000
 
-        # Governance: GRANT + che cột PII + lọc dòng theo chi nhánh. Chạy SAU gold vì
-        # gold ghi đè một số bảng; câu lệnh idempotent.
+        # Governance: GRANTs + PII column masks + branch row filter. Runs AFTER gold because gold
+        # replaces some tables; the statements are idempotent.
         - task_key: governance
           depends_on:
             - task_key: dashboard_views
@@ -100,8 +110,9 @@ resources:
               dry_run: ${var.governance_dry_run}
           max_retries: 0
 
-        # Mô tả bảng / cột (COMMENT) từ docs/data_dictionary.md, chỉ ghi khi khác bản đang có.
-        # Chạy SAU governance (cùng sửa metadata bảng -> tuần tự để không xung đột commit).
+        # Table / column COMMENTs from docs/data_dictionary.md, written only where they differ
+        # from what is already there. Runs AFTER governance (both change table metadata, so they
+        # are sequential to avoid conflicting commits).
         - task_key: table_docs
           depends_on:
             - task_key: governance
@@ -110,7 +121,7 @@ resources:
           max_retries: 1
           min_retry_interval_millis: 60000
 
-    # Bảo trì Delta hằng tuần: liquid clustering + OPTIMIZE + VACUUM (giữ 7 ngày)
+    # Weekly Delta maintenance: liquid clustering + OPTIMIZE + VACUUM (7-day retention)
     banking_maintenance_weekly:
       name: banking_maintenance_weekly
       max_concurrent_runs: 1
@@ -124,7 +135,7 @@ resources:
             base_parameters:
               mode: maintain
 
-    # ML bán chéo bảo hiểm: feature table + train + MLflow (UC registry) + chấm điểm
+    # Insurance cross-sell: feature table + train + MLflow (UC registry) + scoring
     banking_ml_cross_sell_weekly:
       name: banking_ml_cross_sell_weekly
       max_concurrent_runs: 1
@@ -133,15 +144,15 @@ resources:
           default: ${var.catalog}
         - name: label_mode
           default: holder
-        - name: max_gold_age_days   # Gold publish gần nhất cũ hơn -> dừng, không train dữ liệu cũ
+        - name: max_gold_age_days   # newest Gold publish older than this -> stop, do not train on stale data
           default: "2"
       tasks:
         - task_key: train_and_score
           notebook_task:
             notebook_path: ../src/04_ml/01_insurance_cross_sell.py
-          # thư viện cài bằng %pip ở đầu notebook (serverless notebook task)
+          # libraries are installed with %pip at the top of the notebook (serverless notebook task)
 
-    # Giám sát độc lập job daily: Gold cũ / DQ tăng đột biến -> FAILED -> email (test/prod)
+    # Independent watchdog over the daily job: stale Gold / DQ spike -> FAILED -> email (test/prod)
     banking_monitor_daily:
       name: banking_monitor_daily
       max_concurrent_runs: 1
@@ -150,6 +161,8 @@ resources:
           default: ${var.catalog}
         - name: max_gold_age_days
           default: ${var.max_gold_age_days}
+        - name: timezone
+          default: ${var.timezone}
       tasks:
         - task_key: monitor
           notebook_task:

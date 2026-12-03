@@ -1,9 +1,9 @@
 """Publish Gold nguyên tử theo batch: dữ liệu ghi THÊM kèm `batch_id`, người đọc chỉ thấy batch
 đã được kích hoạt trong con trỏ `ops.published_batches`.
 
-Vấn đề cũ: publish ghi đè lần lượt 18 bảng -> trong lúc ghi, dashboard có thể thấy bảng mới /
-bảng cũ lẫn lộn; khi nguồn gửi file sửa cho ngày ĐÃ publish, lọc theo as_of_date không phân
-biệt được bản cũ / bản mới.
+Vấn đề cũ: publish ghi đè lần lượt từng bảng Gold (danh mục ở control/gold_tables.py) -> trong
+lúc ghi, dashboard có thể thấy bảng mới / bảng cũ lẫn lộn; khi nguồn gửi file sửa cho ngày ĐÃ
+publish, lọc theo as_of_date không phân biệt được bản cũ / bản mới.
 
 Cách làm:
     1. Mỗi lần publish có batch_id (= run_id Gold). Mọi bảng Gold ghi THÊM dòng của batch đó

@@ -27,6 +27,7 @@ from zoneinfo import ZoneInfo
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from lakehouse.common.dates import DEFAULT_TZ
 from lakehouse.common.delta_io import merge_upsert, overwrite, overwrite_date, scd2_upsert
 from lakehouse.common.names import fq
 from lakehouse.common.ops_log import StepRecorder, log
@@ -53,8 +54,6 @@ from lakehouse.transforms.silver import (
     quarantine_records,
 )
 
-TZ = ZoneInfo("Asia/Ho_Chi_Minh")
-
 
 @dataclass(frozen=True)
 class SilverConfig:
@@ -64,10 +63,17 @@ class SilverConfig:
     # lịch: trước daily_from chỉ đòi snapshot cuối tháng (lịch sử); trống = tự suy ra
     daily_from: str = ""
     # ngày dự kiến + SLA: None = tắt (dev/test chạy theo file có sẵn). Prod: 1 = sáng nay phải
-    # có file của hôm qua; thiếu trước sla_hour (giờ VN) -> WAITING, quá giờ -> FAILED
+    # có file của hôm qua; thiếu trước sla_hour (giờ địa phương, xem `tz`) -> WAITING,
+    # quá giờ -> FAILED
     expected_lag_days: int | None = None
     sla_hour: int = 9
-    now: str = ""  # giờ hiện tại (ISO, giờ VN) - chỉ để test; trống = giờ thật
+    now: str = ""  # giờ hiện tại (ISO, giờ địa phương) - chỉ để test; trống = giờ thật
+    # múi giờ nghiệp vụ: quyết định "hôm nay" cho ngày dự kiến + hạn SLA. Đến từ tham số job
+    # `timezone` (biến bundle `timezone`), không hardcode trong logic.
+    tz: str = DEFAULT_TZ
+    # cửa sổ soi file sửa: số ngày lùi từ watermark Silver (xem calendar.correction_window_start
+    # và ADR-023). 0 = chỉ soi đúng ngày watermark.
+    correction_window_days: int = 35
     # kiểm tra các bảng cùng tầng khoá ngoại song song (và 3 nhánh Gold, xem daily.py).
     # MẶC ĐỊNH TẮT như GoldConfig.parallel: bật sau khi đo trên Databricks.
     parallel: bool = False
@@ -75,7 +81,7 @@ class SilverConfig:
     def now_local(self) -> datetime:
         if self.now:
             return datetime.fromisoformat(self.now)
-        return datetime.now(TZ).replace(tzinfo=None)
+        return datetime.now(ZoneInfo(self.tz)).replace(tzinfo=None)
 
     def expected_until(self) -> str | None:
         if self.expected_lag_days is None:
@@ -127,6 +133,29 @@ def ensure_tables(spark: SparkSession, cfg: SilverConfig) -> None:
             f"UPDATE {quarantine} SET as_of_date = to_date(regexp_extract("
             "_source_file, 'as_of_date=([0-9]{4}-[0-9]{2}-[0-9]{2})', 1))"
         )
+
+
+def bronze_dates(spark: SparkSession, cfg: SilverConfig) -> list[str]:
+    """Các ngày dữ liệu đã có mặt trong Bronze, lấy từ MỌI bảng bắt buộc trong 1 Spark job.
+
+    Chỉ đọc `loans` (cách cũ) thì một ngày mà nguồn gửi các bảng khác nhưng thiếu loans sẽ
+    không vào kế hoạch: prod còn được `expected_until` che, còn dev / test (không có ngày dự
+    kiến) bỏ qua ngày đó im lặng - đúng cái `pending_dates` sinh ra để tránh. Bảng Bronze chưa
+    tồn tại (nguồn chưa gửi lần nào) được bỏ qua; `_as_of_date` NULL (file đặt sai thư mục)
+    không phải một ngày dữ liệu.
+    """
+    names = [
+        n
+        for n in required_tables(ORDER)
+        if spark.catalog.tableExists(cfg.t("bronze", TABLES[n].bronze))
+    ]
+    if not names:
+        return []
+    dates = reduce(
+        DataFrame.unionByName,
+        [spark.table(cfg.t("bronze", TABLES[n].bronze)).select("_as_of_date") for n in names],
+    ).distinct()
+    return sorted({str(r[0]) for r in dates.collect() if r[0] is not None})
 
 
 # ---------------------------------------------------------------- quy tắc (thuần Python)
@@ -464,10 +493,7 @@ def run(spark: SparkSession, cfg: SilverConfig) -> list[str]:
 
 def _run(spark: SparkSession, cfg: SilverConfig) -> list[str]:
     ensure_tables(spark, cfg)
-    bronze_dates = [
-        r[0]
-        for r in spark.table(cfg.t("bronze", "loans")).select("_as_of_date").distinct().collect()
-    ]
+    dates = bronze_dates(spark, cfg)
     wm = watermark(spark, cfg.catalog, "silver")
     if cfg.as_of_date and wm and cfg.as_of_date < wm:
         raise OutOfOrder(
@@ -475,7 +501,7 @@ def _run(spark: SparkSession, cfg: SilverConfig) -> list[str]:
             "mới bằng snapshot cũ). Dựng lại = replay từ ngày đó, xem runbook"
         )
     days = pending_dates(
-        bronze_dates,
+        dates,
         wm,
         cfg.as_of_date or None,
         daily_from=cfg.daily_from or None,

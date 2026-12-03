@@ -75,9 +75,11 @@ Cost guardrails in the code:
   re-published day (ADR-012).
 - `parallel=false` by default: parallel mode saves ~12% wall time but runs several Spark jobs
   at once; on serverless that is not free.
-
-Known cost item not fixed yet: correction detection (`daily.find_corrections`) aggregates
-`_load_ts` over every Bronze date on each run with work, so it grows with history.
+- **Bounded correction detection**: `daily.find_corrections` used to aggregate `_load_ts` over
+  *every* Bronze date on each run with work, so it grew with history. It now only looks back
+  `correction_window_days` (default 35, a job parameter) from the Silver watermark — a correction
+  older than that was never auto-repairable anyway and needs an operator-driven replay (ADR-023).
+  Not yet re-measured on Databricks.
 
 To get real numbers on a paid workspace, query the `system.billing.usage` system table filtered
 on the job IDs of this bundle (not available on Free Edition).
@@ -152,6 +154,23 @@ flowchart LR
     M([monitor job: Gold freshness, DQ spikes]) -.-> SG
 ```
 
+### Control plane: what makes a day correct
+
+The medallion layers are the easy part. Most of the engineering here is in the rules that decide
+**whether a business date may be published at all**, and what happens when it may not
+(`src/lakehouse/control/`, `src/lakehouse/pipelines/`).
+
+| Mechanism | Problem it solves | Where |
+|---|---|---|
+| **Two gates before any publish** | The DQ gate stops the date before `silver` is touched; the reconciliation gate recomputes each KPI and compares it with the source system's own summary file, per metric **and per branch** (a total can match while two branches are wrong by opposite amounts). A mismatch means the Gold tables a dashboard reads are never written. | `pipelines/silver.py` `gate`, `pipelines/gold_steps.py` `run_gate` (ADR-002, ADR-007) |
+| **Atomic publish by batch** | Overwriting 23 Gold tables one by one lets a dashboard see a half-built day. Instead every row carries a `batch_id`, publish only *appends*, and activation is one Delta commit into `ops.published_batches`. Readers query `gold_serving` views that pick the activated batch **present in the table snapshot being read**, because Delta does not snapshot two tables at the same instant. | `control/serving.py` (ADR-012) |
+| **One writer at a time** | `max_concurrent_runs: 1` only covers one job. The daily job, backfill, weekly maintenance and manual notebook runs all take the same lease in `ops.writer_lock`, with a TTL so a crashed job releases it, and a fencing check (`ensure_held`) immediately before the commits that change what readers see. | `control/lock.py` (ADR-012) |
+| **Rollback that knows when not to** | A publish that fails *before* activation is undone with `RESTORE` to the version captured in `ops.publish_versions`. After activation it is **not** undone — the pointer already targets the new batch. It also refuses to restore if the writer lease was lost, because another job may have written since. | `control/rollback.py` |
+| **Replay semantics, written down** | Retry, re-run, late file, corrected file and backfill each have defined behaviour and a named exception when the job must stop (`OutOfOrder`, `GoldGap`, `CorrectionNeedsReplay`, `NotReproducible`) rather than silently diverging. They all exist to protect one storage decision — ADR-023 says which. | `pipelines/daily.py`, `docs/runbook.md` |
+| **Independent watchdog** | If the daily job never starts, no task inside it can complain. A separate job checks Gold freshness and compares each DQ rule's failure rate against the median of its own history, so a rule drifting from 0.5% to 4% is caught even though it never trips the 5% gate. | `control/monitor.py` |
+
+Why this is hand-written instead of Lakeflow Declarative Pipelines (DLT): **ADR-024**.
+
 ### Dashboards as code
 
 ```mermaid
@@ -168,19 +187,33 @@ Environments: `bank_dev` | `bank_test` | `bank_prod` (one Unity Catalog catalog 
 Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD main → test → approval → prod).
 
 ## Key features
+
+Correctness first (details in [Control plane](#control-plane-what-makes-a-day-correct)):
+- **Two gates before publish** — FAIL/WARN DQ rules with per-rule stop thresholds (key rules and
+  schema drift: 0%, others 5%), quarantine with failure reasons, row-count reconciliation
+  (`bronze = silver + quarantine + exact duplicates + rows of superseded files`), then Gold KPIs
+  recomputed from detail rows and compared against the source system's own summary files.
+- **Atomic Gold publish** — batch ids plus a one-commit activation pointer, so a dashboard never
+  shows a half-built day; `RESTORE`-based rollback before activation only.
+- **One writer at a time** — a leased lock in `ops.writer_lock` shared by every writing job, with
+  TTL expiry and a fencing check before the commits readers can see.
+- **Defined replay semantics** — retry / re-run / late file / correction / backfill each behave a
+  defined way, and the job stops with a named exception rather than diverging.
+- **Observable** — `ops.pipeline_runs`, `ops.task_runs` (per step, rows in/out, duration),
+  `ops.file_manifest`, `ops.dq_results`, JSON driver logs, and an Operations Monitor dashboard.
+
+Data and modelling:
 - **Realistic fake data** — layouts mimic real Vietnamese core-banking extracts; ~0.5–2%
   injected errors (duplicate/null keys, bad dates, negative balances, orphan foreign keys,
   invalid debt groups). No real customer data. See [data_generator](data_generator/README.md).
-- **Data quality gate** — FAIL/WARN rules, quarantine with failure reasons, per-rule stop
-  thresholds (key rules and schema drift: 0%, others 5%), row-count reconciliation (bronze = silver + quarantine + exact duplicates + rows of
-  superseded files).
-- **Reconciliation with source reports** — Gold KPIs must equal the source system's
-  summary files (card KPI report, daily deposit summary).
 - **Banking rules** — debt classification (groups 1–5) by days past due per Circular
   11/2021/TT-NHNN, NPL = groups 3–5.
+- **Star schema with conformed dimensions** — marts read facts, never Silver, so every mart
+  shares one grain, key and definition ([star_schema.md](docs/star_schema.md)).
 - **SCD Type 2** — customer history with a single idempotent MERGE.
 - **Idempotent ingestion** — Auto Loader checkpoints: re-running reads only new files.
-- **CI/CD** — ruff + pytest on every PR; bundle validation; dev → test → prod deploy.
+- **CI/CD** — gitleaks + ruff + pytest on every PR; bundle validation; dev → test → prod deploy
+  with OIDC only, release tags and an approval-gated rollback workflow.
 
 ## CI/CD
 - **CI** (`.github/workflows/ci.yml`, every PR): gitleaks secret scan over the full git history,
@@ -197,6 +230,12 @@ Deployment: Declarative Automation Bundles + GitHub Actions (CI on every PR, CD 
 - Batch control, the Gold reconciliation gate and rerun/correction/backfill semantics: see `docs/runbook.md`; incidents: `docs/incident_runbook.md`; grain & lineage: `docs/data_dictionary.md`; coding standards: `CONTRIBUTING.md`.
 - Tests: `pytest -m "not integration" --cov` (unit) and `pytest -m integration` (Bronze → Silver → Gold end-to-end on local Delta with failure scenarios: missing/late/duplicate files, reruns, reconciliation failure, out-of-order runs).
 
+## Conventions
+English for everything an outside reader meets first — this README, `docs/`, the bundle
+(`databricks.yml`, `resources/`) and the GitHub workflows. Vietnamese comments appear inside the
+Python only where they explain Vietnamese banking rules (Circular 11/2021, source-file grain,
+correction semantics); all identifiers are English. Full rules: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Repository layout
 ```
 databricks.yml          Bundle: variables + targets dev / test / prod
@@ -212,7 +251,8 @@ src/lakehouse/          Python package, layered (lower layers never import upper
   contract.py             data contract with the source system
   common/                 infra without business logic: names, dates, delta_io, ops_log, scd2
 tests/                  pytest unit tests (local Spark), tests/integration (end-to-end + failures)
-docs/decisions.md       Architecture decision records (ADR-001..022)
+docs/decisions.md       Architecture decision records (ADR-001..025)
+docs/design_rationale.md Why the pipeline is built this way, answer by answer, linked to code
 docs/star_schema.md     Gold star schema: dims, facts, grain, keys
 docs/gold_dashboards.md Gold BI overview, links to the per-dashboard specs:
 docs/overdue_dashboard.md, docs/deposit_dashboard.md, docs/card_dashboard.md
@@ -256,9 +296,15 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 | Monitoring job (Gold freshness, DQ spikes) | **Ran** on dev: failed as intended while Gold was 16 days old, passed once the daily runs caught up; scheduled in prod only |
 | Liquid clustering / OPTIMIZE | Code only — no before/after numbers yet |
 | Parallel Silver checks + Gold publish | **Measured** on dev: ~12% less time per date than `parallel=false` (14 dates, no failures), see [ETL benchmark](docs/benchmark_etl.md); still off by default |
+| Retention, customer erasure, PII access audit | **Designed only** (ADR-025 + runbook): no code. Needs a workspace with real account groups and `VACUUM` |
 | Azure ADLS + Terraform, Streaming AML | Planned |
 
-**Known limit:** atomic publish is atomic per table: a reader sees the whole old or the
+**Known limit (2):** a past business date cannot be rebuilt without replaying from Bronze —
+`silver.core_accounts`, `card_master` and `ins_policies` keep only the current state, which is
+where `OutOfOrder` / `GoldGap` / `NotReproducible` and the Silver↔Gold interleaving come from.
+Deliberate, with the alternative costed in **ADR-023**.
+
+**Known limit (1):** atomic publish is atomic per table: a reader sees the whole old or the
 whole new batch of each table. It is **not** multi-table ACID; a query that joins several
 serving views while a batch is being activated may, in a narrow window, mix batches
 (ADR-012, consequences).
@@ -283,5 +329,10 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI and emitted as Custom Viz widgets by the generator (ADR-017)
 - [x] Code organisation: layered `lakehouse` package with enforced import direction, Gold table registry + one function per step, Silver DQ outputs written once per day, measured post-activation steps (ADR-018..020) — ✅ ran on Databricks, −27% per date ([ETL benchmark](docs/benchmark_etl.md))
 - [x] Operating cost: skip empty scheduled runs (ADR-021), cost section; release tags + code rollback workflow (ADR-022); `ruff format --check` in CI
+- [x] Decisions that were implicit written down: Silver state model and where the replay rules
+      come from (ADR-023), why not Lakeflow Declarative Pipelines (ADR-024), retention / erasure /
+      PII access audit design (ADR-025); bounded correction-detection window; date planning from
+      every required feed, not only `loans`
+- [ ] Implement ADR-025 (erasure job + `ops.erasure_log`) on a workspace with real UC groups
 - [ ] Azure Databricks deployment (ADLS Gen2, Terraform, service principal)
 - [ ] Streaming AML alerts

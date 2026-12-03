@@ -13,6 +13,7 @@ dbutils.widgets.text("as_of_date", "")
 dbutils.widgets.text("expected_lag_days", "")
 dbutils.widgets.text("require_progress", "false")
 dbutils.widgets.text("force", "false")
+dbutils.widgets.text("timezone", "Asia/Ho_Chi_Minh")  # múi giờ nghiệp vụ ("hôm nay")
 
 # COMMAND ----------
 
@@ -26,15 +27,15 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
+from lakehouse.common.dates import DEFAULT_TZ  # noqa: E402
 from lakehouse.common.ops_log import log  # noqa: E402
 from lakehouse.control.calendar import expected_processing_date, skip_reason  # noqa: E402
 from lakehouse.control.monitor import latest_published_date  # noqa: E402
 
 catalog = dbutils.widgets.get("catalog")
 lag = dbutils.widgets.get("expected_lag_days").strip()
-expected = (
-    expected_processing_date(datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")), int(lag)) if lag else None
-)
+tz = dbutils.widgets.get("timezone").strip() or DEFAULT_TZ
+expected = expected_processing_date(datetime.now(ZoneInfo(tz)), int(lag)) if lag else None
 published = latest_published_date(spark, catalog) if expected else None
 reason = skip_reason(
     published,

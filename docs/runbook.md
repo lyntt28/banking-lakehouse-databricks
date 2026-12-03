@@ -144,6 +144,22 @@ databricks bundle run banking_lakehouse_daily -t dev
   chạy lại lần 2 số dòng các bảng không đổi. Chụp ảnh Job graph + lineage (Catalog → bảng →
   Lineage) cho README.
 
+**Tham số job `banking_lakehouse_daily`** (`resources/jobs.yml`; chạy tay:
+`--params key=value,key=value`)
+
+| Tham số | Mặc định | Ý nghĩa |
+|---|---|---|
+| `catalog` | `${var.catalog}` | Catalog của môi trường |
+| `as_of_date` | `""` | 1 ngày cụ thể (rerun). Trống = mọi ngày chờ sau watermark. `latest` = chạy lại ngày Silver mới nhất (smoke test) |
+| `expected_lag_days` | `""` (prod: `1`) | Ngày dữ liệu phải có = hôm nay − N. Trống = tắt kiểm tra ngày dự kiến / SLA |
+| `sla_hour` | `9` | Giờ (địa phương) mà file của ngày dự kiến phải về; chưa tới hạn → WAITING, quá hạn → FAILED |
+| `timezone` | `${var.timezone}` | Múi giờ nghiệp vụ quyết định "hôm nay" cho ngày dự kiến + SLA (cũng dùng cho lịch job và job giám sát) |
+| `daily_from` | `""` | Ngày bắt đầu lịch hằng ngày; trước đó chỉ đòi snapshot cuối tháng. Trống = tự suy ra |
+| `correction_window_days` | `35` | Soi file sửa trong bao nhiêu ngày lùi từ watermark Silver. Cũ hơn → replay tay (ADR-023) |
+| `require_progress` | `false` | `true` = không xử lý ngày nào thì FAIL (CD smoke test) |
+| `parallel` | `false` | `true` = bảng Silver cùng tầng FK + 3 nhánh Gold chạy song song (−12% thời gian, xem benchmark) |
+| `force` | `false` | `true` = bỏ qua `skip_gate`, chạy đủ job kể cả khi ngày dự kiến đã publish |
+
 ---
 
 ## Batch control & ngữ nghĩa chạy lại
@@ -183,7 +199,7 @@ chỉ giữ trạng thái mới nhất: Gold ngày D phải dựng trước khi 
 | **Gián đoạn nhiều ngày** | Chạy job như thường, `as_of_date` trống | Xử lý mọi ngày sau watermark |
 | **File về trễ** | Chờ file, chạy lại job | Ngày thiếu file FAILED, watermark đứng yên. Ngày KHÔNG có file nào (kể cả loans) cũng được tính theo lịch nghiệp vụ nên không bị nhảy qua |
 | **Rerun 1 ngày** (cùng dữ liệu) | Job với `as_of_date=<ngày>` | Không đổi kết quả |
-| **Correction** (nguồn gửi lại file sửa của ngày D = ngày mới nhất đã xử lý) | Đặt file mới (tên khác, đủ nội dung cả ngày) vào landing; chạy job như thường | Job tự nhận ra file nạp sau lần Silver SUCCESS → chạy lại Silver rồi Gold ngày D. File nạp sau cùng **thay thế toàn bộ** file trước của cùng bảng / nhóm file (`latest_delivery`, log `file_superseded`). `loan_snapshots` + snapshot Gold: ghi đè cả ngày → dòng bị rút cũng biến mất. Bảng snapshot MERGE (`core_accounts`, `card_master`, ...): giá trị sửa được cập nhật, nhưng thực thể bị rút khỏi file sửa **vẫn còn** → cần replay. SCD2 cùng ngày: sửa tại chỗ phiên bản ngày D. Giao dịch (`core_transactions`, insert-only): **không** cập nhật bản đã có – cần quy trình sửa riêng (reversal/adjustment từ nguồn) |
+| **Correction** (nguồn gửi lại file sửa của ngày D = ngày mới nhất đã xử lý) | Đặt file mới (tên khác, đủ nội dung cả ngày) vào landing; chạy job như thường | Job tự nhận ra file nạp sau lần Silver SUCCESS → chạy lại Silver rồi Gold ngày D. Chỉ soi trong cửa sổ `correction_window_days` (mặc định 35) ngày lùi từ watermark Silver; cũ hơn → job không thấy, xử lý bằng replay tay (ADR-023). File nạp sau cùng **thay thế toàn bộ** file trước của cùng bảng / nhóm file (`latest_delivery`, log `file_superseded`). `loan_snapshots` + snapshot Gold: ghi đè cả ngày → dòng bị rút cũng biến mất. Bảng snapshot MERGE (`core_accounts`, `card_master`, ...): giá trị sửa được cập nhật, nhưng thực thể bị rút khỏi file sửa **vẫn còn** → cần replay. SCD2 cùng ngày: sửa tại chỗ phiên bản ngày D. Giao dịch (`core_transactions`, insert-only): **không** cập nhật bản đã có – cần quy trình sửa riêng (reversal/adjustment từ nguồn) |
 | **Correction / backfill ngày cũ hơn watermark** | dev/test: `05_backfill reset=true`. prod: dựng catalog song song từ Bronze, kiểm tra, rồi chuyển consumer (`docs/incident_runbook.md`) | Bị chặn (`OutOfOrder`): snapshot MERGE + SCD2 không cho ghi vào quá khứ |
 
 **SCD2 (`silver.core_customers`)**: ngữ nghĩa *daily snapshot* – tối đa 1 phiên bản / khách hàng /
@@ -199,6 +215,43 @@ ngày, khoảng `[valid_from, valid_to]` không chồng lấn → as-of join ra 
   (`TABLE_GRANTS`), không theo schema; `ops.dq_quarantine` (record_json chứa PII gốc) chỉ
   `data_engineers`/`bank_admins` đọc được. Trên Free Edition đây là **governance simulation**
   (không có account group) – chưa được enforce thật.
+
+## Lưu trữ & xoá dữ liệu khách hàng (ADR-025)
+
+**Trạng thái: đã thiết kế, CHƯA có code.** Free Edition không có account group lẫn `VACUUM` thật
+nên phần này chưa chạy được; viết ra đây để thủ tục không phải nghĩ ra lúc đang có sự cố.
+
+**Thời hạn lưu theo tầng**
+
+| Dữ liệu | Giữ | Vì sao |
+|---|---|---|
+| `bronze.*`, `silver.*`, fact Gold | theo thời hạn lưu hồ sơ của nguồn (ngân hàng quy định, repo này không tự đặt số) | Bronze là nguồn duy nhất để replay (ADR-001) |
+| `ops.dq_quarantine` | 90 ngày | Chỉ dùng để báo nguồn biết dòng nào sai; `record_json` chứa PII gốc CHƯA che |
+| `ops.task_runs` | 1 năm | Đo hiệu năng, điều tra |
+| `ops.pipeline_runs`, `ops.published_batches`, `ops.publish_versions` | giữ lại | Dấu vết audit "ngày nào publish batch nào", dung lượng không đáng kể |
+
+**Xoá theo yêu cầu khách hàng (quyền được xoá)** — là thủ tục, không phải `DELETE` tuỳ hứng:
+
+1. Xác định `customer_id` (và `account_id` / `card_no` thuộc khách hàng đó) từ `silver.core_customers`.
+2. Chạy job xoá riêng, **trong `writer_lock`** (`lakehouse.control.lock.writer_lock`), NGOÀI cửa sổ
+   job daily và **không** chen giữa lúc Gold publish và lúc dọn batch: xoá ở Bronze, Silver, các
+   fact Gold và `ops.dq_quarantine`.
+3. `VACUUM` các bảng vừa đụng với thời hạn giữ file đã cấu hình, để file thật sự mất.
+4. Ghi 1 dòng vào `ops.erasure_log`: ai yêu cầu, khi nào, `customer_id`, **những ngày dữ liệu bị
+   đụng**, ai duyệt.
+
+⚠️ Đây là thao tác DUY NHẤT trong thiết kế này **không** sửa được bằng cách chạy lại: Bronze đã
+xoá thì các ngày liên quan không dựng lại được nữa, và `VACUUM` làm mất time travel nên mất luôn
+đường rollback bằng `RESTORE` (xem mục 5) cho các bảng đó. Vì vậy bước 4 phải ghi rõ ngày bị đụng.
+
+**Audit ai đọc PII**: bản ghi chính thức là `system.access.audit` của Unity Catalog (không có trên
+Free Edition). Truy vấn hằng tháng: liệt kê principal **ngoài** `bank_admins` / `data_engineers`
+đã đọc bảng có cột trong `governance.PII_COLUMNS`.
+
+**Thay đổi dữ liệu prod cũng cần 4 mắt**: `runs.assert_reset_allowed` đã chặn `reset=true` trên
+catalog `*_prod`. Mọi lần sửa dữ liệu prod đi theo `docs/incident_runbook.md` và ghi tên người
+duyệt vào ghi chú sự cố — tương đương việc deploy prod phải có reviewer của GitHub environment
+(ADR-009).
 
 ## Chi phí: gate bỏ qua lần chạy không có việc
 - Prod chạy 5 lần / sáng (06:30 -> 10:30) để đợi file. Task đầu `skip_gate`
@@ -269,7 +322,7 @@ nguồn); Silver map qua `SilverTable.source`. Dimension dùng chung giữ `dim_
 Sau khi đổi tên: deploy lại bundle, chạy lại `05_backfill` (Silver/Gold tạo bảng mới), chạy
 `02_dashboard_views` và import lại dashboard. Bảng tên cũ không còn dùng, xoá bằng `DROP TABLE` khi đã kiểm tra.
 
-## Test end-to-end nhiều ngày (`tests/test_pipeline_e2e.py`)
+## Test end-to-end nhiều ngày (`tests/integration/test_notebooks_e2e.py`)
 
 Chạy **chính notebook** `02_silver/01_silver_transform` và `03_gold/01_gold_build` qua 3 ngày
 (cuối tháng + 2 ngày liên tiếp) trên Spark + Delta local, giống vòng lặp `05_backfill`; chỉ giả
@@ -279,7 +332,7 @@ ngày cuối không đổi số dòng. Lỗi kiểu "ngày đầu chạy đượ
 khi lên Databricks.
 
 ```bash
-pytest -q tests/test_pipeline_e2e.py
+pytest -q -m integration tests/integration/test_notebooks_e2e.py
 ```
 
 Quy tắc file nguồn deposit_summary (generator): cộng mọi TK tiền gửi, trừ TK có `customer_id` chưa

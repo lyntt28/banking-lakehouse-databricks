@@ -1,21 +1,23 @@
 name: CD
 
-# main -> test (deploy + smoke test bắt buộc) -> prod (Required reviewers)
+# main -> test (deploy + mandatory smoke test) -> prod (Required reviewers)
 #
-# Bật CD: repo variable CD_ENABLED = 'true'. Chưa bật -> deploy-test / deploy-prod hiện
-# "skipped" (chế độ demo, rõ ràng là KHÔNG deploy). Đã bật mà thiếu cấu hình -> FAIL,
-# không bao giờ "xanh" khi smoke test chưa chạy, và prod chỉ chạy khi deploy-test THÀNH CÔNG.
+# Enable CD: repo variable CD_ENABLED = 'true'. Not enabled -> deploy-test / deploy-prod show as
+# "skipped" (demo mode, visibly NOT deploying). Enabled but misconfigured -> FAIL, so the run is
+# never "green" without the smoke test, and prod only runs if deploy-test SUCCEEDED.
 #
-# Mỗi environment (`test`, `prod`) cần secret:
+# Each environment (`test`, `prod`) needs these secrets:
 #   DATABRICKS_HOST       workspace URL
-#   DATABRICKS_CLIENT_ID  application ID của service principal DEPLOY (OIDC)
-#   DATABRICKS_RUN_AS_SP  application ID của service principal CHẠY job (runtime, khác deploy)
-#   ALERT_EMAIL           email nhận cảnh báo job lỗi (thiếu -> FAIL, không deploy với email mặc định)
-# Chỉ dùng OIDC (không PAT): federation policy trên SP deploy với
+#   DATABRICKS_CLIENT_ID  application id of the DEPLOY service principal (OIDC)
+#   DATABRICKS_RUN_AS_SP  application id of the service principal that RUNS the jobs (runtime,
+#                         different from the deploy identity)
+#   ALERT_EMAIL           address for job failure alerts (missing -> FAIL, never deploy with the
+#                         placeholder address)
+# OIDC only (no PAT): a federation policy on the deploy service principal with
 #   issuer  https://token.actions.githubusercontent.com
-#   subject repo:<owner>/<repo>:environment:test   (và ...:environment:prod)
-# Kiểm tra subject thật trong log bước "Show OIDC subject" trước khi tạo policy.
-# Environment `prod` phải bật Required reviewers (Settings -> Environments -> prod).
+#   subject repo:<owner>/<repo>:environment:test   (and ...:environment:prod)
+# Check the real subject in the "Show OIDC subject" step's log before creating the policy.
+# Environment `prod` must have Required reviewers on (Settings -> Environments -> prod).
 
 on:
   push:
@@ -23,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       as_of_date:
-        description: "Ngày dữ liệu chạy smoke test trên test (YYYY-MM-DD, trống = mọi ngày chờ xử lý)"
+        description: "Business date for the smoke test on test (YYYY-MM-DD, empty = every pending date)"
         required: false
         default: ""
 
@@ -57,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: |
-          echo "::notice title=CD disabled::CD_ENABLED != 'true' - không deploy test/prod (demo mode)."
+          echo "::notice title=CD disabled::CD_ENABLED != 'true' - not deploying test/prod (demo mode)."
           echo "## CD disabled: nothing was deployed (set repo variable CD_ENABLED=true)" >> "$GITHUB_STEP_SUMMARY"
 
   deploy-test:
@@ -72,22 +74,22 @@ jobs:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       RUN_AS_SP: ${{ secrets.DATABRICKS_RUN_AS_SP }}
-      # Email cảnh báo: truyền vào bundle qua biến môi trường (không chèn thẳng vào lệnh)
+      # Alert email: passed to the bundle through an env var, never interpolated into the command
       BUNDLE_VAR_notification_email: ${{ secrets.ALERT_EMAIL }}
       WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@v1.28.0
         with:
-          version: 0.299.0   # >= 0.281.0, xem databricks.yml
-      - name: Require OIDC config (fail, không skip)
+          version: 0.299.0   # >= 0.281.0, see databricks.yml
+      - name: Require OIDC config (fail, never skip)
         run: |
           for v in DATABRICKS_HOST DATABRICKS_CLIENT_ID RUN_AS_SP BUNDLE_VAR_notification_email; do
-            [ -n "${!v}" ] || { echo "::error::environment 'test' thiếu $v"; exit 1; }
+            [ -n "${!v}" ] || { echo "::error::environment 'test' is missing $v"; exit 1; }
           done
           echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"
-          # workspace không phải Free Edition: đặt biến DATABRICKS_WAREHOUSE_ID của environment
-          # (trống = tra warehouse theo tên mặc định trong databricks.yml)
+          # Non-Free-Edition workspace: set the environment variable DATABRICKS_WAREHOUSE_ID
+          # (empty = look the warehouse up by the default name in databricks.yml)
           if [ -n "$WAREHOUSE_ID" ]; then echo "BUNDLE_VAR_warehouse_id=$WAREHOUSE_ID" >> "$GITHUB_ENV"; fi
       - name: Show OIDC subject
         run: echo "subject = repo:${GITHUB_REPOSITORY}:environment:test"
@@ -95,47 +97,49 @@ jobs:
         run: |
           databricks bundle validate -t test --var run_as_sp="$RUN_AS_SP"
           databricks bundle deploy -t test --var run_as_sp="$RUN_AS_SP"
-      - name: Smoke test - run the daily job on test (bắt buộc)
+      - name: Smoke test - run the daily job on test (mandatory)
         env:
-          AS_OF_DATE: ${{ inputs.as_of_date }}   # qua env, không chèn thẳng vào script
+          AS_OF_DATE: ${{ inputs.as_of_date }}   # through env, never interpolated into the script
         run: |
-          # Mặc định as_of_date=latest: chạy lại ngày mới nhất -> luôn đi qua Silver, gate đối
-          # soát và publish Gold. require_progress=true: không xử lý ngày nào -> FAIL, tránh
-          # "xanh vì không có gì để làm".
+          # Default as_of_date=latest: reprocess the newest date, so the run always goes through
+          # Silver, the reconciliation gate and the Gold publish. require_progress=true: if no
+          # date was processed -> FAIL, so a run is never "green because there was nothing to do".
           day="${AS_OF_DATE:-latest}"
           [[ "$day" == latest || "$day" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad date"; exit 1; }
-          # Job fail (thiếu file, DQ gate, gate đối soát Gold...) -> mã lỗi -> không lên prod
+          # A failing job (missing files, DQ gate, Gold reconciliation gate, ...) exits non-zero
+          # -> prod is not reached
           databricks bundle run banking_lakehouse_daily -t test --var run_as_sp="$RUN_AS_SP" \
             --params "as_of_date=$day,require_progress=true"
 
   deploy-prod:
-    needs: deploy-test           # skipped/failed -> prod không chạy
+    needs: deploy-test           # skipped / failed -> prod does not run
     if: vars.CD_ENABLED == 'true' && needs.deploy-test.result == 'success'
     runs-on: ubuntu-latest
-    environment: prod            # Required reviewers -> chờ người duyệt
+    environment: prod            # Required reviewers -> waits for a human approval
     permissions:
-      contents: write   # tạo tag release prod-* (điểm để rollback, xem rollback.yml)
+      contents: write   # create the prod-* release tag (the rollback point, see rollback.yml)
       id-token: write
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_CLIENT_ID: ${{ secrets.DATABRICKS_CLIENT_ID }}
       RUN_AS_SP: ${{ secrets.DATABRICKS_RUN_AS_SP }}
-      # Email cảnh báo: truyền vào bundle qua biến môi trường (không chèn thẳng vào lệnh)
+      # Alert email: passed to the bundle through an env var, never interpolated into the command
       BUNDLE_VAR_notification_email: ${{ secrets.ALERT_EMAIL }}
       WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
+      BUSINESS_TZ: ${{ vars.BUSINESS_TZ }}   # empty -> Asia/Ho_Chi_Minh (see the tag step)
     steps:
       - uses: actions/checkout@v4
       - uses: databricks/setup-cli@v1.28.0
         with:
-          version: 0.299.0   # >= 0.281.0, xem databricks.yml
-      - name: Require OIDC config (fail, không skip)
+          version: 0.299.0   # >= 0.281.0, see databricks.yml
+      - name: Require OIDC config (fail, never skip)
         run: |
           for v in DATABRICKS_HOST DATABRICKS_CLIENT_ID RUN_AS_SP BUNDLE_VAR_notification_email; do
-            [ -n "${!v}" ] || { echo "::error::environment 'prod' thiếu $v"; exit 1; }
+            [ -n "${!v}" ] || { echo "::error::environment 'prod' is missing $v"; exit 1; }
           done
           echo "DATABRICKS_AUTH_TYPE=github-oidc" >> "$GITHUB_ENV"
-          # workspace không phải Free Edition: đặt biến DATABRICKS_WAREHOUSE_ID của environment
-          # (trống = tra warehouse theo tên mặc định trong databricks.yml)
+          # Non-Free-Edition workspace: set the environment variable DATABRICKS_WAREHOUSE_ID
+          # (empty = look the warehouse up by the default name in databricks.yml)
           if [ -n "$WAREHOUSE_ID" ]; then echo "BUNDLE_VAR_warehouse_id=$WAREHOUSE_ID" >> "$GITHUB_ENV"; fi
       - name: Validate + deploy bundle (prod)
         run: |
@@ -144,7 +148,8 @@ jobs:
       - name: Tag release (prod-YYYYMMDD-HHMM-<sha>)
         id: tag
         run: |
-          tag="prod-$(TZ=Asia/Ho_Chi_Minh date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
+          # Business time zone of the tag timestamp; override with the repo variable BUSINESS_TZ
+          tag="prod-$(TZ="${BUSINESS_TZ:-Asia/Ho_Chi_Minh}" date +%Y%m%d-%H%M)-${GITHUB_SHA::7}"
           git tag "$tag" "$GITHUB_SHA"
           git push origin "$tag"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -152,4 +157,4 @@ jobs:
         run: |
           echo "## Deployed to prod" >> "$GITHUB_STEP_SUMMARY"
           echo "Commit \`${GITHUB_SHA::7}\`, tag \`${{ steps.tag.outputs.tag }}\`, smoke test passed on test. Job runs on its schedule." >> "$GITHUB_STEP_SUMMARY"
-          echo "Rollback: Actions -> Rollback prod -> chọn tag prod-* trước đó." >> "$GITHUB_STEP_SUMMARY"
+          echo "Rollback: Actions -> Rollback prod -> pick an earlier prod-* tag." >> "$GITHUB_STEP_SUMMARY"
