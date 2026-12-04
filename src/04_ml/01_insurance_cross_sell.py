@@ -11,7 +11,7 @@
 
 # COMMAND ----------
 
-# MAGIC %pip install -q scikit-learn==1.5.2 "mlflow-skinny[databricks]"
+# MAGIC %pip install -q scikit-learn==1.9.1 "mlflow-skinny[databricks]"
 
 # COMMAND ----------
 
