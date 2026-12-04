@@ -325,7 +325,9 @@ def test_compare_absolute_differences(spark, views):
     assert rows[1].ending_balance == round((360 - 660) / FX / 1000)
     assert rows[1].retail_customers == 1 and rows[3].retail_customers == 4
     first = {r.ord: r for r in run(spark, "dep_compare", "2025-12-31")}
-    assert first[3].ending_balance is None and "N/A" in first[3].compare
+    # không có mốc so sánh: trả NULL (tile để trống), nhãn vẫn là tên kỳ so sánh - từ khi
+    # bỏ hậu tố "(N/A)" khỏi nhãn dashboard
+    assert first[3].ending_balance is None and first[3].compare == "vs Last Year"
 
 
 def test_gauges_growth_over_target(spark, views):

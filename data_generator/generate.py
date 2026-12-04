@@ -242,11 +242,15 @@ def generate(
         all_accounts = accounts + new_accounts
         # KH bị NULL id hôm nay -> TK của KH đó rơi vào quarantine (FK) ở Silver, TRỪ KHI
         # KH đã có trong Silver từ ngày trước (Silver lấy khóa FK = silver hiện có + lô hôm nay)
-        # Khách bị lỗi FAIL hôm nay KHÔNG vào Silver -> không tính là "đã thấy", nếu không
-        # tài khoản của khách chưa từng vào Silver vẫn được cộng vào file tổng hợp tiền gửi
-        # trong khi Gold loại chúng (rớt FK) -> gate đối soát chặn publish.
-        seen_cust |= {r[0] for r in cust_rows if r[0]} - cust_failed
-        cust_ok = seen_cust
+        # Silver kiểm FK bằng `known_keys`: khóa có trong lô hôm nay (KỂ CẢ dòng bị quarantine
+        # vì lỗi thuộc tính khác) + khóa đã có trong silver. Vì vậy phải tách 2 tập:
+        #   seen_cust  - khách THỰC SỰ vào được silver (qua DQ), dùng cho các ngày sau;
+        #   batch_cust - mọi khóa xuất hiện hôm nay, đủ để tài khoản qua FK ngay hôm nay.
+        # Khách bị NULL id hôm nay không có khóa trong lô: tài khoản của họ chỉ qua FK nếu
+        # khách đã vào silver từ ngày trước, nếu không Gold loại -> gate đối soát chặn publish.
+        batch_cust = {r[0] for r in cust_rows if r[0]}
+        seen_cust |= batch_cust - cust_failed
+        cust_ok = seen_cust | batch_cust
         acc_failed |= {a["account_id"] for a in all_accounts if a["customer_id"] not in cust_ok}
         add(
             "accounts",

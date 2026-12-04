@@ -228,7 +228,11 @@ def snap_customers(
             r[0] = ""  # customer_id NULL (FAIL)
             failed.add(c["customer_id"])
         rows.append(r)
-    rows += rnd.sample(rows, max(1, len(rows) // 200))  # trùng customer_id (FAIL)
+    # trùng customer_id: rule critical `customer_key_unique` quarantine CẢ HAI bản -> khách
+    # không vào silver hôm nay (khóa vẫn có trong lô nên tài khoản của họ qua FK).
+    dups = rnd.sample(rows, max(1, len(rows) // 200))
+    failed |= {r[0] for r in dups if r[0]}
+    rows += dups
     rnd.shuffle(rows)
     return rows, failed
 
