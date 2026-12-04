@@ -228,7 +228,7 @@ def generate(
             "fx_rates",
             write_csv(path("fx_rates", "fx_rates.csv"), ref.FX_HEADER, ref.fx_rows(as_of)),
         )
-        cust_rows = core.snap_customers(rnd, customers, as_of)
+        cust_rows, cust_failed = core.snap_customers(rnd, customers, as_of)
         add(
             "customers",
             write_csv(path("customers", "customers.csv"), core.HEADERS["customers"], cust_rows),
@@ -242,7 +242,10 @@ def generate(
         all_accounts = accounts + new_accounts
         # KH bị NULL id hôm nay -> TK của KH đó rơi vào quarantine (FK) ở Silver, TRỪ KHI
         # KH đã có trong Silver từ ngày trước (Silver lấy khóa FK = silver hiện có + lô hôm nay)
-        seen_cust |= {r[0] for r in cust_rows if r[0]}
+        # Khách bị lỗi FAIL hôm nay KHÔNG vào Silver -> không tính là "đã thấy", nếu không
+        # tài khoản của khách chưa từng vào Silver vẫn được cộng vào file tổng hợp tiền gửi
+        # trong khi Gold loại chúng (rớt FK) -> gate đối soát chặn publish.
+        seen_cust |= {r[0] for r in cust_rows if r[0]} - cust_failed
         cust_ok = seen_cust
         acc_failed |= {a["account_id"] for a in all_accounts if a["customer_id"] not in cust_ok}
         add(

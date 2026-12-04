@@ -188,8 +188,16 @@ def nationality(customer_id: str) -> str:
     return FOREIGN[n % len(FOREIGN)] if n % 33 == 0 else "VN"
 
 
-def snap_customers(rnd: random.Random, base: list[dict], as_of: date) -> list[list]:
-    rows = []
+def snap_customers(
+    rnd: random.Random, base: list[dict], as_of: date
+) -> tuple[list[list], set[str]]:
+    """Trả về (rows, customer_id bị lỗi FAIL hôm nay).
+
+    Dòng FAIL bị Silver quarantine nên KHÔNG vào bảng khách hàng; tài khoản trỏ tới khách đó
+    cũng rớt FK nếu khách chưa từng vào Silver. Người gọi phải loại các id này khỏi tập "khách
+    đã có trong Silver", nếu không file tổng hợp tiền gửi sẽ cộng tiền của khách mà Gold không
+    có -> gate đối soát chặn publish."""
+    rows, failed = [], set()
     for c in base:
         r = [
             c["customer_id"],
@@ -214,13 +222,15 @@ def snap_customers(rnd: random.Random, base: list[dict], as_of: date) -> list[li
         if hit(rnd):
             r[4] = mdy(as_of - timedelta(days=rnd.randint(1, 15 * 365)))  # tuổi < 18 (WARN)
         if hit(rnd, ERROR_RATE / 4):
-            r[4] = c["dob"].strftime("%Y-%m-%d")  # ngày sinh sai định dạng
+            r[4] = c["dob"].strftime("%Y-%m-%d")  # ngày sinh sai định dạng (FAIL)
+            failed.add(c["customer_id"])
         if hit(rnd, ERROR_RATE / 4):
             r[0] = ""  # customer_id NULL (FAIL)
+            failed.add(c["customer_id"])
         rows.append(r)
     rows += rnd.sample(rows, max(1, len(rows) // 200))  # trùng customer_id (FAIL)
     rnd.shuffle(rows)
-    return rows
+    return rows, failed
 
 
 # ---------- tài khoản ----------
