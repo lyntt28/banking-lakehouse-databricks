@@ -57,7 +57,7 @@ jobs:
       # Checked both ways with the JVM's network blocked: an empty ~/.ivy2 reproduces that
       # failure exactly, a warm one starts the session fine.
       - name: Cache Ivy (Delta jars)
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.ivy2
           # requirements-dev.txt pins pyspark + delta-spark, which decide the coordinates
