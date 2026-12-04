@@ -17,6 +17,17 @@ updates:
         patterns: ["pyspark", "delta-spark"]
       dev-tools:
         patterns: ["ruff", "pytest", "pytest-cov"]
+    ignore:
+      # pyspark is NOT pinned to be current - it is pinned to the Spark line the code actually
+      # runs on. The Databricks runtimes on the target workspace are Spark 3.5.0 / 3.5.2, so
+      # local tests stay on 3.5.x; moving to 4.x would mean CI proves the code works on a Spark
+      # the platform does not run. delta-spark follows pyspark's minor version. Both are bumped
+      # by hand when the workspace runtime moves, and the grouped PR is reviewed, not merged
+      # on green. Patch updates still come through.
+      - dependency-name: "pyspark"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "delta-spark"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     labels: ["dependencies"]
 
   - package-ecosystem: github-actions
