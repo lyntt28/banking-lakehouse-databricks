@@ -51,7 +51,5 @@ if reset:
 # timeout 0 = KHÔNG giới hạn: backfill nhiều tháng (mỗi mốc cuối tháng mang trọn 1 tháng giao
 # dịch) chạy lâu hơn mọi mốc cố định; hết timeout -> task fail -> job retry chạy lại reset và
 # xoá sạch tiến độ. Muốn chặn thời gian thì đặt timeout ở cấp job, đừng đặt ở đây.
-dbutils.notebook.run(
-    "../02_silver/00_daily_silver_gold", 0, {"catalog": catalog, "as_of_date": ""}
-)
+dbutils.notebook.run("../02_silver/00_daily_silver_gold", 0, {"catalog": catalog, "as_of_date": ""})
 display(spark.table(f"{catalog}.ops.pipeline_runs").orderBy("as_of_date", "layer", "started_at"))
