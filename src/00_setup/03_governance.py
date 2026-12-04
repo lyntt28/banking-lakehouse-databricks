@@ -24,7 +24,16 @@ src_dir = str(Path(os.getcwd()).parents[0])
 if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
-from lakehouse.admin.governance import statements, target_tables  # noqa: E402
+from lakehouse.admin.governance import (  # noqa: E402
+    assert_account_groups,
+    run_statement,
+    statements,
+    target_tables,
+)
+
+# Thiếu account group -> dừng NGAY, trước khi cấp được câu lệnh nào (xem assert_account_groups)
+if not dry_run:
+    assert_account_groups(spark)
 
 missing = {t for t in target_tables() if not spark.catalog.tableExists(f"{catalog}.{t}")}
 if missing:
@@ -40,6 +49,6 @@ for sql in statements(catalog):
     if dry_run:
         print(sql + ";")
         continue
-    spark.sql(sql)
+    run_statement(spark, sql)
     done += 1
 print(f"Đã chạy {done} câu lệnh, bỏ qua {skipped}")
