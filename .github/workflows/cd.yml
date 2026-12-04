@@ -40,7 +40,7 @@ jobs:
   tests:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
@@ -93,7 +93,7 @@ jobs:
       BUNDLE_VAR_notification_email: ${{ secrets.ALERT_EMAIL }}
       WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: databricks/setup-cli@v1.28.0
         with:
           version: 0.299.0   # >= 0.281.0, see databricks.yml
@@ -143,7 +143,7 @@ jobs:
       WAREHOUSE_ID: ${{ vars.DATABRICKS_WAREHOUSE_ID }}
       BUSINESS_TZ: ${{ vars.BUSINESS_TZ }}   # empty -> Asia/Ho_Chi_Minh (see the tag step)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: databricks/setup-cli@v1.28.0
         with:
           version: 0.299.0   # >= 0.281.0, see databricks.yml
