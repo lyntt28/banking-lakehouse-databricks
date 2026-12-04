@@ -20,14 +20,17 @@ updates:
     ignore:
       # pyspark is NOT pinned to be current - it is pinned to the Spark line the code actually
       # runs on. The Databricks runtimes on the target workspace are Spark 3.5.0 / 3.5.2, so
-      # local tests stay on 3.5.x; moving to 4.x would mean CI proves the code works on a Spark
-      # the platform does not run. delta-spark follows pyspark's minor version. Both are bumped
-      # by hand when the workspace runtime moves, and the grouped PR is reviewed, not merged
-      # on green. Patch updates still come through.
+      # moving to 4.x would mean CI proves the code works on a Spark the platform does not run.
+      #
+      # Patch updates are ignored too, which is not the usual advice. Earlier this config let
+      # them through, reasoning that patches carry bug fixes. pyspark 3.5.3 -> 3.5.10 then broke
+      # Delta's replaceWhere path ("does not support truncate in batch mode") and turned main
+      # red - with delta-spark 3.2.1 and with 3.3.2, even though both declare
+      # pyspark<3.6.0,>=3.5.3. A declared range is not evidence that the pair works.
+      #
+      # So this pair moves only by hand, together, and only after tests/test_delta_io.py passes.
       - dependency-name: "pyspark"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
       - dependency-name: "delta-spark"
-        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     labels: ["dependencies"]
 
   - package-ecosystem: github-actions
