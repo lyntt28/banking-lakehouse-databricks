@@ -2,8 +2,89 @@
 
 Dashboard query benchmark: [benchmark.md](benchmark.md).
 
-Source: `ops.pipeline_runs` (wall time per date and layer) and `ops.task_runs` (time per step),
-2026-11-30. Each column is a full rebuild of Silver + Gold from Bronze, one date at a time.
+## Current measurement — `bank_dev` rebuild of 2026-12-04
+
+Measured 2026-12-05 from `bank_dev.ops.pipeline_runs` (wall time per date and layer) and
+`bank_dev.ops.task_runs` (time per step), for the 52 business dates that `bank_dev` holds now.
+
+**What was measured.** `bank_dev` was regenerated and rebuilt from scratch on 2026-12-04 at
+**`scale=0.3`** (job `regen_landing_fk_fix`: `start_date=2026-11-01`, `days=30`,
+`history_months=22`, `scale=0.3`), then rebuilt by job `rebuild_after_fk_fix`. That job is an
+ad-hoc 3-task job, **not** the 6-task daily job:
+
+| Task | Duration | Note |
+|---|---:|---|
+| `bronze` (Auto Loader, 15 sources) | 326 s (5.4 min) | all 52 dates in one `availableNow` batch |
+| `backfill_reset` (`05_backfill`, `reset=true` → `00_daily_silver_gold`) | 18 095 s (301.6 min) | 52 dates, one at a time → **5.80 min / date** |
+| `dashboard_views` | 26 s | |
+| **Total** | **307.5 min** | |
+
+`parallel` was not passed, so the notebook default `parallel=false` applied.
+
+**Per date, per layer** (`ops.pipeline_runs`, 52 dates, all `SUCCESS`):
+
+| Layer | Dates | avg s | p50 s | min s | max s |
+|---|---:|---:|---:|---:|---:|
+| Silver | 52 | 164.1 | 163 | 151 | 218 |
+| Gold | 52 | 172.3 | 170 | 161 | 210 |
+| **Silver start → Gold finish** | **52** | **340.6 (5.68 min)** | — | 322 | 433 |
+
+The 5.80 min / date from the job task minus the 5.68 min / date from `ops` is the per-date
+orchestration outside the two layers (`pending_dates`, writer lock, logging): ~12 s / date.
+
+Month-end history and daily dates cost the same, as expected from a fixed-cost-per-commit
+pipeline: Silver 164.3 s (22 month-ends) vs 163.9 s (30 daily); Gold 171.4 s vs 172.9 s.
+
+**Main steps** (`ops.task_runs`, restricted to the `run_id`s of those 52 successful dates — the
+table was *not* dropped by `reset=true`, so it also holds rows from the earlier builds of
+2026-11-30 … 2026-12-03; unscoped averages mix them):
+
+| Step | Layer | n | avg s | p50 s |
+|---|---|---:|---:|---:|
+| `gold:publish` | gold | 52 | 112.1 | 110.9 |
+| `silver:publish` | silver | 52 | 62.1 | 61.6 |
+| `gold:build_stage` | gold | 52 | 25.5 | 24.8 |
+| `silver:record_dq` | silver | 52 | 15.5 | 14.9 |
+| `gold:cleanup` | gold | 52 | 11.8 | 11.4 |
+| `file_manifest` | silver | 52 | 10.7 | 10.1 |
+| `gold:gate` | gold | 52 | 10.2 | 9.7 |
+| `gold:serving_views` | gold | 52 | 9.9 | 8.9 |
+| one Silver table check | silver | 52 each | 3.7 – 8.3 | 3.6 – 7.7 |
+| `silver:gate` | silver | 52 | 1.4 | 1.1 |
+
+Slowest and fastest Silver table checks: `card_transactions_hist` 8.3 s, `core_transactions`
+7.3 s, `core_accounts` 7.1 s … `card_kpi_source` 3.7 s.
+
+Every one of the 52 dates passed the DQ gate, the reconciliation gate and the atomic Gold
+publish: `ops.pipeline_runs` holds 52 `SUCCESS` rows per layer and no `FAILED` row, and
+`ops.published_batches` holds exactly one activated batch per date. The worst single DQ rule
+failure rate over the 52 dates was 3.139 % (`FAIL` severity, gate is 5 %); 526 537 rows were
+quarantined in total.
+
+**Data size behind these numbers** (`scale=0.3`, measured on the tables):
+
+| | Rows |
+|---|---:|
+| Customers (current SCD2 rows in `silver.core_customers`) | 6 000 |
+| Deposit accounts (`silver.core_accounts`, current state, non-`LOAN`) | 69 119 |
+| Loan accounts | 3 600 |
+| `silver.loan_snapshots` per date (avg over the 30 daily dates) | 3 388 |
+| `silver.core_transactions` per date (avg) | 28 664 |
+| `silver.card_transactions_hist` per date (avg) | 14 415 |
+| `silver.card_transactions_hist` total | 10 072 434 |
+| `silver.core_transactions` total | 1 490 696 |
+| `bronze.accounts` rows in the last date's file | 73 083 |
+
+The deposit-account count is cumulative: the generator's seed is 9 000 accounts at
+`scale=0.3`, and the daily account file grows from 12 663 rows on 2025-01-31 to 73 083 on
+2026-11-30 as accounts are opened over the 22 months of history.
+
+## Not re-measured after the 2026-12-04 rebuild
+
+These numbers were measured on the **previous** `bank_dev` build (2026-11-30: 42 dates,
+generator `scale=1.0`). The data they were measured on no longer exists, and the current build
+is a different scale, so they are **not** comparable to the table above and are kept only as a
+record of what was measured then:
 
 | | Before refactor | After, `parallel=false` | After, `parallel=true` |
 |---|---:|---:|---:|
@@ -13,31 +94,20 @@ Source: `ops.pipeline_runs` (wall time per date and layer) and `ops.task_runs` (
 | Gold per date (avg) | 224 s | 171 s | 151 s |
 | **Total per date** | **~7.5 min** | **~5.4 min (−27%)** | **~4.7 min (−37%)** |
 
-Main steps (avg seconds per date):
+Also from that build, and **not** re-measured:
 
-| Step | Before | `parallel=false` | `parallel=true` | Note |
-|---|---:|---:|---:|---|
-| gold:publish | 107.8 | 105.8 | 83.1 | loan / deposit / card branches write in parallel |
-| silver:publish | 59.2 | 56.4 | 64.9 | |
-| gold:build_stage | 22.9 | 22.3 | 23.8 | |
-| gold:serving_views | – | 22.7 | 21.5 | not logged as a step before; ~1 metastore call per view |
-| silver:record_dq | – | 14.4 | 15.6 | DQ results + quarantine written once per date (was per table) |
-| one Silver table check | 9–16 | 4–8 | 11–16 | in parallel each check is slower, but they overlap |
+- The step table for before / `parallel=false` / `parallel=true`, i.e. the claim that
+  `parallel=true` saves a further ~12 %. The 2026-12-04 rebuild ran `parallel=false` only, so
+  there is no `parallel=true` measurement on the current data at all.
+- `12f538f` (serving views: one hash lookup per day instead of one metastore call per view):
+  measured on a single date (2026-11-30, `parallel=true`), `gold:serving_views` 21.5 s → 8.8 s,
+  Gold 151 s → 129 s, whole date ≈ 4.4 min. The current build's `gold:serving_views` average of
+  9.9 s (p50 8.9 s) is consistent with the post-change figure, but it is a different scale and
+  was never compared against the pre-change code on this data.
+- The −27 % / −37 % refactor gain. Reproducing it would need the pre-refactor code run against
+  the same `scale=0.3` landing data.
 
-How to read it:
-
-- The time is dominated by fixed cost per Spark job / Delta commit, not by data volume (a
-  2-row table takes seconds). The refactor gains come from fewer writes per date (DQ outputs
-  written once, not per table) and fewer metadata round trips.
-- `parallel=true` saves a further ~12%: Silver checks of the same foreign-key level and the 3
-  Gold branches overlap, but on serverless each individual job gets slower when several run
-  at once, so the gain is far below the number of threads.
-- `12f538f` (serving views: one hash lookup per day instead of one metastore call per view),
-  measured on one more date (2026-11-30, `parallel=true`): `gold:serving_views` 21.5 s → 8.8 s,
-  Gold 151 s → 129 s, whole date (Silver 133 s + Gold 129 s) ≈ 4.4 min. The first run after
-  deploying it took 51 s for that step: the hash table starts empty, so every view is created
-  once. One date only, so read it as an indication, not an average.
-- Re-run on any catalog:
+## Re-run on any catalog
 
 ```sql
 -- wall time per date and layer
@@ -45,7 +115,17 @@ WITH r AS (SELECT as_of_date, layer, run_id, min(started_at) s, max(finished_at)
            FROM bank_dev.ops.pipeline_runs GROUP BY ALL HAVING max(finished_at) IS NOT NULL)
 SELECT layer, count(*) dates, round(avg(unix_timestamp(f) - unix_timestamp(s)), 1) avg_s
 FROM r GROUP BY layer;
--- time per step
-SELECT layer, step, round(avg(duration_s), 1) avg_s
-FROM bank_dev.ops.task_runs WHERE duration_s IS NOT NULL GROUP BY ALL ORDER BY avg_s DESC;
+
+-- time per step, restricted to the runs that actually published a date
+-- (ops.task_runs survives `reset=true` and keeps rows from earlier builds)
+WITH ok AS (SELECT DISTINCT run_id FROM bank_dev.ops.pipeline_runs WHERE status = 'SUCCESS')
+SELECT t.layer, t.step, count(*) n, round(avg(t.duration_s), 1) avg_s
+FROM bank_dev.ops.task_runs t JOIN ok ON t.run_id = ok.run_id
+WHERE t.duration_s IS NOT NULL GROUP BY ALL ORDER BY avg_s DESC;
 ```
+
+How to read any of it: the time is dominated by fixed cost per Spark job / Delta commit, not by
+data volume — a 2-row table still takes seconds (ADR-020). That is also why dropping the
+generator from `scale=1.0` to `scale=0.3` barely moved the per-date time (~5.4 → ~5.7 min
+measured, different code revision as well), and why this repo makes no claim about how the
+pipeline scales to large volumes.

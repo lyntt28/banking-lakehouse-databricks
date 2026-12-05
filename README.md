@@ -17,53 +17,73 @@ Every date is quality-gated (DQ rules + quarantine), reconciled against the sour
 own summary reports, and published atomically, so a dashboard never shows a half-built day.
 All data is synthetic.
 
-> 🚧 Work in progress — see [Roadmap](#roadmap). Daily job runs end-to-end on Databricks: see [Run on Databricks](#run-on-databricks-free-edition-serverless).
+> 🚧 Work in progress — see [Roadmap](#roadmap). The 6-task daily job last ran end-to-end on Databricks on 2026-11-30; `bank_dev` was rebuilt on 2026-12-04 by an ad-hoc backfill job at a smaller data scale, and the daily job has not run since: see [Run on Databricks](#run-on-databricks-free-edition-serverless).
 
 ## Run on Databricks (Free Edition, serverless)
 
-`bank_dev` was rebuilt from scratch on 2026-11-30 with the current code: **40 business dates**
-(12 month-end snapshots 2025-11-30 → 2026-10-31, then daily 2026-11-01 → 2026-11-28), in two
-runs of the daily job, all 6 tasks green; two more normal daily runs then added 2026-11-29 and
-2026-11-30 (**42 dates**). Every date passed the DQ gate, the reconciliation gate and the atomic
-Gold publish.
+`bank_dev` holds **52 business dates, 2025-01-31 → 2026-11-30**: 22 month-end snapshots
+(2025-01-31 → 2026-10-31) then 30 consecutive daily dates (2026-11-01 → 2026-11-30). Every date
+passed the DQ gate, the reconciliation gate and the atomic Gold publish — `ops.pipeline_runs`
+holds 52 `SUCCESS` rows for Silver and 52 for Gold with no `FAILED` row, and
+`ops.published_batches` holds exactly one activated batch per date. The worst single DQ rule
+failure rate across the 52 dates was 3.14 % against a 5 % gate.
+
+It was regenerated and rebuilt from scratch on 2026-12-04 at generator **`scale=0.3`**, by an
+ad-hoc 3-task job (`rebuild_after_fk_fix`), **not** by the 6-task daily job. Measured 2026-12-05
+from `ops.pipeline_runs` / `ops.task_runs` and the job run history:
 
 ![Daily job DAG on Databricks](docs/images/databricks_job_dag.png)
 
-| Task | Run 1: 26 dates, `parallel=false` | Run 2: 14 dates, `parallel=true` |
-|---|---|---|
-| setup | 16s | 15s |
-| bronze (Auto Loader, 15 sources) | 3m 50s | 2m 03s |
-| silver_gold | 2h 26m 42s (~5.6 min / date) | 1h 08m 57s (~4.9 min / date) |
-| dashboard_views | 19s | 24s |
-| governance (dry-run on Free Edition) | 9s | 11s |
-| table_docs (UC comments) | 4m 20s (first run: writes every comment) | 35s (nothing changed) |
+| Task of the rebuild job | Duration | |
+|---|---:|---|
+| bronze (Auto Loader, 15 sources) | 326 s (5.4 min) | all 52 dates in one `availableNow` batch |
+| backfill_reset → `silver_gold`, 52 dates | 301.6 min | **5.80 min / date**, `parallel=false` |
+| dashboard_views | 26 s | |
+
+Per date, from `ops.pipeline_runs`: Silver 164.1 s avg (p50 163, min 151, max 218), Gold 172.3 s
+avg (p50 170, min 161, max 210), Silver start → Gold finish **340.6 s ≈ 5.7 min**. Month-end and
+daily dates cost the same (Silver 164.3 vs 163.9 s, Gold 171.4 vs 172.9 s).
 
 `silver_gold` is the bottleneck: per date, 15 Silver tables and 23 Gold tables, and the cost is
 mostly fixed per Spark job / Delta commit, not data volume (a 2-row table takes seconds, see
-ADR-020). A normal daily run processes one new date (~5 min). Versus the code before the
-refactor (~7.5 min / date): **−27% sequential, −37% with `parallel=true`**; with the later
-serving-view change one date took ~4.4 min (single measurement). Step by step in
-[docs/benchmark_etl.md](docs/benchmark_etl.md).
+ADR-020). The slowest steps are `gold:publish` 112.1 s and `silver:publish` 62.1 s; a single
+Silver table check is 3.7–8.3 s. Step by step in [docs/benchmark_etl.md](docs/benchmark_etl.md).
+
+**Not measured on this build:** `parallel=true` (the rebuild ran `parallel=false` only), the
+`governance` and `table_docs` tasks (the rebuild job does not contain them, and `reset=true`
+dropped the tables their output lives on), and a normal 1-new-date daily run. The earlier
+`−27 % / −37 %` refactor comparison and the `~4.4 min / date` serving-view figure come from the
+**previous** `bank_dev` build (2026-11-30, 42 dates, `scale=1.0`), whose data no longer exists;
+they are kept, labelled, in the benchmark doc and are not comparable to the numbers above.
 
 ## Operating cost
 
 Measured on Databricks Free Edition (serverless), so no bill: costs below are in **compute
 time**. Multiply by the DBU rate of serverless jobs for your cloud / region / tier to get money.
 
-**Data size tested** (default generator): ~20k customers, 30k deposit accounts, 12k loans,
-~100k core transactions and ~50k card transactions per day, 42 business dates. Nothing larger
-has been run, so this repo makes **no claim** about millions or billions of rows per day. At
-this size the time per date is dominated by fixed cost per Spark job / Delta commit, not by
-volume (ADR-020); how it grows with volume is not benchmarked.
+**Data size tested.** `bank_dev` currently runs at generator **`scale=0.3`**, not the default
+`scale=1.0` the generator's `Sizes` dataclass describes. Counted on the tables on 2026-12-05:
+**6 000 customers** (current SCD2 rows), **69 119 deposit accounts** and **3 600 loan accounts**
+(current state), **~28.7k core transactions** and **~14.4k card transactions per business date**,
+over **52 business dates**. Cumulative: `silver.card_transactions_hist` 10 072 434 rows,
+`silver.core_transactions` 1 490 696 rows. The deposit-account figure is cumulative too — the
+generator seeds 9 000 accounts at this scale and the daily account file grows from 12 663 rows on
+2025-01-31 to 73 083 on 2026-11-30 as accounts are opened over the 22 months of history.
+
+Nothing larger has been run, so this repo makes **no claim** about millions or billions of rows
+per day. At this size the time per date is dominated by fixed cost per Spark job / Delta commit,
+not by volume (ADR-020) — which is also why dropping from `scale=1.0` to `scale=0.3` barely moved
+the per-date time. How it grows with volume is not benchmarked.
 
 | Workload | Frequency (prod) | Compute time per run |
 |---|---|---|
-| Daily job, 1 new date (setup → bronze → silver_gold → views → governance → docs) | 1 run that has work / day | ~7–11 min, estimated from measured parts: silver_gold 4.4–5.6 min / date; bronze 2–4 min (timed on multi-date loads, a 1-date load not timed alone); other tasks ~1–2 min |
-| Daily job, nothing to do (`skip_gate` → rest excluded) | up to 4 / day | one small notebook task; not measured yet |
+| `silver_gold`, 1 business date | — | **5.7 min measured** (avg of 52 dates, `parallel=false`, 2026-12-04 rebuild) |
+| Daily job, 1 new date (setup → bronze → silver_gold → views → governance → docs) | 1 run that has work / day | **Not measured on the current build.** Estimated ~8–11 min from measured parts: silver_gold 5.7 min / date; bronze 5.4 min for 52 dates in one batch, a 1-date load not timed alone; dashboard_views 26 s; setup / governance / table_docs not run since the rebuild |
+| Daily job, nothing to do (`skip_gate` → rest excluded) | up to 4 / day | one small notebook task; not measured |
 | `banking_monitor_daily` | 1 / day | reads `ops.*` only; not measured |
 | `banking_maintenance_weekly` (OPTIMIZE / VACUUM) | 1 / week | not measured |
 | `banking_ml_cross_sell_weekly` | 1 / week | not measured |
-| Dashboards (SQL warehouse) | on view | ~250–300 ms per dataset, warm ([benchmark](docs/benchmark.md)) |
+| Dashboards (SQL warehouse) | on view | ~250–300 ms per dataset warm — **measured 2026-11-28 on the previous build** (42 dates, `scale=1.0`), not re-measured since ([benchmark](docs/benchmark.md)) |
 
 Cost guardrails in the code:
 - **No idle compute**: serverless jobs, Auto Loader with `availableNow` (batch), no always-on stream.
@@ -73,8 +93,9 @@ Cost guardrails in the code:
 - **Only prod is scheduled**; test runs only for the CD smoke test (ADR-009).
 - **Storage**: weekly OPTIMIZE + VACUUM (7-day retention); Gold keeps at most two batches per
   re-published day (ADR-012).
-- `parallel=false` by default: parallel mode saves ~12% wall time but runs several Spark jobs
-  at once; on serverless that is not free.
+- `parallel=false` by default. On the previous build (`scale=1.0`) parallel mode measured ~12%
+  less wall time per date; it has **not** been measured on the current build, which ran
+  `parallel=false` throughout. It runs several Spark jobs at once, which on serverless is not free.
 - **Bounded correction detection**: `daily.find_corrections` used to aggregate `_load_ts` over
   *every* Bronze date on each run with work, so it grew with history. It now only looks back
   `correction_window_days` (default 35, a job parameter) from the Silver watermark — a correction
@@ -284,18 +305,18 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 ## Status (honest)
 | Area | Status |
 |---|---|
-| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), rebuilt from scratch with the current code on 2026-11-30: 42 business dates (2025-11-30 → 2026-11-30) |
+| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev). Rebuilt from scratch on 2026-12-04 at generator `scale=0.3`: **52 business dates (2025-01-31 → 2026-11-30)**, 22 month-end + 30 daily, all through both gates and the atomic publish. Built by an ad-hoc backfill job, not by the 6-task daily job — see [Run on Databricks](#run-on-databricks-free-edition-serverless) |
 | 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Running** on the dev workspace, deployed by the bundle |
-| Dashboard query cost | **Measured** — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)). SQL only: before / after query sets differ (31 vs 34 datasets) and browser page load was not measured |
+| Dashboard query cost | **Measured 2026-11-28 on the previous build** (42 dates, `scale=1.0`) — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)). **Not re-measured** after the 2026-12-04 rebuild. SQL only: before / after query sets differ (31 vs 34 datasets) and browser page load was not measured |
 | CI (ruff, pytest, Vega-Lite compile) | **Running** on GitHub Actions; `bundle validate` skipped until `CD_ENABLED=true` |
 | CD test → approval → prod, release tags, Rollback prod workflow | Code only — not yet run against a workspace |
 | `skip_gate` (skip scheduled runs with nothing to do) | Code + unit test; not yet run on Databricks |
-| Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits) |
-| Table / column comments (from the data dictionary) | **Running**: every Silver, Gold, serving view and ops table on `bank_dev` has a comment; a test fails if code creates an undocumented table |
-| MLflow cross-sell model | **Ran** on dev (2026-11-30): ROC AUC 0.76, PR AUC 0.24 at a 7.3% base rate, lift 3.7× in the top 10% (random split). Out-of-time score needs feature snapshots ≥ 90 days old — not available yet |
-| Monitoring job (Gold freshness, DQ spikes) | **Ran** on dev: failed as intended while Gold was 16 days old, passed once the daily runs caught up; scheduled in prod only |
+| Unity Catalog governance (grants, masks, row filters) | Dry-run only (Free Edition limits); the `governance` task has not run since the 2026-12-04 rebuild |
+| Table / column comments (from the data dictionary) | Code + test (a test fails if code creates an undocumented table), but **currently absent on `bank_dev`**: the 2026-12-04 rebuild ran `reset=true`, which drops the tables and with them their comments, and the `table_docs` task has not run since. Counted 2026-12-05: no comment on 15/15 Silver, 23/23 Gold tables, 26/26 serving views, 15/15 Bronze, 3/11 ops tables |
+| MLflow cross-sell model | **Ran** on dev on 2026-11-30, on the previous build (42 dates, `scale=1.0`): ROC AUC 0.76, PR AUC 0.24 at a 7.3% base rate, lift 3.7× in the top 10% (random split). **Not re-run** on the current `scale=0.3` build, so these numbers describe data that no longer exists. Out-of-time score needs feature snapshots ≥ 90 days old — not available yet |
+| Monitoring job (Gold freshness, DQ spikes) | **Ran** on dev on 2026-11-30: failed as intended while Gold was 16 days old, passed once the daily runs caught up; not re-run since the 2026-12-04 rebuild; scheduled in prod only |
 | Liquid clustering / OPTIMIZE | Code only — no before/after numbers yet |
-| Parallel Silver checks + Gold publish | **Measured** on dev: ~12% less time per date than `parallel=false` (14 dates, no failures), see [ETL benchmark](docs/benchmark_etl.md); still off by default |
+| Parallel Silver checks + Gold publish | **Measured 2026-11-30 on the previous build**: ~12% less time per date than `parallel=false` (14 dates, no failures). **Not measured** on the current build, which ran `parallel=false` for all 52 dates, see [ETL benchmark](docs/benchmark_etl.md); still off by default |
 | Retention, customer erasure, PII access audit | **Designed only** (ADR-025 + runbook): no code. Needs a workspace with real account groups and `VACUUM` |
 | Azure ADLS + Terraform, Streaming AML | Planned |
 
@@ -314,7 +335,7 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Reusable DQ, SCD2 and debt-classification logic with unit tests
 - [x] Fake data generator: core banking, cards, insurance, reconciliation summaries
 - [x] Bronze ingestion (Auto Loader) — ✅ ran on Databricks
-- [x] Silver: typing, DQ gate, MERGE, SCD2 — ✅ ran on Databricks (40 dates)
+- [x] Silver: typing, DQ gate, MERGE, SCD2 — ✅ ran on Databricks (52 dates on the current `bank_dev`)
 - [x] Gold BI star schema + marts (loan overdue / NPL with D-1·M-1·Y-1, deposit, customer 360), Silver↔Gold reconciliation — ✅ ran on Databricks
 - [x] Gold card marts (daily, spend mix, monthly MoM/YoY + % target) and reconciliation with source summary files (card KPI, deposit_summary)
 - [x] Deposit marts (trend D-1/M-1/Y-1, tenor, CASA customers, Study Saving new accounts) + 13-month history generation and backfill notebook
@@ -327,7 +348,7 @@ serving views while a batch is being activated may, in a narrow window, mix batc
 - [x] Dashboard refactor (Overdue, Deposit, Card): reporting calendars, point-in-time date logic, stock vs flow + completeness flags, incremental monthly marts, Overdue Silver↔Gold recon, targets by customer type / growth targets (ADR-013..015)
 - [x] Star schema for deposit and card (dim_card, 3 new facts; marts read facts) (ADR-016)
 - [x] Vega-Lite specs for the original look (KPI cards, gauges, dual-axis, two-year stacks), compiled in CI and emitted as Custom Viz widgets by the generator (ADR-017)
-- [x] Code organisation: layered `lakehouse` package with enforced import direction, Gold table registry + one function per step, Silver DQ outputs written once per day, measured post-activation steps (ADR-018..020) — ✅ ran on Databricks, −27% per date ([ETL benchmark](docs/benchmark_etl.md))
+- [x] Code organisation: layered `lakehouse` package with enforced import direction, Gold table registry + one function per step, Silver DQ outputs written once per day, measured post-activation steps (ADR-018..020) — ✅ ran on Databricks; the −27% per date was measured on the previous build and not reproduced on the current one ([ETL benchmark](docs/benchmark_etl.md))
 - [x] Operating cost: skip empty scheduled runs (ADR-021), cost section; release tags + code rollback workflow (ADR-022); `ruff format --check` in CI
 - [x] Decisions that were implicit written down: Silver state model and where the replay rules
       come from (ADR-023), why not Lakeflow Declarative Pipelines (ADR-024), retention / erasure /
