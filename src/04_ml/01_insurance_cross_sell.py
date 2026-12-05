@@ -36,6 +36,7 @@ max_gold_age_days = int(dbutils.widgets.get("max_gold_age_days"))
 
 import os
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 src_dir = str(Path(os.getcwd()).parents[0])
@@ -50,6 +51,7 @@ from lakehouse.admin.governance import assert_pipeline_identity  # noqa: E402
 from lakehouse.common.dates import check_date  # noqa: E402
 from lakehouse.common.delta_io import overwrite_date  # noqa: E402
 from lakehouse.control.runs import assert_fresh  # noqa: E402
+from lakehouse.transforms.gold import snapshot_as_of  # noqa: E402
 from lakehouse.transforms.ml_features import (
     NUMERIC_FEATURES,
     build_customer_features,
@@ -61,6 +63,26 @@ from lakehouse.transforms.ml_features import (
 )
 
 S, G = f"{catalog}.silver", f"{catalog}.gold"
+
+
+def silver_as_of(table: str, keys: list[str], d: str):
+    """Snapshot Silver theo ngày (ADR-026) -> 1 dòng / thực thể tại ngày `d`. KHÔNG đọc cả
+    bảng: feature là tổng hợp theo KH, nhiều ngày snapshot sẽ cộng trùng, và nhìn thấy ngày
+    sau `d` là rò rỉ dữ liệu tương lai vào feature / nhãn."""
+    return snapshot_as_of(spark.table(f"{S}.{table}"), keys, d)
+
+
+def label_policies(d: str):
+    """Hợp đồng dùng để sinh nhãn tại ngày `d`.
+
+    `holder`: biết tại `d`. `future`: nhãn = HĐ mua trong (d, d + horizon] nên phải đọc
+    snapshot BIẾT tại `d + horizon` (snapshot ngày `d` chưa có các HĐ đó)."""
+    if label_mode != "future":
+        return silver_as_of("ins_policies", ["policy_id"], d)
+    end = (date.fromisoformat(d) + timedelta(days=horizon)).isoformat()
+    return silver_as_of("ins_policies", ["policy_id"], end)
+
+
 if not as_of_date:
     # Chỉ dùng ngày đã qua gate Gold; job daily lỗi / trễ -> dừng thay vì train trên dữ liệu cũ
     latest = spark.sql(f"SELECT max(as_of_date) FROM {catalog}.ops.published_batches").first()[0]
@@ -80,9 +102,9 @@ customers = spark.table(f"{S}.core_customers").filter(
 feats = build_customer_features(
     as_of_date,
     customers,
-    spark.table(f"{S}.core_accounts"),
-    spark.table(f"{S}.loan_snapshots"),
-    spark.table(f"{S}.card_master"),
+    silver_as_of("core_accounts", ["account_id"], as_of_date),
+    spark.table(f"{S}.loan_snapshots"),  # build_customer_features tự lọc as_of_date
+    silver_as_of("card_master", ["card_no"], as_of_date),
     spark.table(f"{S}.card_transactions_hist"),
     spark.table(f"{S}.ref_fx_rates")
     .filter(F.col("rate_date") <= day)
@@ -95,9 +117,10 @@ feats = spark.table(f"{G}.ins_feature_customer").filter(F.col("as_of_date") == d
 # COMMAND ----------
 
 # 2) Train + MLflow
-policies = spark.table(f"{S}.ins_policies")
-labels = build_labels(policies, as_of_date, label_mode, horizon)
-pdf = training_set(feats, labels, policies, as_of_date, label_mode).toPandas()
+labels = build_labels(label_policies(as_of_date), as_of_date, label_mode, horizon)
+pdf = training_set(
+    feats, labels, silver_as_of("ins_policies", ["policy_id"], as_of_date), as_of_date, label_mode
+).toPandas()
 print(f"{len(pdf):,} KH, tỷ lệ nhãn 1 = {pdf['label'].mean():.3%}")
 
 mlflow.set_registry_uri("databricks-uc")
@@ -117,8 +140,8 @@ if oot_date:
     )
     old_pdf = training_set(
         old_feats,
-        build_labels(policies, oot_date, label_mode, horizon),
-        policies,
+        build_labels(label_policies(oot_date), oot_date, label_mode, horizon),
+        silver_as_of("ins_policies", ["policy_id"], oot_date),
         oot_date,
         label_mode,
     ).toPandas()
@@ -151,7 +174,9 @@ print(oot_metrics or "out-of-time: chưa có")
 # COMMAND ----------
 
 # 3) Chấm điểm KH chưa có hợp đồng hiệu lực -> danh sách ưu tiên cho telesale
-holders = build_labels(policies, as_of_date, "holder").select("customer_id")
+holders = build_labels(
+    silver_as_of("ins_policies", ["policy_id"], as_of_date), as_of_date, "holder"
+).select("customer_id")
 cand = feats.join(holders, "customer_id", "left_anti").toPandas()
 cand["score"] = model.predict_proba(cand[NUMERIC_FEATURES].astype(float))[:, 1]
 scores = (

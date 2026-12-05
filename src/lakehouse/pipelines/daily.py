@@ -1,20 +1,22 @@
-"""Chạy Silver -> Gold XEN KẼ từng ngày.
+"""Chạy Silver cho mọi ngày chờ, rồi Gold cho mọi ngày Silver đã xong mà Gold còn nợ.
 
-Vì sao không chạy hết Silver rồi mới Gold: các bảng Silver dạng snapshot (core_accounts,
-card_master, ...) được MERGE theo khóa, chỉ giữ trạng thái MỚI NHẤT. Gold của ngày D phải được
-dựng ngay sau Silver ngày D, trước khi Silver ngày D+1 ghi đè. Job bị gián đoạn nhiều ngày ->
-lần chạy sau xử lý D, D+1, ... mỗi ngày đủ Silver + Gold.
+Không còn xen kẽ từng ngày: mọi bảng Silver giữ lịch sử theo ngày (snapshot theo ngày, SCD2,
+hay insert-only - ADR-026), nên Gold của ngày D dựng được từ Silver bất kể Silver đã tiến tới
+ngày nào. Silver vẫn chạy theo thứ tự ngày TĂNG DẦN (core_customers SCD2, ref_branches /
+ref_products MERGE - xem `silver.OutOfOrder`).
 
 Mỗi lần chạy (`_run`), theo thứ tự:
-    1. plan             - các ngày chờ xử lý sau watermark Silver
-    2. correction       - nguồn gửi lại file cho ngày = watermark Silver: chạy lại Silver rồi Gold
-                          ngày đó. Ngày < watermark: dừng với CorrectionNeedsReplay (runbook).
-                          Chỉ soi trong cửa sổ `correction_window_days` ngày lùi từ watermark
-                          (ADR-023); cũ hơn thì người vận hành replay, job không tự thấy
-    3. gold catch-up    - Silver đã xong mà Gold chưa (Gold lỗi gate / hạ tầng lần trước)
-Trước bước 2 và 3: Gold thiếu ngày nào CŨ HƠN watermark Silver (so từng ngày, không chỉ
-watermark) -> dừng với GoldGap, kể cả khi đang có correction.
-    4. ngày mới         - mỗi ngày: Silver rồi Gold; Silver WAITING (file chưa về) -> dừng
+    1. correction - nguồn gửi lại file cho ngày = watermark Silver: chạy lại Silver ngày đó
+                    trước các ngày mới. Ngày < watermark: dừng với CorrectionNeedsReplay
+                    (SCD2 + bảng tham chiếu không ghi được vào quá khứ -> replay, runbook).
+                    Chỉ soi trong cửa sổ `correction_window_days` ngày lùi từ watermark
+                    (ADR-026); cũ hơn thì người vận hành replay, job không tự thấy
+    2. plan       - các ngày chờ xử lý sau watermark Silver
+    3. silver     - từng ngày theo thứ tự; WAITING (file chưa về) -> dừng ở ngày đó
+    4. gold       - MỌI ngày Silver SUCCESS mà Gold chưa SUCCESS, kể cả ngày thiếu nằm GIỮA
+                    các ngày đã publish (trước đây là lỗi `GoldGap`)
+Bước 4 chạy cả khi bước 3 lỗi ở một ngày SAU: ngày đã qua đủ 2 gate thì Gold của nó vẫn được
+dựng trong lần chạy này, rồi lỗi Silver mới được raise.
 """
 
 from __future__ import annotations
@@ -32,17 +34,17 @@ from lakehouse.control.calendar import (
     pending_dates,
 )
 from lakehouse.control.lock import writer_lock
-from lakehouse.control.runs import gold_missing_days, watermark
+from lakehouse.control.runs import watermark
 from lakehouse.pipelines import gold, silver
 from lakehouse.transforms.silver import ORDER, TABLES
 
 
 class CorrectionNeedsReplay(RuntimeError):
-    """File sửa cho ngày cũ hơn watermark Silver: phải replay từ ngày đó, không tự xử lý."""
+    """File sửa cho ngày cũ hơn watermark Silver: phải replay từ ngày đó, không tự xử lý.
 
-
-class GoldGap(RuntimeError):
-    """Silver đã SUCCESS nhiều ngày mà Gold chưa dựng: các ngày giữa không dựng lại được nữa."""
+    Ba bảng snapshot thực thể đã giữ lịch sử theo ngày (ADR-026) nên GHI LẠI được ngày cũ,
+    nhưng chạy lại Silver của ngày đó vẫn bị `silver.OutOfOrder` chặn vì core_customers
+    (SCD2) và ref_branches / ref_products (MERGE) không ghi được vào quá khứ."""
 
 
 class NoProgress(RuntimeError):
@@ -50,23 +52,14 @@ class NoProgress(RuntimeError):
 
 
 # ---------------------------------------------------------------- quy tắc (thuần Python)
-def assert_no_gold_gap(gold_missing: list[str], silver_watermark: str) -> None:
-    """Gold chỉ dựng được ngày = watermark Silver. Thiếu thêm ngày cũ hơn -> báo lỗi rõ ràng,
-    không âm thầm bỏ qua (thường do chạy riêng notebook Silver nhiều ngày)."""
-    older = [d for d in gold_missing if d < silver_watermark]
-    if older:
-        raise GoldGap(
-            f"Gold thiếu {older} nhưng Silver đã ở {silver_watermark}: phải replay "
-            "từ ngày đó (docs/incident_runbook.md mục 6)"
-        )
-
-
 def assert_correction_replayable(corrections: list[str], silver_watermark: str | None) -> None:
     too_old = [d for d in corrections if silver_watermark and d < silver_watermark]
     if too_old:
         raise CorrectionNeedsReplay(
             f"Nguồn gửi file sửa cho {too_old} nhưng Silver đã ở {silver_watermark}: phải replay "
-            "từ ngày đó (docs/incident_runbook.md mục 6), job không tự ghi đè quá khứ"
+            "từ ngày đó (docs/incident_runbook.md mục 6). Chạy lại Silver ngày cũ bị chặn vì "
+            "core_customers (SCD2) và ref_branches / ref_products (MERGE) không ghi được vào "
+            "quá khứ - xem silver.OutOfOrder"
         )
 
 
@@ -98,7 +91,7 @@ def find_corrections(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]
     Chỉ xét cửa sổ `cfg.correction_window_days` ngày lùi từ watermark Silver, ở CẢ hai phía:
     `ops.pipeline_runs` và `_as_of_date` của Bronze. Quét mọi ngày Bronze mỗi lần chạy làm chi
     phí tăng theo số ngày đã nạp, mà correction cũ hơn watermark dù sao cũng chỉ sửa được bằng
-    replay (xem `correction_window_start`, ADR-023).
+    replay (xem `correction_window_start`, ADR-026).
     """
     runs = cfg.t("ops", "pipeline_runs")
     done = {
@@ -144,14 +137,12 @@ def business_errors() -> tuple[type[BaseException], ...]:
 
     return (
         CorrectionNeedsReplay,
-        GoldGap,
         NoProgress,
         silver.SourceFilesMissing,
         silver.DQGateFailed,
         silver.ReconciliationFailed,
         silver.OutOfOrder,
         gold.GateFailed,
-        gold.NotReproducible,
         gold.ServingViewsInvalid,
         WriterBusy,
         LockLost,
@@ -186,44 +177,77 @@ def run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
         return _run(spark, cfg)
 
 
-def _gold(spark: SparkSession, cfg: silver.SilverConfig, day: str) -> list[str]:
+def _gold(spark: SparkSession, cfg: silver.SilverConfig, day: str = "") -> list[str]:
+    """Gold cho `day`, hoặc (day rỗng) cho MỌI ngày Silver SUCCESS mà Gold chưa SUCCESS."""
     return gold.run(
         spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=day, parallel=cfg.parallel)
     )
 
 
-def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
-    """Trả về MỌI ngày đã dựng xong Gold trong lần chạy này: ngày sửa (correction), ngày Gold
-    còn nợ (recovery) và các ngày mới. Smoke test dựa vào danh sách này để biết job có làm gì."""
-    silver.ensure_tables(spark, cfg)
+def _silver_days(spark: SparkSession, cfg: silver.SilverConfig) -> tuple[list[str], str | None]:
+    """(ngày Silver cần chạy theo thứ tự tăng dần, ngày có file sửa nếu có).
+
+    Ngày sửa (= watermark Silver) chạy trước các ngày mới: Gold của nó đã publish nên phải
+    dựng lại từ Silver vừa sửa, `_run` ép dựng riêng."""
+    silver_wm = watermark(spark, cfg.catalog, "silver")
+    corrections = find_corrections(spark, cfg)
+    assert_correction_replayable(corrections, silver_wm)
+    days = _plan(spark, cfg, silver_wm)
+    if silver_wm in corrections:
+        log("daily_correction", catalog=cfg.catalog, as_of_date=silver_wm)
+        return [silver_wm, *days], silver_wm
+    return days, None
+
+
+def _gold_phase(
+    spark: SparkSession, cfg: silver.SilverConfig, reran: list[str], correction: str | None
+) -> list[str]:
+    """Gold của lần chạy: ngày sửa trước (Gold của nó đã SUCCESS nên KHÔNG nằm trong
+    `gold_missing_days` -> phải ép dựng lại, nếu không bản sửa không bao giờ tới dashboard),
+    rồi mọi ngày Silver đã xong mà Gold còn nợ."""
     done: list[str] = []
-    if cfg.as_of_date:  # chạy đúng 1 ngày (rerun / smoke test)
-        days = [cfg.as_of_date]
-    else:
-        silver_wm = watermark(spark, cfg.catalog, "silver")
-        days = _plan(spark, cfg, silver_wm)
-        corrections = find_corrections(spark, cfg)
-        assert_correction_replayable(corrections, silver_wm)
-        gold_missing = gold_missing_days(spark, cfg.catalog)
-        if silver_wm:
-            # trước correction lẫn recovery: ngày Gold thiếu cũ hơn watermark không tự bù được
-            assert_no_gold_gap(gold_missing, silver_wm)
-        if silver_wm in corrections:
-            # file sửa cho ngày mới nhất: xử lý lại Silver trước, rồi mới dựng Gold
-            log("daily_correction", catalog=cfg.catalog, as_of_date=silver_wm)
-            if not silver.run(spark, replace(cfg, as_of_date=silver_wm)):
-                # Silver WAITING (file sửa chưa về đủ): KHÔNG dựng Gold từ Silver cũ; lần chạy
-                # sau vẫn thấy correction (file mới hơn lần Silver SUCCESS) và làm lại
-                log("daily_correction_waiting", catalog=cfg.catalog, as_of_date=silver_wm)
-                return done
-            done += _gold(spark, cfg, silver_wm)
-        elif silver_wm in gold_missing:
-            # Gold còn nợ ngày mà Silver đã xong và không có file mới -> dựng lại từ Silver
-            done += _gold(spark, cfg, silver_wm)
-    log("daily_pending", catalog=cfg.catalog, days=days)
-    for d in days:
-        if not silver.run(spark, replace(cfg, as_of_date=d)):
-            break  # WAITING: file chưa về, chưa tới hạn SLA -> dừng, lần chạy sau làm tiếp
-        _gold(spark, cfg, d)
-        done.append(d)
+    if correction and correction in reran:
+        done += _gold(spark, cfg, correction)
+    done += [d for d in _gold(spark, cfg) if d not in done]
     return done
+
+
+def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
+    """Trả về MỌI ngày đã dựng xong Gold trong lần chạy này (ngày sửa, ngày Gold còn nợ và
+    các ngày mới). Smoke test dựa vào danh sách này để biết job có làm gì."""
+    silver.ensure_tables(spark, cfg)
+    if cfg.as_of_date:  # chạy đúng 1 ngày (rerun / smoke test)
+        if not silver.run(spark, cfg):
+            log("daily_silver_waiting", catalog=cfg.catalog, as_of_date=cfg.as_of_date)
+            return []
+        return _gold(spark, cfg, cfg.as_of_date)
+
+    days, correction = _silver_days(spark, cfg)
+    log("daily_pending", catalog=cfg.catalog, days=days)
+    reran: list[str] = []
+    try:
+        for d in days:
+            if not silver.run(spark, replace(cfg, as_of_date=d)):
+                # WAITING: file chưa về, chưa tới hạn SLA -> dừng ở ngày đó; Gold vẫn dựng cho
+                # các ngày Silver đã xong, lần chạy sau làm tiếp. Ngày sửa chưa chạy lại được
+                # Silver -> không ép dựng lại Gold của nó (không publish từ Silver chưa sửa).
+                log("daily_silver_waiting", catalog=cfg.catalog, as_of_date=d)
+                break
+            reran.append(d)
+    except Exception:
+        # Silver của ngày SAU lỗi (thiếu file, DQ, hạ tầng): Gold của các ngày Silver ĐÃ xong
+        # vẫn phải dựng trong lần chạy này - vòng lặp xen kẽ cũ dựng Gold ngay sau mỗi ngày,
+        # và một ngày đã qua đủ 2 gate thì không có lý do gì để dashboard phải chờ lần chạy
+        # sau. Lỗi khi dựng bù chỉ ghi log, KHÔNG che lỗi Silver gốc (lần chạy sau bù tiếp,
+        # xem `gold_missing_days`).
+        if reran:
+            try:
+                _gold_phase(spark, cfg, reran, correction)
+            except Exception as e:  # noqa: BLE001
+                log(
+                    "daily_gold_catchup_failed",
+                    catalog=cfg.catalog,
+                    error=f"{type(e).__name__}: {e}"[:500],
+                )
+        raise
+    return _gold_phase(spark, cfg, reran, correction)

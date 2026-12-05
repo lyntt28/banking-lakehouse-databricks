@@ -33,7 +33,7 @@ grain, keys and definitions. Code: `src/lakehouse/transforms/gold.py` (dims, fac
 | `dim_branch` | `branchnbr` | SCD1 | `silver.ref_branches` |
 | `dim_product` | `prodcode` | SCD1 | `silver.ref_products` |
 | `dim_customer` | `customer_sk` = hash(customer_id, valid_from) | **SCD2** | `silver.core_customers` |
-| `dim_card` | `card_no` | SCD1 (daily status lives in the fact) | `silver.card_master` |
+| `dim_card` | `card_no` | SCD1 (daily status lives in the fact) | `silver.card_master`, latest row with `as_of_date <= D` (ADR-026) |
 
 ## Facts
 

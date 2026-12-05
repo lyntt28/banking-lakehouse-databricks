@@ -48,7 +48,7 @@ def silver(spark, tmp_path_factory):
         spec = TABLES[t]
         ref = None
         if spec.fk:
-            ref = res[spec.fk[1]].known_keys(TABLES[spec.fk[1]].key[0])
+            ref = res[spec.fk[1]].known_keys(TABLES[spec.fk[1]].entity_key[0])
         res[t] = prepare_silver(df, spec, ref)
     return {t: r.valid for t, r in res.items()}
 

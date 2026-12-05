@@ -78,7 +78,7 @@ Cost guardrails in the code:
 - **Bounded correction detection**: `daily.find_corrections` used to aggregate `_load_ts` over
   *every* Bronze date on each run with work, so it grew with history. It now only looks back
   `correction_window_days` (default 35, a job parameter) from the Silver watermark — a correction
-  older than that was never auto-repairable anyway and needs an operator-driven replay (ADR-023).
+  older than that was never auto-repairable anyway and needs an operator-driven replay (ADR-026).
   Not yet re-measured on Databricks.
 
 To get real numbers on a paid workspace, query the `system.billing.usage` system table filtered
@@ -166,7 +166,7 @@ The medallion layers are the easy part. Most of the engineering here is in the r
 | **Atomic publish by batch** | Overwriting 23 Gold tables one by one lets a dashboard see a half-built day. Instead every row carries a `batch_id`, publish only *appends*, and activation is one Delta commit into `ops.published_batches`. Readers query `gold_serving` views that pick the activated batch **present in the table snapshot being read**, because Delta does not snapshot two tables at the same instant. | `control/serving.py` (ADR-012) |
 | **One writer at a time** | `max_concurrent_runs: 1` only covers one job. The daily job, backfill, weekly maintenance and manual notebook runs all take the same lease in `ops.writer_lock`, with a TTL so a crashed job releases it, and a fencing check (`ensure_held`) immediately before the commits that change what readers see. | `control/lock.py` (ADR-012) |
 | **Rollback that knows when not to** | A publish that fails *before* activation is undone with `RESTORE` to the version captured in `ops.publish_versions`. After activation it is **not** undone — the pointer already targets the new batch. It also refuses to restore if the writer lease was lost, because another job may have written since. | `control/rollback.py` |
-| **Replay semantics, written down** | Retry, re-run, late file, corrected file and backfill each have defined behaviour and a named exception when the job must stop (`OutOfOrder`, `GoldGap`, `CorrectionNeedsReplay`, `NotReproducible`) rather than silently diverging. They all exist to protect one storage decision — ADR-023 says which. | `pipelines/daily.py`, `docs/runbook.md` |
+| **Replay semantics, written down** | Retry, re-run, late file, corrected file and backfill each have defined behaviour, and the job stops with a named exception (`OutOfOrder`, `CorrectionNeedsReplay`) rather than silently diverging. Since ADR-026 the dated Silver snapshots let Gold rebuild any past date, so `GoldGap` and `NotReproducible` are gone; what remains protects `core_customers` (SCD2) and the two reference dimensions, which still cannot be written in the past. | `pipelines/daily.py`, `docs/runbook.md` (ADR-023, ADR-026) |
 | **Independent watchdog** | If the daily job never starts, no task inside it can complain. A separate job checks Gold freshness and compares each DQ rule's failure rate against the median of its own history, so a rule drifting from 0.5% to 4% is caught even though it never trips the 5% gate. | `control/monitor.py` |
 
 Why this is hand-written instead of Lakeflow Declarative Pipelines (DLT): **ADR-024**.
@@ -295,14 +295,17 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 | MLflow cross-sell model | **Ran** on dev (2026-11-30): ROC AUC 0.76, PR AUC 0.24 at a 7.3% base rate, lift 3.7× in the top 10% (random split). Out-of-time score needs feature snapshots ≥ 90 days old — not available yet |
 | Monitoring job (Gold freshness, DQ spikes) | **Ran** on dev: failed as intended while Gold was 16 days old, passed once the daily runs caught up; scheduled in prod only |
 | Liquid clustering / OPTIMIZE | Code only — no before/after numbers yet |
+| Dated Silver entity snapshots (ADR-026) | **Code + local integration tests only.** Not run on `bank_dev`: needs a one-off replay from Bronze (the three tables hold no history yet). ETL benchmark **not re-measured** — see [ETL benchmark](docs/benchmark_etl.md) |
 | Parallel Silver checks + Gold publish | **Measured** on dev: ~12% less time per date than `parallel=false` (14 dates, no failures), see [ETL benchmark](docs/benchmark_etl.md); still off by default |
 | Retention, customer erasure, PII access audit | **Designed only** (ADR-025 + runbook): no code. Needs a workspace with real account groups and `VACUUM` |
 | Azure ADLS + Terraform, Streaming AML | Planned |
 
-**Known limit (2):** a past business date cannot be rebuilt without replaying from Bronze —
-`silver.core_accounts`, `card_master` and `ins_policies` keep only the current state, which is
-where `OutOfOrder` / `GoldGap` / `NotReproducible` and the Silver↔Gold interleaving come from.
-Deliberate, with the alternative costed in **ADR-023**.
+**Known limit (2):** Gold for a past business date rebuilds from Silver (the three entity
+snapshot tables are dated, **ADR-026**), but **Silver** for a past date still cannot be re-run:
+`core_customers` is SCD2 and `ref_branches` / `ref_products` MERGE on a dateless key, so
+`OutOfOrder` / `CorrectionNeedsReplay` remain and a correction for an old date is still an
+operator-driven replay from Bronze. A rebuilt old date also carries **today's** branch and
+product attributes (SCD1 reference dimensions). ADR-023 records the state model this replaced.
 
 **Known limit (1):** atomic publish is atomic per table: a reader sees the whole old or the
 whole new batch of each table. It is **not** multi-table ACID; a query that joins several
@@ -333,6 +336,10 @@ serving views while a batch is being activated may, in a narrow window, mix batc
       come from (ADR-023), why not Lakeflow Declarative Pipelines (ADR-024), retention / erasure /
       PII access audit design (ADR-025); bounded correction-detection window; date planning from
       every required feed, not only `loans`
+- [x] Reversed ADR-023: `core_accounts` / `card_master` / `ins_policies` keep a daily snapshot
+      (`replace_day` on `[as_of_date, <entity key>]`), every Gold read is dated, and
+      `NotReproducible` / `GoldGap` / the Silver↔Gold interleaving are deleted (ADR-026) —
+      needs a one-off replay on an existing workspace; benchmark numbers not re-measured
 - [ ] Implement ADR-025 (erasure job + `ops.erasure_log`) on a workspace with real UC groups
 - [ ] Azure Databricks deployment (ADLS Gen2, Terraform, service principal)
 - [ ] Streaming AML alerts

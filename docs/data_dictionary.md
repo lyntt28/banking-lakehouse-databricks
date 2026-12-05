@@ -14,11 +14,29 @@ NULL) để batch hợp lệ 0 dòng vẫn được nhận ra; view `gold_servin
 ```
 landing (CSV/JSON, Volume)
   -> bronze.<source>                 Auto Loader, append, string + _source_file/_as_of_date/_load_ts
-  -> silver.<table>                  lakehouse/pipelines/silver.py: cast, dedup, DQ, quarantine, MERGE/SCD2
+  -> silver.<table>                  lakehouse/pipelines/silver.py: cast, dedup, DQ, quarantine,
+                                     replaceWhere theo ngày / MERGE / SCD2 (write_mode)
   -> gold_stage.<mart>               lakehouse/pipelines/gold.py: bản ứng viên để đối soát
   -> gold.<table>                    publish sau gate
   -> gold views (02_dashboard_views) -> 4 dashboard AI/BI; ML feature table
 ```
+
+## Silver – bảng snapshot theo ngày
+Năm bảng Silver giữ **1 dòng / thực thể / ngày dữ liệu** (`write_mode="replace_day"`), nên Gold
+của một ngày cũ dựng lại được từ Silver (ADR-026):
+
+| Bảng | Khóa | Cột ngày |
+|---|---|---|
+| `loan_snapshots` | as_of_date × acctnbr | `as_of_date` (từ `etl_dt` của nguồn) |
+| `core_accounts` | as_of_date × account_id | `as_of_date` (= thư mục landing `_as_of_date`) |
+| `card_master` | as_of_date × card_no | `as_of_date` (= thư mục landing; `snapshot_date` là cột nguồn tự khai) |
+| `ins_policies` | as_of_date × policy_id | `as_of_date` (= thư mục landing) |
+| `card_overdue_source` | report_dt × product_group × product_name × mng_br × sal_br × del_grp | `report_dt` (từ `REPORT_DT`) |
+
+Các bảng Silver còn lại: `core_customers` SCD2; `core_transactions` / `card_transactions_hist`
+insert-only; `card_statements_hist` / `card_kpi_source` / `dep_summary_source` / `ref_fx_rates` /
+`ref_targets` MERGE theo khóa CÓ cột ngày; `ref_branches` / `ref_products` MERGE theo khóa không
+có ngày (chỉ giữ trạng thái hiện tại — dimension tham chiếu SCD1).
 
 ## Gold
 | Bảng | Grain | Ghi | Nguồn (Silver) | Ghi chú |
@@ -27,20 +45,20 @@ landing (CSV/JSON, Volume)
 | `dim_branch` | branchnbr | full | ref_branches | |
 | `dim_product` | prodcode | full | ref_products | |
 | `dim_customer` | customer_sk (= hash customer_id, valid_from) | full | core_customers (SCD2) | Tối đa 1 phiên bản / KH / ngày; khoảng hiệu lực không chồng lấn |
-| `dim_card` | card_no | full | card_master | SCD1: trạng thái theo ngày nằm ở fact_card_daily |
-| `fact_deposit_daily` | as_of_date × account_id | snapshot/day | core_accounts (snapshot ngày), ref_fx_rates, dim_customer (as of) | balance_vnd theo tỷ giá cùng ngày; int_rate, tenor_months |
-| `fact_card_daily` | as_of_date × card_no | snapshot/day | card_master, card_statements_hist, dim_customer (as of) | credit_limit, outstanding / revolving balance, dpd |
+| `dim_card` | card_no | full | card_master (bản mới nhất `as_of_date <= ngày`) | SCD1: trạng thái theo ngày nằm ở fact_card_daily |
+| `fact_deposit_daily` | as_of_date × account_id | snapshot/day | core_accounts (`as_of_date` = ngày), ref_fx_rates, dim_customer (as of) | balance_vnd theo tỷ giá cùng ngày; int_rate, tenor_months |
+| `fact_card_daily` | as_of_date × card_no | snapshot/day | card_master (`as_of_date` = ngày), card_statements_hist, dim_customer (as of) | credit_limit, outstanding / revolving balance, dpd |
 | `fact_card_transaction` | txn_id | insert-only | card_transactions_hist, card_master, dim_customer (as of) | Giao dịch thẻ không sửa |
 | `loan_fact_daily` | as_of_date × acctnbr | snapshot/day | loan_snapshots | customer_sk theo as-of join |
-| `core_fact_transaction` | txn_id | insert-only | core_transactions, core_accounts | Sửa giao dịch cần bút toán điều chỉnh từ nguồn |
+| `core_fact_transaction` | txn_id | insert-only | core_transactions, core_accounts (bản mới nhất `as_of_date <= ngày`) | Sửa giao dịch cần bút toán điều chỉnh từ nguồn |
 | `loan_mart_overdue_daily` | as_of_date × branchnbr × product_group × scope × debt_group | snapshot/day | loan_fact_daily | Gate: Σ portfolio_balance = Σ dư nợ Silver |
 | `loan_mart_npl_daily` | as_of_date | full | loan_mart_overdue_daily | So sánh D-1 / M-1 / Y-1 |
-| `dep_mart_daily` | as_of_date × branchnbr × product_type × currencycd | snapshot/day | core_accounts (snapshot ngày) | Gate: khớp deposit_summary |
+| `dep_mart_daily` | as_of_date × branchnbr × product_type × currencycd | snapshot/day | core_accounts (`as_of_date` = ngày) | Gate: khớp deposit_summary |
 | `dep_mart_trend` | as_of_date × account_group × group_class × currencycd × region × branchnbr × nationality | snapshot/day | core_accounts, ref_fx_rates, dim_customer (as of) | balance_vnd, MTD avg (+ complete flag), D1/M1/Y1 balance / diff / avg + comparison dates. Snapshot thiếu = NULL |
 | `dep_mart_monthly` | as_of_date × month_id × (dims như trend) | snapshot/day | dep_mart_trend | Số dư cuối tháng (tháng hiện tại = as_of_date), bình quân tháng, is_month_closed; từ tháng 1 năm trước |
 | `dep_mart_by_tenor` | as_of_date × group_class × product_type × tenor × currencycd × branchnbr | snapshot/day | core_accounts | tenor_bucket / sort, tử + mẫu lãi suất gia quyền |
 | `dep_mart_casa_customer` | as_of_date × … | snapshot/day | core_accounts, dim_customer | |
-| `dep_mart_new_accounts` | as_of_date × tháng mở | snapshot/batch | core_accounts | Tính lại toàn bộ, lưu 1 bản / batch: dashboard đọc bản của batch đã publish |
+| `dep_mart_new_accounts` | as_of_date × tháng mở | snapshot/batch | core_accounts (bản mới nhất `as_of_date <= ngày`) | Tính lại toàn bộ, lưu 1 bản / batch: dashboard đọc bản của batch đã publish |
 | `cust_mart_360` | customer_id | full | dim_customer, facts | Trạng thái ngày chạy gần nhất |
 | `card_mart_kpi_daily` | as_of_date × branchnbr × … | snapshot/day | card_master, card_transactions_hist, card_statements_hist | Gate: khớp file card_kpi |
 | `card_mart_spend_mix` | as_of_date × dimension | snapshot/day | card_transactions_hist | |

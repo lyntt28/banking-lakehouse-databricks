@@ -230,6 +230,42 @@ def test_write_mode_is_validated():
         SilverTable(name="x", key=["k"], cast={}, rules=[], write_mode="replace-day")
 
 
+def test_replace_day_needs_a_date_column_plus_an_entity_key():
+    """key[0] của replace_day là cột ngày của `replaceWhere`; khóa chỉ có cột ngày thì
+    `entity_key` rỗng và mọi dòng của ngày đè lẫn nhau -> chặn ngay ở cấu hình."""
+    from lakehouse.transforms.silver import SilverTable
+
+    with pytest.raises(ValueError, match="replace_day cần khóa"):
+        SilverTable(name="x", key=["as_of_date"], cast={}, rules=[], write_mode="replace_day")
+
+
+def test_entity_key_drops_the_snapshot_date_column():
+    """`entity_key` là khóa dùng để tra khóa ngoại (1 dòng / thực thể), `key` là grain của
+    bảng (1 dòng / thực thể / ngày). Lẫn 2 cái này -> FK so account_id với một ngày."""
+    assert TABLES["core_accounts"].key == ["as_of_date", "account_id"]
+    assert TABLES["core_accounts"].entity_key == ["account_id"]
+    assert TABLES["core_accounts"].date_col == "as_of_date"
+    assert TABLES["card_master"].entity_key == ["card_no"]
+    assert TABLES["ins_policies"].entity_key == ["policy_id"]
+    assert TABLES["card_overdue_source"].date_col == "report_dt"
+    # bảng không phải replace_day: không có cột ngày, entity_key = key
+    assert TABLES["core_customers"].date_col == ""
+    assert TABLES["core_customers"].entity_key == TABLES["core_customers"].key
+
+
+def test_entity_snapshot_tables_carry_the_landing_date(results):
+    """Ba bảng snapshot thực thể phải có cột `as_of_date` (ADR-026) lấy từ thư mục landing,
+    bằng `_as_of_date`, không NULL - nếu NULL thì `replaceWhere` ghi sai ngày."""
+    for t in ("core_accounts", "card_master", "ins_policies"):
+        df = results[t].valid
+        assert "as_of_date" in df.columns, t
+        assert df.filter(F.col("as_of_date").isNull()).count() == 0, t
+        assert df.filter(F.col("as_of_date") != F.col("_as_of_date")).count() == 0, t
+        # grain: 1 dòng / thực thể / ngày
+        key = TABLES[t].key
+        assert df.groupBy(*key).count().filter("count > 1").count() == 0, t
+
+
 def test_dependency_levels_follow_foreign_keys():
     from lakehouse.pipelines.silver import dependency_levels
 

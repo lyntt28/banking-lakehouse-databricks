@@ -39,8 +39,17 @@ ngược lại** (`tests/test_architecture.py` kiểm tra trong CI):
 - **Quyết định kiến trúc phải có ADR.** Đổi `write_mode` của bảng Silver, thêm / bỏ một gate,
   đổi cách publish, đổi ngữ nghĩa chạy lại, chọn (hay loại) một dịch vụ của Databricks → thêm 1
   mục vào `docs/decisions.md` theo đúng khung *context → decision → alternatives → consequences*.
-  Không có ADR thì người đọc sau chỉ thấy phần hệ quả (vd `GoldGap`) mà không biết vì sao nó tồn
-  tại — xem ADR-023 là ví dụ về khoảng trống đó.
+  Không có ADR thì người đọc sau chỉ thấy phần hệ quả (vd một exception lạ) mà không biết vì sao
+  nó tồn tại. ADR-023 → ADR-026 là ví dụ đầy đủ: ADR-023 ghi lại quyết định lưu trữ và BỐN
+  exception sinh ra từ nó, ADR-026 đảo quyết định đó và chỉ ra ADR-023 đã quy sai một trong bốn
+  exception (`OutOfOrder`) cho ba bảng snapshot — nó thực ra bảo vệ SCD2 + hai dimension tham
+  chiếu. **Đảo một ADR thì giữ bản cũ**, đánh dấu superseded, viết ADR mới nói rõ vì sao đảo và
+  điều gì trong bản cũ là sai; không sửa lại lịch sử.
+- **Bảng snapshot theo ngày** (`write_mode="replace_day"`, khóa `[<cột ngày>, <khóa thực thể>]`):
+  mọi transform Gold đọc chúng PHẢI lọc theo ngày — `= as_of_date` cho fact snapshot
+  (`DayContext.silver_day`), hoặc bản mới nhất `<= as_of_date` cho dimension SCD1 / mart luỹ kế
+  (`DayContext.silver_as_of` → `gold.snapshot_as_of`). Đọc cả bảng sẽ cộng trùng nhiều ngày và
+  làm Gold ngày cũ nhìn thấy dữ liệu tương lai. Thêm cột clustering vào `admin/maintenance.py`.
 - **Ngôn ngữ**: mọi thứ người ngoài đọc đầu tiên khi đánh giá repo là **tiếng Anh** —
   `README.md`, `docs/*.md`, `databricks.yml`, `resources/*.yml`, `.github/workflows/*`.
   Comment / docstring **tiếng Việt** chỉ dùng trong code Python để giải thích nghiệp vụ ngân

@@ -72,7 +72,7 @@ class SilverConfig:
     # `timezone` (biến bundle `timezone`), không hardcode trong logic.
     tz: str = DEFAULT_TZ
     # cửa sổ soi file sửa: số ngày lùi từ watermark Silver (xem calendar.correction_window_start
-    # và ADR-023). 0 = chỉ soi đúng ngày watermark.
+    # và ADR-026). 0 = chỉ soi đúng ngày watermark.
     correction_window_days: int = 35
     # kiểm tra các bảng cùng tầng khoá ngoại song song (và 3 nhánh Gold, xem daily.py).
     # MẶC ĐỊNH TẮT như GoldConfig.parallel: bật sau khi đo trên Databricks.
@@ -93,7 +93,16 @@ class SilverConfig:
 
 
 class OutOfOrder(RuntimeError):
-    """Chạy lại ngày cũ hơn watermark: MERGE snapshot ngày cũ sẽ ghi đè trạng thái mới hơn."""
+    """Chạy lại ngày cũ hơn watermark Silver.
+
+    Các bảng snapshot thực thể (core_accounts, card_master, ins_policies) đã chuyển sang
+    replace_day nên tự chúng ghi lại ngày cũ được (ADR-026). Nhưng Silver còn 3 bảng KHÔNG
+    giữ lịch sử theo ngày và phụ thuộc thứ tự ghi:
+    - `core_customers` (SCD2): `scd2_upsert` từ chối ngày cũ hơn bản hiện hành, nếu không
+      khoảng hiệu lực valid_from/valid_to sẽ bị ngược.
+    - `ref_branches` / `ref_products` (MERGE theo khóa): nạp file ngày cũ sẽ ghi đè tên /
+      thuộc tính tham chiếu hiện hành bằng giá trị cũ.
+    Sửa ngày cũ = replay từ ngày đó (docs/incident_runbook.md)."""
 
 
 class SourceFilesMissing(RuntimeError):
@@ -256,8 +265,13 @@ class TableCheck:
 def _ref_keys(
     spark: SparkSession, cfg: SilverConfig, table: str, checked: dict[str, TableCheck]
 ) -> DataFrame:
-    """Khóa tham chiếu cho FK = khóa đã có ở silver + khóa xuất hiện trong lô hôm nay."""
-    col = TABLES[table].key[0]
+    """Khóa tham chiếu cho FK = khóa đã có ở silver + khóa xuất hiện trong lô hôm nay.
+
+    `entity_key` (không phải `key`): bảng snapshot theo ngày có khóa [as_of_date, <thực thể>],
+    FK trỏ tới chính thực thể đó. Lấy khóa của MỌI ngày trong silver (không chỉ ngày đang xử
+    lý): "tài khoản có tồn tại không" - thực thể từng xuất hiện vẫn là thực thể có thật, và
+    đây đúng là tập khóa bản MERGE trước đây tích lũy được."""
+    col = TABLES[table].entity_key[0]
     target = cfg.t("silver", table)
     keys = checked[table].result.known_keys(col) if table in checked else None
     if spark.catalog.tableExists(target):
@@ -495,8 +509,9 @@ def _run(spark: SparkSession, cfg: SilverConfig) -> list[str]:
     wm = watermark(spark, cfg.catalog, "silver")
     if cfg.as_of_date and wm and cfg.as_of_date < wm:
         raise OutOfOrder(
-            f"Silver đã ở {wm}: không chạy lại {cfg.as_of_date} (sẽ ghi đè snapshot "
-            "mới bằng snapshot cũ). Dựng lại = replay từ ngày đó, xem runbook"
+            f"Silver đã ở {wm}: không chạy lại {cfg.as_of_date} (core_customers SCD2 và "
+            "ref_branches / ref_products không ghi được vào quá khứ). Dựng lại = replay "
+            "từ ngày đó, xem docs/incident_runbook.md"
         )
     days = pending_dates(
         dates,

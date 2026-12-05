@@ -57,8 +57,15 @@ def active_by_date_sql(catalog: str) -> str:
     )
 
 
+# Batch "mới nhất" của bảng snapshot = batch của NGÀY DỮ LIỆU lớn nhất, rồi mới đến lần publish
+# mới nhất của ngày đó. KHÔNG phải `published_at` lớn nhất: từ ADR-026 Gold dựng lại được một ngày
+# CŨ, nên lần publish mới nhất không còn chắc là ngày dữ liệu mới nhất - sắp theo published_at sẽ
+# làm dashboard lùi về trạng thái ngày cũ (dim_card, dim_customer, cust_mart_360, ...).
+_SNAPSHOT_ORDER = "struct(as_of_date, published_at)"
+
+
 def latest_batch_sql(catalog: str) -> str:
-    return f"(SELECT max_by(run_id, published_at) FROM {_pointer(catalog)})"
+    return f"(SELECT max_by(run_id, {_SNAPSHOT_ORDER}) FROM {_pointer(catalog)})"
 
 
 def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
@@ -87,7 +94,7 @@ def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
         )
     elif kind == "snapshot":
         latest = (
-            f"(SELECT max_by(run_id, published_at) FROM {ptr} WHERE run_id IN "
+            f"(SELECT max_by(run_id, {_SNAPSHOT_ORDER}) FROM {ptr} WHERE run_id IN "
             f"(SELECT DISTINCT {BATCH_COL} FROM {src}))"
         )
         body = f"SELECT {cols} FROM {src} s WHERE s.{BATCH_COL} = {latest}{data_only}"
@@ -276,11 +283,15 @@ KEEP_BATCHES = 2  # batch đang dùng + batch đang dùng ngay trước (cho tru
 
 def kept_batches(spark, catalog: str, batch_id: str, day_s: str | None = None) -> set[str]:
     """Batch được giữ: KEEP_BATCHES batch kích hoạt mới nhất (của ngày `day_s`, hoặc toàn bảng
-    nếu None) + batch vừa kích hoạt."""
+    nếu None) + batch vừa kích hoạt.
+
+    Thứ tự phải GIỐNG `serving_view_body`, nếu không `cleanup_superseded` sẽ xoá đúng batch mà
+    view đang đọc: trong 1 ngày (bảng daily) là `published_at`; toàn bảng (bảng snapshot) là
+    ngày dữ liệu trước, rồi `published_at` (xem `_SNAPSHOT_ORDER`)."""
     where = f"WHERE as_of_date = DATE'{check_date(day_s)}' " if day_s else ""
+    order = "published_at DESC" if day_s else "as_of_date DESC, published_at DESC"
     rows = spark.sql(
-        f"SELECT run_id FROM {_pointer(catalog)} {where}"
-        f"ORDER BY published_at DESC LIMIT {KEEP_BATCHES}"
+        f"SELECT run_id FROM {_pointer(catalog)} {where}ORDER BY {order} LIMIT {KEEP_BATCHES}"
     ).collect()
     return {r.run_id for r in rows} | {batch_id}
 

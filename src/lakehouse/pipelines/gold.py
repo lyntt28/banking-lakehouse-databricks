@@ -31,7 +31,12 @@ from lakehouse.control import serving as sv
 from lakehouse.control.gold_tables import PUBLISHED_TABLES
 from lakehouse.control.lock import ensure_held, writer_lock
 from lakehouse.control.rollback import rollback_after_failure
-from lakehouse.control.runs import ensure_ops_tables, record_run, record_versions, watermark
+from lakehouse.control.runs import (
+    ensure_ops_tables,
+    gold_missing_days,
+    record_run,
+    record_versions,
+)
 from lakehouse.pipelines import gold_steps as steps
 from lakehouse.pipelines.gold_steps import GateFailed, as_money, gate_errors
 
@@ -40,16 +45,17 @@ __all__ = [
     "PUBLISHED_TABLES",
     "GateFailed",
     "GoldConfig",
-    "NotReproducible",
     "PublishState",
     "ServingViewsInvalid",
     "as_money",
-    "assert_reproducible",
+    "assert_silver_ready",
     "build_and_publish",
     "gate_errors",
     "pending_days",
     "run",
     "run_day",
+    "silver_ready_error",
+    "silver_success_days",
 ]
 
 
@@ -70,10 +76,6 @@ class ServingViewsInvalid(RuntimeError):
     """Batch đã kích hoạt nhưng view gold_serving thiếu / không truy vấn được."""
 
 
-class NotReproducible(RuntimeError):
-    """Silver không ở đúng trạng thái của ngày cần dựng Gold -> dựng ra sẽ sai ngày."""
-
-
 @dataclass
 class PublishState:
     """Trạng thái publish, để `run` biết lỗi xảy ra trước hay sau khi kích hoạt batch."""
@@ -82,25 +84,19 @@ class PublishState:
 
 
 # ---------------------------------------------------------------- quy tắc (thuần Python)
-def assert_reproducible(day: str, silver_watermark: str | None) -> None:
-    """Gold ngày D chỉ dựng được khi Silver đang ở ĐÚNG ngày D.
+def silver_ready_error(day: str, silver_days: list[str]) -> str:
+    """Thiếu dữ liệu Silver cho ngày cần dựng Gold -> thông báo lỗi; '' = dựng được.
 
-    Silver giữ snapshot mới nhất (tài khoản, thẻ... MERGE theo khoá), nên Gold luôn đọc trạng
-    thái của ngày watermark Silver (= ngày Silver SUCCESS mới nhất):
-    - D < watermark: Silver đã tiến qua D, không còn trạng thái của D.
-    - D > watermark hoặc chưa có watermark: Silver chưa xử lý D; dựng Gold lúc này sẽ gắn nhãn
-      D cho dữ liệu của ngày khác (gate không phát hiện được vì 2 bên đọc cùng dữ liệu sai).
-    """
-    if silver_watermark is None or day > silver_watermark:
-        raise NotReproducible(
-            f"Không dựng Gold {day}: Silver chưa SUCCESS ngày này (Silver đang ở "
-            f"{silver_watermark or 'chưa có ngày nào'}). Chạy Silver ngày {day} trước"
-        )
-    if day < silver_watermark:
-        raise NotReproducible(
-            f"Không dựng Gold {day}: Silver đã ở {silver_watermark}. Dựng lại ngày cũ = replay "
-            "Silver + Gold từ ngày đó (dev/test: 05_backfill reset=true), xem docs/runbook.md"
-        )
+    Silver giữ snapshot THEO NGÀY (ADR-026) nên Gold ngày cũ dựng lại được bất kể watermark
+    Silver đang ở đâu; điều kiện duy nhất là ngày đó đã Silver SUCCESS. Chạy Gold cho ngày
+    Silver chưa xử lý sẽ dựng ra bảng rỗng (gate chặn, nhưng báo lỗi ở đây rõ hơn)."""
+    if day in silver_days:
+        return ""
+    return (
+        f"Không dựng Gold {day}: Silver chưa SUCCESS ngày này "
+        f"(ngày Silver SUCCESS gần nhất: {max(silver_days) if silver_days else 'chưa có'}). "
+        f"Chạy Silver ngày {day} trước (notebook 02_silver, hoặc job daily)"
+    )
 
 
 def serving_view_errors(
@@ -117,18 +113,31 @@ def publish_mismatch(written: list[str]) -> list[str]:
     return sorted(set(PUBLISHED_TABLES) ^ set(written))
 
 
-def pending_days(spark: SparkSession, cfg: GoldConfig) -> list[str]:
-    if cfg.as_of_date:
-        return [check_date(cfg.as_of_date)]
-    wm = watermark(spark, cfg.catalog, "gold")
-    cond = f"AND as_of_date > DATE'{check_date(wm)}'" if wm else ""
+def silver_success_days(spark: SparkSession, cfg: GoldConfig) -> list[str]:
     return [
         str(r[0])
         for r in spark.sql(
             f"SELECT DISTINCT as_of_date FROM {cfg.t('ops', 'pipeline_runs')} "
-            f"WHERE layer = 'silver' AND status = 'SUCCESS' {cond} ORDER BY as_of_date"
+            "WHERE layer = 'silver' AND status = 'SUCCESS' ORDER BY as_of_date"
         ).collect()
     ]
+
+
+def assert_silver_ready(spark: SparkSession, cfg: GoldConfig, day: str) -> None:
+    if msg := silver_ready_error(day, silver_success_days(spark, cfg)):
+        raise ValueError(msg)
+
+
+def pending_days(spark: SparkSession, cfg: GoldConfig) -> list[str]:
+    """Ngày Silver SUCCESS mà Gold CHƯA SUCCESS, so TỪNG ngày (không so watermark Gold).
+
+    Ngày thiếu nằm GIỮA các ngày đã publish cũng được dựng lại: Silver giữ snapshot theo ngày
+    nên không còn khái niệm "ngày quá cũ để dựng" (trước đây là `daily.GoldGap`, ADR-026)."""
+    if cfg.as_of_date:
+        day = check_date(cfg.as_of_date)
+        assert_silver_ready(spark, cfg, day)
+        return [day]
+    return gold_missing_days(spark, cfg.catalog)
 
 
 # ---------------------------------------------------------------- 1 ngày: build -> activate
@@ -265,10 +274,8 @@ def _run(spark: SparkSession, cfg: GoldConfig) -> list[str]:
         spark.sql(f"CREATE SCHEMA IF NOT EXISTS {fq(cfg.catalog, schema)}")
     days = pending_days(spark, cfg)
     log("gold_pending", catalog=cfg.catalog, days=days)
-    silver_wm = watermark(spark, cfg.catalog, "silver")
     done = []
     for day in days:
-        assert_reproducible(day, silver_wm)
         run_day(spark, cfg, day)
         done.append(day)
     return done

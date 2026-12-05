@@ -12,7 +12,7 @@ from lakehouse.contract import (
     manifest_status,
     missing_file_groups,
 )
-from lakehouse.pipelines.gold import NotReproducible, assert_reproducible, gate_errors
+from lakehouse.pipelines.gold import gate_errors, silver_ready_error
 from lakehouse.transforms.silver import ORDER
 
 OK = {"silver_balance": 10.0, "gold_balance": 10.0, "recon_card_bad": 0, "recon_deposit_bad": 0}
@@ -57,15 +57,14 @@ def test_gate_passes_only_when_everything_reconciles():
     assert len(gate_errors({**OK, "recon_card_bad": 3, "recon_deposit_bad": 1})) == 2
 
 
-def test_gold_refuses_day_older_than_silver():
-    assert_reproducible("2026-11-02", "2026-11-02")  # đúng ngày Silver đang ở -> được
-    for day, wm in [
-        ("2026-11-01", "2026-11-02"),  # Silver đã tiến qua
-        ("2026-11-03", "2026-11-02"),  # Silver chưa xử lý ngày này
-        ("2026-11-01", None),
-    ]:  # chưa có ngày Silver nào
-        with pytest.raises(NotReproducible):
-            assert_reproducible(day, wm)
+def test_gold_needs_only_that_day_in_silver():
+    """ADR-026: Silver giữ snapshot theo ngày -> ngày CŨ hơn watermark vẫn dựng được. Chỉ
+    ngày Silver chưa SUCCESS là không dựng được."""
+    done = ["2026-11-01", "2026-11-02"]
+    assert silver_ready_error("2026-11-01", done) == ""  # cũ hơn watermark: dựng lại được
+    assert silver_ready_error("2026-11-02", done) == ""
+    assert "2026-11-03" in silver_ready_error("2026-11-03", done)  # Silver chưa xử lý
+    assert "chưa có" in silver_ready_error("2026-11-01", [])
 
 
 def test_log_is_one_json_line(capsys):

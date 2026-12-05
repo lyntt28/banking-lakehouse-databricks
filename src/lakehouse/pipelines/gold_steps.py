@@ -51,7 +51,14 @@ class DayContext:
         return self.spark.table(fq(self.catalog, "silver", table))
 
     def silver_day(self, table: str, date_col: str) -> DataFrame:
+        """Snapshot / fact ĐÚNG ngày báo cáo (grain của bảng nguồn)."""
         return self.silver(table).filter(F.col(date_col) == self.day)
+
+    def silver_as_of(self, table: str, keys: list[str]) -> DataFrame:
+        """Bảng snapshot Silver theo ngày -> 1 dòng / thực thể, trạng thái mới nhất tại ngày
+        báo cáo (SCD1, xem `gold.snapshot_as_of`). Dùng cho dim / mart cần cả những thực thể
+        nguồn không gửi lại trong file của ngày."""
+        return g.snapshot_as_of(self.silver(table), keys, self.day_s)
 
     def gold_name(self, table: str) -> str:
         return fq(self.catalog, "gold", table)
@@ -135,8 +142,9 @@ def build_stage(ctx: DayContext) -> Staged:
         g.build_mart_loan_overdue_daily(fact_loan, dim_product), "loan_mart_overdue_daily"
     )
 
-    # deposit: snapshot TK đúng ngày (TK bị cách ly hôm nay vẫn còn dòng cũ trong silver)
-    accounts_day = ctx.silver_day("core_accounts", "_as_of_date")
+    # deposit: snapshot TK ĐÚNG ngày (ADR-026). TK bị DQ cách ly hôm nay không có dòng của
+    # ngày hôm nay -> không vào fact; trạng thái cũ của nó vẫn còn ở các ngày trước.
+    accounts_day = ctx.silver_day("core_accounts", "as_of_date")
     fx_day = ctx.silver_day("ref_fx_rates", "rate_date")
     fact_deposit = ctx.stage(
         g.build_fact_deposit_daily(accounts_day, fx_day, dim_customer, ctx.day_s),
@@ -145,7 +153,7 @@ def build_stage(ctx: DayContext) -> Staged:
     deposit_daily = ctx.stage(g.build_mart_deposit_daily(fact_deposit, ctx.day_s), "dep_mart_daily")
 
     # card
-    cards_day = ctx.silver_day("card_master", "_as_of_date")
+    cards_day = ctx.silver_day("card_master", "as_of_date")
     statements_day = ctx.silver_day("card_statements_hist", "stnd_dt")
     fact_card = ctx.stage(
         g.build_fact_card_daily(cards_day, statements_day, dim_customer, ctx.day_s),
@@ -317,7 +325,7 @@ def publish_loan(ctx: DayContext, st: Staged) -> None:
     ctx.put(
         g.build_fact_transaction(
             ctx.silver_day("core_transactions", "_as_of_date"),
-            ctx.silver("core_accounts"),
+            ctx.silver_as_of("core_accounts", ["account_id"]),
             st.dim_customer,
         ),
         "core_fact_transaction",
@@ -369,13 +377,15 @@ def _card_monthly(ctx: DayContext, st: Staged) -> DataFrame:
         history_daily=daily_hist.filter(
             (F.col("as_of_date") >= start) & (F.col("as_of_date") < month_start)
         ),
-        history_using=gc.using_members_by_month(history_txns, ctx.silver("card_master")),
+        history_using=gc.using_members_by_month(
+            history_txns, ctx.silver_as_of("card_master", ["card_no"])
+        ),
     )
 
 
 def publish_card(ctx: DayContext, st: Staged) -> None:
     ctx.put(st.card_daily, "card_mart_kpi_daily")
-    ctx.put(g.build_dim_card(ctx.silver("card_master")), "dim_card")
+    ctx.put(g.build_dim_card(ctx.silver_as_of("card_master", ["card_no"])), "dim_card")
     ctx.put(st.fact_card, "fact_card_daily")
     ctx.put(st.fact_card_txn, "fact_card_transaction")
     ctx.put(gc.build_mart_card_spend_mix(st.fact_card_txn, ctx.day_s), "card_mart_spend_mix")
@@ -428,7 +438,7 @@ def publish_deposit(ctx: DayContext, st: Staged) -> None:
     )
     ctx.put(
         gd.build_mart_deposit_new_accounts(
-            ctx.silver("core_accounts"), ctx.day_s, branches
+            ctx.silver_as_of("core_accounts", ["account_id"]), ctx.day_s, branches
         ).withColumn("as_of_date", ctx.day),
         "dep_mart_new_accounts",
     )

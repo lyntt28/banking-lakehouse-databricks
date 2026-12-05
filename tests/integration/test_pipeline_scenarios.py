@@ -337,18 +337,22 @@ def test_3b_failure_midway_leaves_silver_untouched_then_rerun_recovers(
 
 
 def test_3c_failure_midway_through_silver_publish_is_rolled_back(spark, published, monkeypatch):
-    """Lỗi hạ tầng khi MERGE bảng Silver thứ N: bảng 1..N-1 đã ghi phải được RESTORE."""
+    """Lỗi hạ tầng khi ghi bảng Silver thứ N: bảng 1..N-1 đã ghi phải được RESTORE.
+
+    `card_master` là bảng thứ 9 trong ORDER (8 bảng trước đã ghi xong) và từ ADR-026 nó ghi
+    bằng `overwrite_date` (replace_day), không còn `merge_upsert` - nên chèn lỗi vào đúng
+    đường ghi đó, nếu không lỗi giả lập không bao giờ nổ và test xanh một cách vô nghĩa."""
     import lakehouse.pipelines.silver as ps
     from lakehouse.pipelines.silver import SilverConfig, run
 
-    real = ps.merge_upsert
+    real = ps.overwrite_date
 
     def boom(df, target, *a, **k):
-        if target.endswith("card_master"):  # các bảng trước đã MERGE xong
+        if target.endswith("card_master"):
             raise OSError("storage timeout (giả lập)")
         return real(df, target, *a, **k)
 
-    monkeypatch.setattr(ps, "merge_upsert", boom)
+    monkeypatch.setattr(ps, "overwrite_date", boom)
     with pytest.raises(OSError):
         run(spark, SilverConfig(catalog="", as_of_date=D2))
     assert _silver_fingerprint(spark) == published["silver_ok"]
@@ -358,7 +362,7 @@ def test_3c_failure_midway_through_silver_publish_is_rolled_back(spark, publishe
     ).first()
     assert last.status == "FAILED" and "rollback" in last.message
 
-    monkeypatch.setattr(ps, "merge_upsert", real)
+    monkeypatch.setattr(ps, "overwrite_date", real)
     run(spark, SilverConfig(catalog="", as_of_date=D2))  # hạ tầng ổn -> chạy lại
     assert _silver_fingerprint(spark) == published["silver_ok"]
     _assert_integrity(spark)
@@ -583,28 +587,54 @@ def test_5d_serving_view_failure_marks_run_failed(spark, published, monkeypatch)
     assert last.status == "FAILED" and "gold_serving" in last.message
 
 
-def test_6_out_of_order_rerun_rejected_without_damage(spark, published):
-    from lakehouse.pipelines.gold import GoldConfig, NotReproducible
-    from lakehouse.pipelines.gold import run as gold_run
+def test_6_out_of_order_silver_rerun_rejected_without_damage(spark, published):
+    """Silver ngày cũ hơn watermark vẫn bị chặn sau ADR-026: không phải vì ba bảng snapshot
+    thực thể (giờ ghi lại được ngày cũ) mà vì core_customers (SCD2) và ref_branches /
+    ref_products (MERGE theo khóa không có ngày)."""
     from lakehouse.pipelines.silver import OutOfOrder, SilverConfig, run
 
-    before = _gold_fingerprint(spark)
+    before = _silver_fingerprint(spark)
     with pytest.raises(OutOfOrder):
         run(spark, SilverConfig(catalog="", as_of_date=D1))
-    with pytest.raises(NotReproducible):
-        gold_run(spark, GoldConfig(catalog="", as_of_date=D1))
-    assert _gold_fingerprint(spark) == before
+    assert _silver_fingerprint(spark) == before
+
+
+def test_6a_gold_rebuilds_an_older_day_from_dated_silver(spark, published):
+    """ADR-026: Gold ngày D1 dựng lại được dù Silver đã ở D2 (trước đây: NotReproducible).
+
+    Bằng chứng không chỉ là "không raise": batch mới của D1 phải khớp số của D1 (số dòng
+    fact_deposit_daily / fact_card_daily của ngày D1 giữ nguyên), nghĩa là Gold đọc đúng
+    snapshot ngày D1 chứ không gắn nhãn D1 cho dữ liệu D2."""
+    from pyspark.sql import functions as F
+
+    from lakehouse.pipelines.gold import GoldConfig
+    from lakehouse.pipelines.gold import run as gold_run
+
+    def counts(day):
+        return {
+            t: spark.table(f"gold_serving.{t}")
+            .filter(F.col("as_of_date") == F.lit(day).cast("date"))
+            .count()
+            for t in ("fact_deposit_daily", "fact_card_daily", "loan_fact_daily")
+        }
+
+    before_d1, before_d2 = counts(D1), counts(D2)
+    assert min(before_d1.values()) > 0  # có gì để so
+    assert gold_run(spark, GoldConfig(catalog="", as_of_date=D1)) == [D1]
+    assert counts(D1) == before_d1  # dựng lại ra đúng số của D1
+    assert counts(D2) == before_d2  # ngày khác không bị đụng
+    _assert_integrity(spark)
 
 
 def test_6a2_gold_alone_for_day_silver_has_not_processed_is_rejected(spark, published):
-    """Chạy riêng notebook Gold cho ngày Silver chưa SUCCESS (vd ngày mai): Silver vẫn đang
-    giữ snapshot của ngày trước -> phải fail trước publish, Gold và con trỏ không đổi."""
-    from lakehouse.pipelines.gold import GoldConfig, NotReproducible
+    """Chạy riêng notebook Gold cho ngày Silver chưa SUCCESS (vd ngày mai): không có snapshot
+    Silver của ngày đó -> phải fail trước publish, Gold và con trỏ không đổi."""
+    from lakehouse.pipelines.gold import GoldConfig
     from lakehouse.pipelines.gold import run as gold_run
 
     before = _gold_fingerprint(spark)
     batches = spark.table("ops.published_batches").count()
-    with pytest.raises(NotReproducible):
+    with pytest.raises(ValueError, match="Silver chưa SUCCESS"):
         gold_run(spark, GoldConfig(catalog="", as_of_date="2099-01-01"))
     assert _gold_fingerprint(spark) == before
     assert spark.table("ops.published_batches").count() == batches
@@ -717,6 +747,70 @@ def test_6d_correction_with_changed_values_replaces_the_day(spark, published):
     _assert_integrity(spark)
 
 
+def test_6b2_correction_that_drops_an_account_removes_it_from_that_day(spark, published):
+    """ADR-026: file sửa RÚT một tài khoản khỏi ngày D -> tài khoản đó biến mất khỏi snapshot
+    Silver ngày D và khỏi fact tiền gửi ngày D, nhưng ngày D1 vẫn giữ nguyên.
+
+    Trước ADR-026 (`core_accounts` MERGE theo `account_id`) dòng cũ vẫn còn và phải replay —
+    đây là lý do chính đáng nhất để đổi `write_mode`."""
+    from pyspark.sql import functions as F
+
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import SilverConfig
+
+    day2, day1 = F.lit(D2).cast("date"), F.lit(D1).cast("date")
+    dropped = (
+        spark.table("silver.core_accounts")
+        .filter((F.col("as_of_date") == day2) & (F.col("product_type") != "LOAN"))
+        .orderBy("account_id")
+        .first()
+        .account_id
+    )
+    assert (
+        spark.table("silver.core_accounts")
+        .filter((F.col("as_of_date") == day1) & (F.col("account_id") == dropped))
+        .count()
+        == 1
+    )
+    (
+        spark.table("bronze.accounts")
+        .filter((F.col("_as_of_date") == day2) & (F.col("account_id") != dropped))
+        .withColumn("_source_file", F.concat(F.col("_source_file"), F.lit(".corrected")))
+        .withColumn("_load_ts", F.current_timestamp())
+        .write.format("delta")
+        .mode("append")
+        .saveAsTable("bronze.accounts")
+    )
+    assert daily.run(spark, SilverConfig(catalog="")) == [D2]
+
+    acc = spark.table("silver.core_accounts")
+    assert acc.filter((F.col("as_of_date") == day2) & (F.col("account_id") == dropped)).count() == 0
+    assert acc.filter((F.col("as_of_date") == day1) & (F.col("account_id") == dropped)).count() == 1
+    fact = spark.table("gold_serving.fact_deposit_daily")
+    assert (
+        fact.filter((F.col("as_of_date") == day2) & (F.col("account_id") == dropped)).count() == 0
+    )
+    assert (
+        fact.filter((F.col("as_of_date") == day1) & (F.col("account_id") == dropped)).count() == 1
+    )
+    _assert_integrity(spark)
+
+
+def test_6c0_daily_fills_a_gold_gap_in_the_middle(spark, published):
+    """ADR-026: Gold thiếu ngày D1 (ở GIỮA, cũ hơn watermark Silver D2) không còn là `GoldGap`
+    -> lần chạy daily sau tự dựng lại và kết quả khớp bản gốc."""
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import SilverConfig
+
+    spark.sql(
+        f"UPDATE ops.pipeline_runs SET status = 'FAILED' WHERE layer = 'gold' "
+        f"AND as_of_date = '{D1}' AND status = 'SUCCESS'"
+    )
+    assert daily.run(spark, SilverConfig(catalog="")) == [D1]
+    assert _gold_fingerprint(spark) == published["gold_ok"]
+    _assert_integrity(spark)
+
+
 def test_6c_correction_older_than_watermark_stops_for_replay(spark, published):
     from lakehouse.pipelines import daily
     from lakehouse.pipelines.daily import CorrectionNeedsReplay
@@ -730,7 +824,7 @@ def test_6c_correction_older_than_watermark_stops_for_replay(spark, published):
 
 
 def test_6c3_correction_older_than_the_window_is_not_detected(spark, published):
-    """Cửa sổ soi correction (ADR-023): file sửa cho D1 trong khi watermark ở D2.
+    """Cửa sổ soi correction (ADR-026): file sửa cho D1 trong khi watermark ở D2.
 
     Cửa sổ mặc định bao D1 -> dừng để replay. Cửa sổ 0 ngày -> job KHÔNG thấy, chạy bình thường
     (người vận hành replay). Nhờ cửa sổ, `find_corrections` không phải quét mọi ngày Bronze."""

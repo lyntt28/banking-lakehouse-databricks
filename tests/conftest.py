@@ -75,6 +75,6 @@ def results(bronze):
         ref = None
         if spec.fk:
             parent = spec.fk[1]
-            ref = out[parent].known_keys(TABLES[parent].key[0])
+            ref = out[parent].known_keys(TABLES[parent].entity_key[0])
         out[t] = prepare_silver(bronze[t], spec, ref)
     return out

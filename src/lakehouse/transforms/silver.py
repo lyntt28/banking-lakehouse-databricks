@@ -63,11 +63,12 @@ def parsed_if_present(c: str) -> str:
 
 # ---------------------------------------------------------------- cấu hình từng bảng
 # Cách ghi bảng Silver:
-#   merge       - MERGE theo khóa (cập nhật + thêm mới)
+#   merge       - MERGE theo khóa (cập nhật + thêm mới); CHỈ giữ trạng thái hiện tại
 #   append      - MERGE insert-only (fact bất biến: giao dịch)
 #   scd2        - lịch sử Type 2 (core_customers)
 #   replace_day - snapshot theo ngày: key[0] là cột ngày, ghi đè cả ngày -> dòng bị rút khỏi
-#                 file sửa / bị quarantine ở lần sửa cũng mất khỏi Silver
+#                 file sửa / bị quarantine ở lần sửa cũng mất khỏi Silver. Giữ 1 dòng /
+#                 thực thể / ngày -> Gold ngày cũ dựng lại được từ Silver (ADR-026)
 WriteMode = Literal["merge", "append", "scd2", "replace_day"]
 
 
@@ -89,10 +90,26 @@ class SilverTable:
                 f"{self.name}: write_mode {self.write_mode!r} không hợp lệ, "
                 f"chọn một trong {get_args(WriteMode)}"
             )
+        if self.write_mode == "replace_day" and len(self.key) < 2:
+            # key[0] là cột ngày (replaceWhere); phải còn ít nhất 1 cột khóa thực thể
+            raise ValueError(
+                f"{self.name}: replace_day cần khóa [<cột ngày>, <khóa thực thể>], nhận {self.key}"
+            )
 
     @property
     def bronze(self) -> str:
         return self.source or self.name
+
+    @property
+    def date_col(self) -> str:
+        """Cột ngày dữ liệu của bảng snapshot theo ngày (quy ước: key[0] của replace_day)."""
+        return self.key[0] if self.write_mode == "replace_day" else ""
+
+    @property
+    def entity_key(self) -> list[str]:
+        """Khóa nghiệp vụ BỎ cột ngày: dùng khi cần 1 dòng / thực thể (tra khóa ngoại), không
+        phải 1 dòng / thực thể / ngày."""
+        return [k for k in self.key if k != self.date_col]
 
     @property
     def dq_rules(self) -> list[Rule]:
@@ -117,6 +134,13 @@ _str = _lazy(_blank_to_null)
 _date = _lazy(to_date_safe)
 _ts = _lazy(to_ts_safe)
 _num = _lazy(to_num)
+
+
+def _snapshot_date() -> Column:
+    """Ngày dữ liệu của snapshot = thư mục `as_of_date=...` của file nguồn (bronze
+    `_as_of_date`). Nguồn gửi snapshot ĐẦY ĐỦ mỗi ngày nhưng không mang cột ngày trong file,
+    nên ngày lấy từ đường dẫn landing - cùng một ngày với manifest và DQ của ngày đó."""
+    return F.col("_as_of_date")
 
 
 BRANCHES = SilverTable(
@@ -213,8 +237,11 @@ CUSTOMER_TRACKED = [
 ACCOUNTS = SilverTable(
     name="core_accounts",
     source="accounts",
-    key=["account_id"],
+    # snapshot tài khoản theo ngày: 1 dòng / tài khoản / ngày dữ liệu (ADR-026)
+    key=["as_of_date", "account_id"],
+    write_mode="replace_day",
     cast={
+        "as_of_date": _snapshot_date,
         "account_id": _str("account_id"),
         "customer_id": _str("customer_id"),
         "branchnbr": _str("branchnbr"),
@@ -362,8 +389,12 @@ TARGETS = SilverTable(
 CARDS = SilverTable(
     name="card_master",
     source="cards",
-    key=["card_no"],
+    # snapshot thẻ theo ngày: 1 dòng / thẻ / ngày dữ liệu (ADR-026). `snapshot_date` là cột
+    # nguồn tự khai, `as_of_date` là ngày landing - dùng as_of_date làm khóa (luôn có).
+    key=["as_of_date", "card_no"],
+    write_mode="replace_day",
     cast={
+        "as_of_date": _snapshot_date,
         "card_no": _str("card_no"),
         "customer_id": _str("customer_id"),
         "cust_type": _str("cust_type"),
@@ -533,8 +564,11 @@ CARD_OVERDUE = SilverTable(
 INSURANCE_POLICIES = SilverTable(
     name="ins_policies",
     source="insurance_policies",
-    key=["policy_id"],
+    # snapshot hợp đồng bảo hiểm theo ngày: 1 dòng / hợp đồng / ngày dữ liệu (ADR-026)
+    key=["as_of_date", "policy_id"],
+    write_mode="replace_day",
     cast={
+        "as_of_date": _snapshot_date,
         "policy_id": _str("policy_id"),
         "customer_id": _str("customer_id"),
         "product_code": _str("product_code"),

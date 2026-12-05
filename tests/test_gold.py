@@ -15,9 +15,36 @@ from lakehouse.transforms.gold import (
     build_mart_deposit_daily,
     build_mart_loan_overdue_daily,
     build_mart_npl_daily,
+    snapshot_as_of,
 )
 
 AS_OF = "2026-11-01"
+
+
+def test_snapshot_as_of_takes_the_latest_row_not_later_than_the_day(spark):
+    """ADR-026: dim / mart SCD1 đọc bảng snapshot theo ngày bằng bản mới nhất `<= D`.
+
+    - thực thể nguồn KHÔNG gửi lại trong file ngày D vẫn giữ trạng thái đã biết (A: ngày D-2);
+    - trạng thái của ngày SAU D không được nhìn thấy (B phải là 'old', không phải 'new');
+    - đúng 1 dòng / thực thể.
+    """
+    rows = [
+        ("A", "2026-11-01", "a1"),
+        ("B", "2026-11-01", "old"),
+        ("B", "2026-11-03", "b-on-day"),
+        ("B", "2026-11-04", "new"),
+        ("C", "2026-11-04", "future-only"),
+    ]
+    df = spark.createDataFrame(rows, "id string, as_of_date string, v string").withColumn(
+        "as_of_date", F.col("as_of_date").cast("date")
+    )
+    out = {
+        r.id: (str(r.as_of_date), r.v) for r in snapshot_as_of(df, ["id"], "2026-11-03").collect()
+    }
+    assert out == {"A": ("2026-11-01", "a1"), "B": ("2026-11-03", "b-on-day")}
+    # ngày sau: thấy bản mới nhất của B và cả C
+    later = {r.id: r.v for r in snapshot_as_of(df, ["id"], "2026-11-04").collect()}
+    assert later == {"A": "a1", "B": "new", "C": "future-only"}
 
 
 @pytest.fixture(scope="module")
