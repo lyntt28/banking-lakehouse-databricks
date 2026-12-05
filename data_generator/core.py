@@ -184,9 +184,7 @@ def evolve_customers(rnd: random.Random, customers: list[dict], rate: float = 0.
 NEW_CUSTOMER_ID_BASE = 1_500_000  # KH mở mới sau ngày đầu (dải gốc bắt đầu từ 1.000.000)
 
 
-def add_new_customers(
-    rnd: random.Random, customers: list[dict], n: int, as_of: date
-) -> list[dict]:
+def add_new_customers(rnd: random.Random, customers: list[dict], n: int, as_of: date) -> list[dict]:
     """Thêm n khách hàng mới vào kỳ as_of và trả về danh sách đó.
 
     Không có hàm này thì tập khách đứng yên suốt bộ dữ liệu: mọi KH đều đã có TK tiền gửi từ
@@ -266,8 +264,7 @@ def base_deposit_accounts(
 ) -> list[dict]:
     out = []
     for i in range(n):
-        # khách mới của kỳ nhận TK trước, phần còn lại rơi vào khách sẵn có
-        c = for_customers[k] if for_customers and k < len(for_customers) else rnd.choice(customers)
+        c = rnd.choice(customers)
         st = rnd.choices(["ACTIVE", "CLOSED", "DORMANT"], [85, 8, 7])[0]
         od = as_of - timedelta(days=rnd.randint(1, 3000))
         prod = rnd.choices(DEPOSIT_PRODUCTS, [35, 20, 15, 30])[0]
@@ -366,10 +363,11 @@ def _derive_deposit_terms(a: dict, i: int) -> None:
         a["tenor_months"] = 0
 
 
-# Trôi số dư tiền gửi MỖI NGÀY: bình quân ~ +0,021%/ngày ~ +8%/năm, đúng bằng chỉ tiêu
-# DEPOSIT_GROWTH_* (xem generate.py). Trước đây là uniform(0.98, 1.025) - bình quân +0,25%
-# MỖI LẦN chụp, tức +7,8%/tháng trong 30 ngày thật nhưng chỉ +0,25%/tháng ở mốc cuối tháng.
-DAILY_BALANCE_DRIFT = (0.998411, 1.002011)
+# Trôi số dư tiền gửi MỖI NGÀY: bình quân ~ +0,0175%/ngày ~ +6,6%/năm; cộng thêm TK mở mới
+# ra ~8,1%/năm, đúng bằng chỉ tiêu DEPOSIT_GROWTH_* 8%/năm (xem generate.py).
+# Trước đây là uniform(0.98, 1.025), bình quân +0,25% MỖI LẦN chụp: +7,8%/tháng trong 30
+# ngày thật nhưng chỉ +0,25%/tháng ở mốc cuối tháng.
+DAILY_BALANCE_DRIFT = (0.998375, 1.001975)
 
 
 def snap_accounts(
@@ -429,8 +427,7 @@ def base_loans(
     """Mỗi khoản vay có 1 tài khoản LOAN trong accounts (acctnbr = account_id)."""
     loans, loan_accounts = [], []
     for i in range(n):
-        # khách mới của kỳ nhận TK trước, phần còn lại rơi vào khách sẵn có
-        c = for_customers[k] if for_customers and k < len(for_customers) else rnd.choice(customers)
+        c = rnd.choice(customers)
         pr = rnd.choice([p for p in LOAN_PRODUCTS if p[5] == c["cust_type"]])
         start = as_of - timedelta(days=rnd.randint(30, 2500))
         dur = pr[6]

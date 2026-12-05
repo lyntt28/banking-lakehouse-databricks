@@ -68,8 +68,8 @@ CARD_MONTH_GROWTH = (1 + 0.0015 - 0.0005) ** 30
 ACCOUNTS_OPENED_PER_MONTH = 0.004  # 0,4% số TK mỗi tháng (~5%/năm)
 NEW_CUSTOMER_SHARE = 0.6  # 60% TK mở mới thuộc về KH MỚI -> "Retail Customers" mới tăng
 # Tỷ lệ sử dụng hạn mức đặt làm chỉ tiêu dư nợ thẻ (cards.gen_card_transactions đẩy dư nợ
-# lên sát hạn mức, thực tế quanh 0,76).
-CARD_UTILIZATION = 0.75
+# lên rồi trả bớt mỗi ngày, cân bằng quanh 0,52 - đo trên bộ sinh thử).
+CARD_UTILIZATION = 0.52
 
 
 def card_targets(cards: list[dict], sizes: Sizes, nb: int, growth: float = 1.0) -> dict[str, float]:
@@ -295,7 +295,7 @@ def generate(
             "card_transactions",
             write_jsonl(path("card_transactions", "card_transactions.json"), ctx),
         )
-        stm = cd.snap_card_statements(rnd, cards, as_of, span)
+        stm = cd.snap_card_statements(rnd, cards, as_of)
         add(
             "card_statements",
             write_csv(

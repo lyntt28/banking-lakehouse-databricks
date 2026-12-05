@@ -155,6 +155,27 @@ def snap_cards(rnd: random.Random, cards: list[dict], as_of: date) -> list[list]
     return rows
 
 
+def end_of_day(rnd: random.Random, c: dict) -> None:
+    """Cuối ngày: KH trả bớt nợ, DPD thay đổi.
+
+    Phải chạy XEN KẼ với chi tiêu từng ngày (gen_card_transactions gọi cho các ngày trong kỳ,
+    snap_card_statements gọi cho ngày chốt). Dồn cả tháng chi tiêu rồi mới trả nợ, hay ngược
+    lại, đều làm dư nợ ở mốc cuối tháng lệch hẳn so với 30 ngày thật.
+    """
+    if not c["revolver"] and rnd.random() < 0.05:
+        c["balance"] = 0.0
+    if c["dpd"] > 0:
+        c["dpd"] = 0 if (c["dpd"] < 30 and rnd.random() < 0.2) else c["dpd"] + 1
+    elif c["revolver"] and c["balance"] > 0 and rnd.random() < 0.002:
+        c["dpd"] = 1
+
+
+def _end_of_day_all(rnd: random.Random, cards: list[dict]) -> None:
+    for c in cards:
+        if c["status"] == "ACTIVE":
+            end_of_day(rnd, c)
+
+
 def gen_card_transactions(
     rnd: random.Random, n: int, cards: list[dict], as_of: date, span: int = 1
 ) -> tuple[list[dict], list[dict]]:
@@ -166,7 +187,10 @@ def gen_card_transactions(
     tháng lịch sử thấp giả tạo so với tháng có đủ ngày thật."""
     day0 = datetime.combine(as_of, datetime.min.time())
     out, clean = [], []
-    for _day in range(max(1, span)):
+    span = max(1, span)
+    for _day in range(span):
+        if _day:  # cuối mỗi ngày TRƯỚC ngày chốt (ngày chốt do snap_card_statements lo)
+            _end_of_day_all(rnd, cards)
         # Trong ngày chỉ một phần thẻ có phát sinh giao dịch (tỷ lệ sử dụng ~25%)
         active = [
             c for c in cards if c["status"] == "ACTIVE" and rnd.random() < c["activity"] * 0.6
@@ -222,27 +246,12 @@ def gen_card_transactions(
     return out, clean
 
 
-def snap_card_statements(
-    rnd: random.Random, cards: list[dict], as_of: date, span: int = 1
-) -> list[list]:
-    """span > 1 (mốc cuối tháng đại diện CẢ THÁNG): trả nợ / DPD chạy đủ `span` ngày.
-
-    Chi tiêu đã nhân theo span (gen_card_transactions); nếu phần trả nợ vẫn chỉ chạy 1 lần thì
-    mốc cuối tháng có cả tháng chi tiêu nhưng 1 ngày trả nợ -> dư nợ thẻ bị thổi lên, rồi rơi
-    ~30% khi sang 30 ngày thật (biểu đồ Balance gãy ở tháng cuối).
-    """
+def snap_card_statements(rnd: random.Random, cards: list[dict], as_of: date) -> list[list]:
     rows = []
     for c in cards:
         if c["status"] != "ACTIVE":
             continue
-        # cuối mỗi ngày: KH trả bớt nợ, DPD thay đổi
-        for _day in range(max(1, span)):
-            if not c["revolver"] and rnd.random() < 0.05:
-                c["balance"] = 0.0
-            if c["dpd"] > 0:
-                c["dpd"] = 0 if (c["dpd"] < 30 and rnd.random() < 0.2) else c["dpd"] + 1
-            elif c["revolver"] and c["balance"] > 0 and rnd.random() < 0.002:
-                c["dpd"] = 1
+        end_of_day(rnd, c)
         bal = c["balance"] = round(c["balance"], 0)
         rev = bal if c["revolver"] else 0.0
         r = [
