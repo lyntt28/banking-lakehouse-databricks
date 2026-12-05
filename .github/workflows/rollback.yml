@@ -37,7 +37,7 @@ jobs:
       - name: Check tag format
         run: |
           [[ "$TAG" =~ ^prod-[0-9]{8}-[0-9]{4}-[0-9a-f]{7}$ ]] || { echo "::error::tag must look like prod-YYYYMMDD-HHMM-<sha7>"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: refs/tags/${{ inputs.tag }}
       - uses: databricks/setup-cli@v1.28.0
