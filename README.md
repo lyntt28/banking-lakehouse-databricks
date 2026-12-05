@@ -340,6 +340,16 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 | Retention, customer erasure, PII access audit | **Designed only** (ADR-025 + runbook): no code. Needs a workspace with real account groups and `VACUUM` |
 | Azure ADLS + Terraform, Streaming AML | Planned |
 
+**Known limit (3):** there is no procedure for rebuilding **Bronze** from scratch, and the
+obvious move breaks. `05_backfill` with `reset=true` drops Silver and Gold but leaves the Bronze
+tables and the Auto Loader checkpoints under `ops.checkpoints/bronze/` alone. Dropping the Bronze
+tables by hand without clearing those checkpoints leaves the pipeline unable to rebuild: each
+stream resumes from its checkpoint, finds no new file, and then fails writing to a sink table that
+no longer exists (`TABLE_OR_VIEW_NOT_FOUND`). Observed on `bank_dev` on 2026-12-05. Regenerating
+the landing files happens to work around it only because the new files have names Auto Loader has
+not seen; identical filenames would not be re-read. Neither `docs/runbook.md` nor
+`docs/incident_runbook.md` covers this.
+
 **Known limit (2):** a past business date cannot be rebuilt without replaying from Bronze —
 `silver.core_accounts`, `card_master` and `ins_policies` keep only the current state, which is
 where `OutOfOrder` / `GoldGap` / `NotReproducible` and the Silver↔Gold interleaving come from.
