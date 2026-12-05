@@ -40,11 +40,23 @@ from `ops.pipeline_runs` / `ops.task_runs` and the job run history:
 | backfill_reset → `silver_gold`, 52 dates | 301.6 min | **5.80 min / date**, `parallel=false` |
 | dashboard_views | 26 s | |
 
-> **Caveat on the generator.** These ad-hoc jobs run notebooks from the workspace, not from this
-> repo. `src/00_setup/02_generate_sample_data.py` on `main` has no `scale` widget and never passes
-> `sizes` to `data_generator.generate()`, yet the runs above passed `scale=0.3` and the row counts
-> confirm it took effect. So the landing data in `bank_dev` was produced by a generator driver that
-> is **not in this repo**; only the row counts it produced were measured here.
+> **The code measured is not this repo's `main`.** Verified 2026-12-05 by exporting the deployed
+> bundle (`/Workspace/Users/<user>/.bundle/banking-lakehouse/dev/files/`) and diffing it against
+> `main`. It differs in **both** directions, so the numbers below describe the deployed bundle, not
+> `main`:
+>
+> | Deployed file | vs `main` |
+> |---|---|
+> | `lakehouse/pipelines/daily.py`, `pipelines/silver.py`, `control/serving.py` | **older** — deployed `find_corrections` still scans *every* Bronze date, i.e. it predates the bounded correction window of ADR-023 |
+> | `src/02_silver/00_daily_silver_gold.py` | **older** — no `timezone` / `correction_window_days` widget, so the job parameters of those names are passed but never read |
+> | `src/00_setup/02_generate_sample_data.py` | **newer** — has a `scale` widget and passes `sizes`; `main` has neither, which is why `scale=0.3` took effect at all |
+> | `data_generator/generate.py`, `data_generator/core.py` | **newer** — the "calibrated" generator work, not committed here |
+> | `lakehouse/pipelines/gold.py`, `gold_steps.py`, `transforms/silver.py` | identical |
+>
+> So the generator that produced the landing data and parts of the pipeline that processed it are
+> uncommitted workspace work, while other parts are a stale deploy. Re-deploying the bundle from
+> this repo would make the pipeline match `main` but would also overwrite the uncommitted generator
+> changes in the workspace.
 
 Per date, from `ops.pipeline_runs`: Silver 164.1 s avg (p50 163, min 151, max 218), Gold 172.3 s
 avg (p50 170, min 161, max 210), Silver start → Gold finish **340.6 s ≈ 5.7 min**. Month-end and
@@ -313,7 +325,7 @@ databricks bundle deploy -t prod --var notification_email=you@example.com
 ## Status (honest)
 | Area | Status |
 |---|---|
-| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev). Rebuilt from scratch on 2026-12-04 at generator `scale=0.3`: **52 business dates (2025-01-31 → 2026-11-30)**, 22 month-end + 30 daily, all through both gates and the atomic publish. Built by an ad-hoc backfill job, not by the daily job — see [Run on Databricks](#run-on-databricks-free-edition-serverless) |
+| Daily pipeline Bronze → Silver → Gold (DQ gate, recon, atomic publish) | **Running** on Databricks Free Edition (dev), on a deployed bundle that is not `main` (see [Run on Databricks](#run-on-databricks-free-edition-serverless)). Rebuilt from scratch on 2026-12-04 at generator `scale=0.3`: **52 business dates (2025-01-31 → 2026-11-30)**, 22 month-end + 30 daily, all through both gates and the atomic publish. Built by an ad-hoc backfill job, not by the daily job — see [Run on Databricks](#run-on-databricks-free-edition-serverless) |
 | 4 AI/BI dashboards (Card, Card Overdue, Deposit, Operations Monitor) | **Running** on the dev workspace, deployed by the bundle |
 | Dashboard query cost | **Measured 2026-11-28 on the previous build** (42 dates, `scale=1.0`) — warm runs ~250–300 ms per dataset ([benchmark](docs/benchmark.md)). **Not re-measured** after the 2026-12-04 rebuild. SQL only: before / after query sets differ (31 vs 34 datasets) and browser page load was not measured |
 | CI (ruff, pytest, Vega-Lite compile) | **Running** on GitHub Actions; `bundle validate` skipped until `CD_ENABLED=true` |

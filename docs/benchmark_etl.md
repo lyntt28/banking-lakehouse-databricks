@@ -21,11 +21,22 @@ ad-hoc 3-task job, **not** the 6-task daily job:
 
 `parallel` was not passed, so the notebook default `parallel=false` applied.
 
-These ad-hoc jobs run notebooks from the workspace, not from this repo:
-`src/00_setup/02_generate_sample_data.py` on `main` has no `scale` widget and never passes `sizes`
-to `data_generator.generate()`, yet the generator run above passed `scale=0.3` and the row counts
-confirm it took effect. The landing data behind every number here was produced by a generator
-driver that is **not in this repo**.
+**The code measured here is not this repo's `main`.** Verified 2026-12-05 by exporting the
+deployed bundle (`/Workspace/Users/<user>/.bundle/banking-lakehouse/dev/files/`) and diffing it
+file by file. It is older than `main` in the pipeline and newer in the generator:
+
+| Deployed file | vs `main` |
+|---|---|
+| `lakehouse/pipelines/daily.py` (29 lines), `pipelines/silver.py` (59), `control/serving.py` (6) | **older** — deployed `find_corrections` still collects every distinct `_as_of_date` in `bronze.loans`, the unbounded version that ADR-023 replaced |
+| `src/02_silver/00_daily_silver_gold.py` | **older** — no `timezone` / `correction_window_days` widget |
+| `src/00_setup/05_backfill.py` | differs — deployed passes `timeout 0` to `dbutils.notebook.run` and warns about `max_retries`; not in `main` |
+| `src/00_setup/02_generate_sample_data.py` | **newer** — `scale` widget + `sizes`, absent from `main` |
+| `data_generator/generate.py` (84 lines), `core.py` (82) | **newer** — uncommitted "calibrated" generator work |
+| `lakehouse/pipelines/gold.py`, `gold_steps.py`, `transforms/silver.py` | identical |
+
+Two consequences. The per-step times for `gold:*` are from code identical to `main`; those for
+`silver:*` and the correction scan are not. And the `scale=0.3` row counts could only happen
+because of the uncommitted generator change — on `main` that parameter does not exist.
 
 **Per date, per layer** (`ops.pipeline_runs`, 52 dates, all `SUCCESS`):
 
