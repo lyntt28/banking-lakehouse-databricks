@@ -77,7 +77,7 @@ def card_targets(cards: list[dict], sizes: Sizes, nb: int, growth: float = 1.0) 
 
     growth: hệ số chiếu quy mô thẻ của kỳ đặt chỉ tiêu so với ngày đầu sinh dữ liệu (số thẻ
     tăng dần theo tháng). Chỉ áp cho chỉ tiêu đi theo số thẻ (mở mới, số thẻ, dư nợ); thẻ
-    dùng / doanh số đi theo số giao dịch mỗi tháng (cố định) nên giữ nguyên."""
+    doanh số đi theo số giao dịch mỗi tháng (cố định) nên giữ nguyên."""
     out = {}
     n = max(1, len(cards))
     for t in ("CN", "TC"):
@@ -85,7 +85,7 @@ def card_targets(cards: list[dict], sizes: Sizes, nb: int, growth: float = 1.0) 
         share = len(cards_t) / n
         out[f"CARD_NEW_ACQ_{t}"] = len(cards) * growth * 0.0015 * 30 / nb * share
         out[f"CARD_CUSTOMER_BASE_{t}"] = len(cards) * growth * 1.02 / nb * share
-        out[f"CARD_USING_{t}"] = len(cards) * 0.5 / nb * share
+        out[f"CARD_USING_{t}"] = len(cards) * growth * cd.MONTHLY_ACTIVE_RATE / nb * share
         out[f"CARD_SALES_VOLUME_{t}"] = sizes.card_txns_per_day * 2.5e6 * 30 / nb * share
         # Dư nợ: theo TỔNG HẠN MỨC của chính nhóm thẻ đó, không theo hằng số mỗi thẻ -
         # hạn mức chênh nhau tới 200 lần giữa CLASSIC và CORPORATE (common.CARD_PRODUCTS).
@@ -273,7 +273,7 @@ def generate(
             write_csv(
                 path("loans", "loans.csv"),
                 core.HEADERS["loans"],
-                core.snap_loans(rnd, loans, as_of),
+                core.snap_loans(rnd, loans, as_of, span),
             ),
         )
         add(

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import math
 import random
+import zlib
 from datetime import date, datetime, timedelta
 
 from data_generator.common import (
@@ -155,6 +156,19 @@ def snap_cards(rnd: random.Random, cards: list[dict], as_of: date) -> list[list]
     return rows
 
 
+MONTHLY_ACTIVE_RATE = 0.68  # tỷ lệ thẻ có ít nhất 1 giao dịch trong tháng
+
+
+def active_this_month(c: dict, as_of: date) -> bool:
+    """Thẻ có hoạt động trong THÁNG của as_of, cố định theo (thẻ, tháng).
+
+    Không chốt theo tháng thì mỗi ngày thẻ lại bốc xác suất độc lập, qua 30 ngày gần như thẻ
+    nào cũng quẹt ít nhất 1 lần -> "số thẻ có dùng" bằng ~98% số thẻ, không giống thực tế.
+    """
+    h = zlib.crc32(f"{c['card_no']}-{as_of:%Y%m}".encode())
+    return h % 1000 < MONTHLY_ACTIVE_RATE * 1000
+
+
 def end_of_day(rnd: random.Random, c: dict) -> None:
     """Cuối ngày: KH trả bớt nợ, DPD thay đổi.
 
@@ -188,14 +202,14 @@ def gen_card_transactions(
     day0 = datetime.combine(as_of, datetime.min.time())
     out, clean = [], []
     span = max(1, span)
+    month = [c for c in cards if c["status"] == "ACTIVE" and active_this_month(c, as_of)]
+    month = month or [c for c in cards if c["status"] == "ACTIVE"]
     for _day in range(span):
         if _day:  # cuối mỗi ngày TRƯỚC ngày chốt (ngày chốt do snap_card_statements lo)
             _end_of_day_all(rnd, cards)
         # Trong ngày chỉ một phần thẻ có phát sinh giao dịch (tỷ lệ sử dụng ~25%)
-        active = [
-            c for c in cards if c["status"] == "ACTIVE" and rnd.random() < c["activity"] * 0.6
-        ]
-        active = active or [c for c in cards if c["status"] == "ACTIVE"]
+        active = [c for c in month if rnd.random() < c["activity"] * 0.6]
+        active = active or month
         weights = [c["activity"] for c in active]
         for _k in range(n):
             i = len(out)

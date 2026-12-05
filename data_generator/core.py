@@ -471,19 +471,50 @@ def base_loans(
     return loans, loan_accounts
 
 
-def snap_loans(rnd: random.Random, base: list[dict], as_of: date) -> list[list]:
+# Xác suất MỖI NGÀY cho vòng đời nợ quá hạn. Trả nợ (cure) chậm dần theo nhóm nợ, quá 360
+# ngày thì xử lý rủi ro / bán nợ -> ra khỏi nhóm. Không có bậc này thì khoản nào lỡ quá 30
+# ngày sẽ tăng DPD mãi: sau 22 mốc lịch sử mọi khoản quá hạn đều dồn vào nhóm 5.
+DPD_ENTER = 0.006  # nợ đang tốt chuyển thành quá hạn
+DPD_CURE = ((10, 0.15), (90, 0.025), (180, 0.012), (360, 0.005))  # (ngưỡng DPD, xác suất trả)
+DPD_WRITE_OFF = 0.006  # DPD > 360: xử lý rủi ro
+
+
+def _step_dpd(rnd: random.Random, ln: dict) -> None:
+    """Một ngày của vòng đời nợ quá hạn."""
+    dpd = ln["dpd"]
+    if dpd <= 0:
+        if rnd.random() < DPD_ENTER:
+            ln["dpd"] = 1
+        return
+    cure = next((p for lim, p in DPD_CURE if dpd < lim), DPD_WRITE_OFF)
+    ln["dpd"] = 0 if rnd.random() < cure else dpd + 1
+
+
+def _evolve_loan(rnd: random.Random, ln: dict, span: int) -> tuple[float, float, float]:
+    """Diễn biến `span` NGÀY của 1 khoản vay: thu nợ gốc, giải ngân thêm, DPD tăng/giảm.
+
+    Trả về (dư đầu kỳ, giải ngân trong kỳ, thu nợ trong kỳ). Mốc cuối tháng đại diện CẢ
+    THÁNG: nếu chỉ chạy 1 ngày thì sau 22 mốc lịch sử khoản nợ chỉ già đi 22 ngày thay vì
+    ~670 ngày, nợ quá hạn dồn lên nhóm cao còn nhóm 2 gần như rỗng.
+    """
+    dudau = ln["balance"]
+    chovay = thuno = 0.0
+    for _day in range(max(1, span)):
+        b = ln["balance"]
+        c = round(b * rnd.choice([0] * 19 + [0.05]), 2)
+        t = -round(b * rnd.choice([0] * 17 + [0.01, 0.02, 0.03]), 2)
+        ln["balance"] = round(b + c + t, 2)
+        chovay += c
+        thuno += t
+        _step_dpd(rnd, ln)
+    return dudau, round(chovay, 2), round(thuno, 2)
+
+
+def snap_loans(rnd: random.Random, base: list[dict], as_of: date, span: int = 1) -> list[list]:
     rows = []
     for ln in base:
-        # Diễn biến trong ngày: thu nợ gốc, giải ngân thêm, DPD tăng/giảm
-        dudau = ln["balance"]
-        chovay = round(dudau * rnd.choice([0] * 19 + [0.05]), 2)
-        thuno = -round(dudau * rnd.choice([0] * 17 + [0.01, 0.02, 0.03]), 2)
-        ducuoi = round(dudau + chovay + thuno, 2)
-        ln["balance"] = ducuoi
-        if ln["dpd"] > 0:
-            ln["dpd"] = 0 if (ln["dpd"] < 30 and rnd.random() < 0.3) else ln["dpd"] + 1
-        elif rnd.random() < 0.003:
-            ln["dpd"] = 1
+        dudau, chovay, thuno = _evolve_loan(rnd, ln, span)
+        ducuoi = ln["balance"]
         fx = USD_RATE if ln["currencycd"] == "USD" else 1
         br, pr, dpd = ln["branch"], ln["product"], ln["dpd"]
         grp = debt_group(dpd)
