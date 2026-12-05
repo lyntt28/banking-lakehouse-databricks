@@ -1,9 +1,12 @@
 # Dashboard query benchmark
 
 > **Stale as of 2026-12-05.** These numbers were measured on the `bank_dev` build of
-> 2026-11-28 (42 business dates, generator `scale=1.0`). `bank_dev` was rebuilt from scratch on
-> 2026-12-04 at `scale=0.3` with 52 business dates, so the data measured below no longer exists
-> and the benchmark has not been re-run. See [benchmark_etl.md](benchmark_etl.md).
+> 2026-11-28 (42 business dates, generator `scale=1.0`). `bank_dev` has since been rebuilt from
+> scratch twice — on 2026-12-04 and again on 2026-12-05, both at `scale=0.3`, the second with a
+> recalibrated generator — and now holds 53 business dates through 2026-12-01. The data measured
+> below no longer exists and the benchmark has not been re-run. The `report_date 2026-11-28` used
+> here is still a valid date in the current build, so re-running it is possible.
+> See [benchmark_etl.md](benchmark_etl.md).
 
 Warehouse `53685e6f148121ba`, catalog `bank_dev`, report_date 2026-11-28, 2 runs per dataset, params {'branch': 'all', 'customer_type': 'consumer', 'region': 'all', 'product': 'all', 'currency': 'all', 'nationality': 'all'}. Measured 2026-11-28 11:25 UTC.
 

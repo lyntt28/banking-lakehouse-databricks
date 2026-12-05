@@ -2,157 +2,176 @@
 
 Dashboard query benchmark: [benchmark.md](benchmark.md).
 
-## Current measurement — `bank_dev` rebuild of 2026-12-04
+All numbers below were measured on 2026-12-05 against `bank_dev`, from
+`ops.pipeline_runs` (wall time per date and layer), `ops.task_runs` (time per step) and the
+Databricks job run history.
 
-Measured 2026-12-05 from `bank_dev.ops.pipeline_runs` (wall time per date and layer) and
-`bank_dev.ops.task_runs` (time per step), for the 52 business dates that `bank_dev` holds now.
+## What `bank_dev` holds
 
-**What was measured.** `bank_dev` was regenerated and rebuilt from scratch on 2026-12-04 at
-**`scale=0.3`** (job `regen_landing_fk_fix`: `start_date=2026-11-01`, `days=30`,
-`history_months=22`, `scale=0.3`), then rebuilt by job `rebuild_after_fk_fix`. That job is an
-ad-hoc 3-task job, **not** the 6-task daily job:
+**53 business dates, 2025-01-31 → 2026-12-01**: 22 month-end snapshots (2025-01-31 → 2026-10-31)
+and 31 consecutive daily dates (2026-11-01 → 2026-12-01). `ops.pipeline_runs` holds 53 `SUCCESS`
+rows for Silver and 53 for Gold with no `FAILED` row; `ops.published_batches` holds exactly one
+activated batch per date. Worst single DQ rule failure rate over the 53 dates: 3.056 % (`FAIL`
+severity) and 3.667 % (`WARN`), against a 5 % gate.
 
-| Task | Duration | Note |
-|---|---:|---|
-| `bronze` (Auto Loader, 15 sources) | 326 s (5.4 min) | all 52 dates in one `availableNow` batch |
-| `backfill_reset` (`05_backfill`, `reset=true` → `00_daily_silver_gold`) | 18 095 s (301.6 min) | 52 dates, one at a time → **5.80 min / date** |
-| `dashboard_views` | 26 s | |
-| **Total** | **307.5 min** | |
+It was built in three steps on 2026-12-05, all at generator `scale=0.3`:
 
-`parallel` was not passed, so the notebook default `parallel=false` applied.
+| Step | Job | Duration |
+|---|---|---:|
+| Regenerate landing, 52 dates ("calibrated" generator) | `regen_landing_calibrated` | 11.8 min |
+| Rebuild Bronze + Silver + Gold from scratch | `rebuild_calibrated`: `bronze` 182 s → `backfill_reset` (`reset=true`) 313.8 min → `dashboard_views` 35 s | 317.4 min |
+| Generate 2026-12-01 (`days=31`) and process it with the **real daily job** | `claude_gen_day31_20261201` 11.9 min, then `banking_lakehouse_daily` | 15.4 min |
 
-**The code measured here is not this repo's `main`.** Verified 2026-12-05 by exporting the
-deployed bundle (`/Workspace/Users/<user>/.bundle/banking-lakehouse/dev/files/`) and diffing it
-file by file. It is older than `main` in the pipeline and newer in the generator:
+`parallel` was never passed, so the notebook default `parallel=false` applied throughout.
+
+**The code measured is not this repo's `main`.** Verified 2026-12-05 by exporting the deployed
+bundle (`/Workspace/Users/<user>/.bundle/banking-lakehouse/dev/files/`) and diffing it file by
+file. It is older than `main` in the pipeline and newer in the generator:
 
 | Deployed file | vs `main` |
 |---|---|
 | `lakehouse/pipelines/daily.py` (29 lines), `pipelines/silver.py` (59), `control/serving.py` (6) | **older** — deployed `find_corrections` still collects every distinct `_as_of_date` in `bronze.loans`, the unbounded version that ADR-023 replaced |
-| `src/02_silver/00_daily_silver_gold.py` | **older** — no `timezone` / `correction_window_days` widget |
-| `src/00_setup/05_backfill.py` | differs — deployed passes `timeout 0` to `dbutils.notebook.run` and warns about `max_retries`; not in `main` |
+| `src/02_silver/00_daily_silver_gold.py` | **older** — no `timezone` / `correction_window_days` widget, so the job parameters of those names are passed but never read |
+| `src/00_setup/05_backfill.py` | differs — deployed passes `timeout 0` to `dbutils.notebook.run`; not in `main` |
 | `src/00_setup/02_generate_sample_data.py` | **newer** — `scale` widget + `sizes`, absent from `main` |
 | `data_generator/generate.py` (84 lines), `core.py` (82) | **newer** — uncommitted "calibrated" generator work |
 | `lakehouse/pipelines/gold.py`, `gold_steps.py`, `transforms/silver.py` | identical |
 
-Two consequences. The per-step times for `gold:*` are from code identical to `main`; those for
-`silver:*` and the correction scan are not. And the `scale=0.3` row counts could only happen
-because of the uncommitted generator change — on `main` that parameter does not exist.
+So the `gold:*` step times come from code identical to `main`; the `silver:*` times and the
+correction scan do not. And `scale=0.3` was only possible because of the uncommitted generator
+change — on `main` that parameter does not exist.
 
-**Per date, per layer** (`ops.pipeline_runs`, 52 dates, all `SUCCESS`):
+## Per business date, backfill (52 dates, `parallel=false`)
 
 | Layer | Dates | avg s | p50 s | min s | max s |
 |---|---:|---:|---:|---:|---:|
-| Silver | 52 | 164.1 | 163 | 151 | 218 |
-| Gold | 52 | 172.3 | 170 | 161 | 210 |
-| **Silver start → Gold finish** | **52** | **340.6 (5.68 min)** | — | 322 | 433 |
+| Silver | 53 | 170.8 | 168 | 160 | 211 |
+| Gold | 53 | 179.6 | 177 | 166 | 223 |
+| **Silver start → Gold finish** | **53** | **355.0 (5.92 min)** | — | — | — |
 
-The 5.80 min / date from the job task minus the 5.68 min / date from `ops` is the per-date
-orchestration outside the two layers (`pending_dates`, writer lock, logging): ~12 s / date.
+The `backfill_reset` task itself took 313.8 min for 52 dates = **6.03 min / date**; the 0.1 min
+gap per date over the 5.92 min above is the per-date orchestration outside the two layers
+(`pending_dates`, writer lock, logging).
 
-Month-end history and daily dates cost the same, as expected from a fixed-cost-per-commit
-pipeline: Silver 164.3 s (22 month-ends) vs 163.9 s (30 daily); Gold 171.4 s vs 172.9 s.
-
-**Main steps** (`ops.task_runs`, restricted to the `run_id`s of those 52 successful dates — the
-table was *not* dropped by `reset=true`, so it also holds rows from the earlier builds of
-2026-11-30 … 2026-12-03; unscoped averages mix them):
+**Main steps** (`ops.task_runs`, restricted to the `run_id`s of the 53 successful dates — the
+table is *not* dropped by `reset=true`, so it also holds rows from the earlier builds of
+2026-11-30 … 2026-12-04; unscoped averages mix them):
 
 | Step | Layer | n | avg s | p50 s |
 |---|---|---:|---:|---:|
-| `gold:publish` | gold | 52 | 112.1 | 110.9 |
-| `silver:publish` | silver | 52 | 62.1 | 61.6 |
-| `gold:build_stage` | gold | 52 | 25.5 | 24.8 |
-| `silver:record_dq` | silver | 52 | 15.5 | 14.9 |
-| `gold:cleanup` | gold | 52 | 11.8 | 11.4 |
-| `file_manifest` | silver | 52 | 10.7 | 10.1 |
-| `gold:gate` | gold | 52 | 10.2 | 9.7 |
-| `gold:serving_views` | gold | 52 | 9.9 | 8.9 |
-| one Silver table check | silver | 52 each | 3.7 – 8.3 | 3.6 – 7.7 |
-| `silver:gate` | silver | 52 | 1.4 | 1.1 |
+| `gold:publish` | gold | 53 | 117.1 | 116.0 |
+| `silver:publish` | silver | 53 | 64.1 | 63.4 |
+| `gold:build_stage` | gold | 53 | 26.7 | 26.0 |
+| `silver:record_dq` | silver | 53 | 16.5 | 16.1 |
+| `gold:cleanup` | gold | 53 | 12.3 | 12.2 |
+| `file_manifest` | silver | 53 | 10.7 | 10.5 |
+| `gold:gate` | gold | 53 | 10.5 | 10.4 |
+| `gold:serving_views` | gold | 53 | 10.1 | 9.0 |
+| one Silver table check | silver | 53 each | 3.8 – 8.6 | 3.8 – 7.9 |
+| `silver:gate` | silver | 53 | 1.4 | 1.3 |
 
-Slowest and fastest Silver table checks: `card_transactions_hist` 8.3 s, `core_transactions`
-7.3 s, `core_accounts` 7.1 s … `card_kpi_source` 3.7 s.
+Slowest and fastest Silver table checks: `card_transactions_hist` 8.6 s, `core_transactions`
+7.6 s, `card_statements_hist` / `core_accounts` 7.1 s … `card_kpi_source` 3.8 s.
 
-Every one of the 52 dates passed the DQ gate, the reconciliation gate and the atomic Gold
-publish: `ops.pipeline_runs` holds 52 `SUCCESS` rows per layer and no `FAILED` row, and
-`ops.published_batches` holds exactly one activated batch per date. The worst single DQ rule
-failure rate over the 52 dates was 3.139 % (`FAIL` severity, gate is 5 %); 526 537 rows were
-quarantined in total.
+## Daily job, one new business date — measured
 
-**Data size behind these numbers** (`scale=0.3`, measured on the tables):
-
-| | Rows |
-|---|---:|
-| Customers (current SCD2 rows in `silver.core_customers`) | 6 000 |
-| Deposit accounts (`silver.core_accounts`, current state, non-`LOAN`) | 69 119 |
-| Loan accounts | 3 600 |
-| `silver.loan_snapshots` per date (avg over the 30 daily dates) | 3 388 |
-| `silver.core_transactions` per date (avg) | 28 664 |
-| `silver.card_transactions_hist` per date (avg) | 14 415 |
-| `silver.card_transactions_hist` total | 10 072 434 |
-| `silver.core_transactions` total | 1 490 696 |
-| `bronze.accounts` rows in the last date's file | 73 083 |
-
-The deposit-account count is cumulative: the generator's seed is 9 000 accounts at
-`scale=0.3`, and the daily account file grows from 12 663 rows on 2025-01-31 to 73 083 on
-2026-11-30 as accounts are opened over the 22 months of history.
-
-## Daily job with no new business date — measured 2026-12-05
-
-Three runs of the deployed daily job (`banking_lakehouse_daily`, job `556028396972216`) on
-2026-12-05 at 00:44, 00:48 and 00:59 UTC, each **3.1–3.2 min** end to end, all `SUCCESS`. The
-watermark was already at 2026-11-30 and `bank_dev` has no landing data after it, so `silver_gold`
-found nothing pending and every task ran against an unchanged catalog:
+The first measurement of the deployed 8-task daily job processing a genuinely new date. Landing
+for 2026-12-01 was generated, then `banking_lakehouse_daily` was run once with its defaults
+(`as_of_date=""`, `parallel=false`). Total **15.4 min**, all tasks `SUCCESS`:
 
 | Task | Duration |
 |---|---:|
-| `skip_gate` | 13–16 s |
-| `setup` | 11–13 s |
-| `bronze` (Auto Loader, no new file) | 62–69 s |
-| `silver_gold` (nothing pending) | 23–24 s |
-| `dashboard_views` | 19–20 s |
-| `governance` (dry-run) | 12–13 s |
-| `table_docs` | 37–39 s |
-| **Total** | **3.1–3.2 min** |
+| `skip_gate` | 16 s |
+| `has_work` (condition task) | 1 s |
+| `setup` | 15 s |
+| `bronze` (Auto Loader, only the new date's files) | 136 s |
+| `silver_gold` (one date) | 446 s |
+| `dashboard_views` | 23 s |
+| `governance` (dry-run) | 13 s |
+| `table_docs` | 269 s |
+| **Total** | **15.4 min** |
 
-Two things this is *not*:
+Two caveats that make 15.4 min an over-estimate of a steady-state day:
 
-- It is **not** the ADR-021 skip path. `skip_gate` only computes an expected date when
-  `expected_lag_days` is set, and it is unset on dev, so `has_work` was `true` and nothing was
-  excluded. The skip path has unit tests (`tests/test_skip_gate.py`) and no Databricks measurement.
-- It is **not** a 1-new-date run. Adding 5.7 min of `silver_gold` to the 3.2 min above gives a
-  **rough ~9 min** estimate for a daily run that does process one date, but `bronze` would also be
-  slower (it would have files to read), so treat it as a floor, not a measurement.
+- `table_docs` 269 s is the **first run after a rebuild**: `reset=true` had dropped every Silver,
+  Gold and serving table, so it wrote every comment again. Measured at 37–39 s on three runs
+  where nothing had changed. That alone is ~3.8 min of the 15.4.
+- Substituting the steady-state `table_docs` gives a **steady-state daily run of ≈ 11.5 min**.
+  That figure is arithmetic, not a measurement.
 
-The `table_docs` task in these runs is also what restored the table and column comments that the
-2026-12-04 rebuild had dropped with its `reset=true`.
+Inside the 446 s `silver_gold` task, `ops.pipeline_runs` attributes 209 s to Silver and 194 s to
+Gold for 2026-12-01 — 403 s of layer work, leaving **43 s** for notebook startup, `pending_dates`,
+the writer lease and `find_corrections`. The date itself cost 403 s against the 355 s average of
+the backfill, i.e. a single date in the daily job is ~14 % more expensive than the same date
+inside a 52-date backfill, which amortises startup and runs with warm caches.
 
-## Not re-measured after the 2026-12-04 rebuild
+## Daily job with no new business date — measured
 
-These numbers were measured on the **previous** `bank_dev` build (2026-11-30: 42 dates,
-generator `scale=1.0`). The data they were measured on no longer exists, and the current build
-is a different scale, so they are **not** comparable to the table above and are kept only as a
-record of what was measured then:
+Three runs on 2026-12-05 at 00:44, 00:48 and 00:59 UTC, each **3.1–3.2 min**, all `SUCCESS`. The
+watermark was already at the latest landing date, so `silver_gold` found nothing pending and every
+task still ran against an unchanged catalog: `skip_gate` 13–16 s, `setup` 11–13 s, `bronze` 62–69 s
+(Auto Loader finds no new file), `silver_gold` 23–24 s, `dashboard_views` 19–20 s, `governance`
+12–13 s, `table_docs` 37–39 s.
+
+This is **not** the ADR-021 skip path. `skip_gate` only computes an expected date when
+`expected_lag_days` is set, and it is unset on dev, so `has_work` was `true` and nothing was
+excluded. The skip path has unit tests (`tests/test_skip_gate.py`) and no Databricks measurement.
+
+## Data size behind these numbers
+
+Generator `scale=0.3` with the "calibrated" generator, counted on the tables on 2026-12-05:
+
+| | Rows |
+|---|---:|
+| Customers (current SCD2 rows in `silver.core_customers`) | 6 489 |
+| Deposit accounts (`silver.core_accounts`, current state, non-`LOAN`) | 9 795 |
+| Loan accounts | 3 600 |
+| `silver.loan_snapshots` per date (avg over the 31 daily dates) | 3 384 |
+| `silver.core_transactions` per date (avg) | 28 676 |
+| `silver.card_transactions_hist` per date (avg) | 14 413 |
+| `silver.core_transactions` total | 1 519 782 |
+| `silver.card_transactions_hist` total | 10 088 053 |
+
+The deposit-account count changed sharply with the "calibrated" generator: it was **69 119** on
+the 2026-12-04 build and is **9 795** now, close to the 9 000 seed at this scale. On the old
+generator the daily account file grew from 12 663 rows on 2025-01-31 to 73 083 on 2026-11-30, i.e.
+accounts accumulated without bound; `bronze.accounts` fell from 3 064 422 rows to 690 369 across
+the change. Per-date transaction volumes were unaffected (28.7k core, 14.4k card).
+
+## Not measured
+
+- **`parallel=true`.** Every run on the current build used `parallel=false`. The ~12 % gain was
+  measured on the 2026-11-30 build and is not reproduced here.
+- **The ADR-021 skip path**, as above.
+- **How any of this scales with volume.** The time per date is dominated by fixed cost per Spark
+  job / Delta commit, not by data volume (ADR-020) — which is why cutting the generator from
+  `scale=1.0` to `scale=0.3`, and later cutting the account count by 85 %, barely moved the
+  per-date time (5.4 → 5.7 → 5.9 min across three builds, on three different code revisions).
+  Nothing larger than the `scale=1.0` build (~20k customers) has ever been run.
+
+## Superseded numbers
+
+Measured on earlier builds whose data no longer exists. Kept as a record, not comparable to the
+tables above:
 
 | | Before refactor | After, `parallel=false` | After, `parallel=true` |
 |---|---:|---:|---:|
 | Code | `main` before PR #48 | `6b71a57` | `6b71a57` |
+| Build | 2026-11-30, 42 dates, `scale=1.0` | same | same |
 | Dates measured | 45 runs | 26 (12 month-end + 14 daily) | 14 daily |
 | Silver per date (avg) | 223 s | 153 s | 133 s |
 | Gold per date (avg) | 224 s | 171 s | 151 s |
 | **Total per date** | **~7.5 min** | **~5.4 min (−27%)** | **~4.7 min (−37%)** |
 
-Also from that build, and **not** re-measured:
+Also from that build: `12f538f` (serving views, one hash lookup per day instead of one metastore
+call per view) measured on a single date — `gold:serving_views` 21.5 s → 8.8 s, whole date
+≈ 4.4 min. The current build's `gold:serving_views` average of 10.1 s (p50 9.0 s) is consistent
+with the post-change figure, but was never compared against the pre-change code on this data.
+Reproducing the −27 % / −37 % comparison would need the pre-refactor code run against the same
+`scale=0.3` landing data.
 
-- The step table for before / `parallel=false` / `parallel=true`, i.e. the claim that
-  `parallel=true` saves a further ~12 %. The 2026-12-04 rebuild ran `parallel=false` only, so
-  there is no `parallel=true` measurement on the current data at all.
-- `12f538f` (serving views: one hash lookup per day instead of one metastore call per view):
-  measured on a single date (2026-11-30, `parallel=true`), `gold:serving_views` 21.5 s → 8.8 s,
-  Gold 151 s → 129 s, whole date ≈ 4.4 min. The current build's `gold:serving_views` average of
-  9.9 s (p50 8.9 s) is consistent with the post-change figure, but it is a different scale and
-  was never compared against the pre-change code on this data.
-- The −27 % / −37 % refactor gain. Reproducing it would need the pre-refactor code run against
-  the same `scale=0.3` landing data.
+And from the 2026-12-04 build (52 dates, pre-"calibrated" generator, superseded by the table
+above): Silver 164.1 s, Gold 172.3 s, 340.6 s per date; `backfill_reset` 301.6 min for 52 dates.
 
 ## Re-run on any catalog
 
@@ -170,9 +189,3 @@ SELECT t.layer, t.step, count(*) n, round(avg(t.duration_s), 1) avg_s
 FROM bank_dev.ops.task_runs t JOIN ok ON t.run_id = ok.run_id
 WHERE t.duration_s IS NOT NULL GROUP BY ALL ORDER BY avg_s DESC;
 ```
-
-How to read any of it: the time is dominated by fixed cost per Spark job / Delta commit, not by
-data volume — a 2-row table still takes seconds (ADR-020). That is also why dropping the
-generator from `scale=1.0` to `scale=0.3` barely moved the per-date time (~5.4 → ~5.7 min
-measured, different code revision as well), and why this repo makes no claim about how the
-pipeline scales to large volumes.
