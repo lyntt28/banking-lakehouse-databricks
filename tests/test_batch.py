@@ -143,61 +143,47 @@ def test_expected_processing_date_and_sla():
     assert missing_status("2026-11-20", datetime(2026, 11, 27, 6, 30), 1, 9) == "LATE"
 
 
-def test_gold_gap_detected():
-    import pytest
+def _daily_with_state(monkeypatch, *, silver_wm, corrections, gold_missing, plan=()):
+    """daily._run với trạng thái giả (không cần Spark): ghi lại các ngày Silver / Gold chạy.
 
-    from lakehouse.pipelines.daily import GoldGap, assert_no_gold_gap
-
-    assert_no_gold_gap(["2026-11-03"], "2026-11-03")  # chỉ nợ ngày mới nhất: OK
-    with pytest.raises(GoldGap, match="2026-11-02"):
-        assert_no_gold_gap(["2026-11-02", "2026-11-03"], "2026-11-03")
-
-
-def _daily_with_state(monkeypatch, *, silver_wm, corrections, gold_missing):
-    """daily._run với trạng thái giả (không cần Spark): ghi lại các ngày Silver / Gold chạy."""
+    `_gold` giả: gọi với 1 ngày -> dựng đúng ngày đó; gọi không có ngày (catch-up) -> dựng
+    mọi ngày Gold còn nợ, như `gold.pending_days` thật."""
     from lakehouse.pipelines import daily
 
     calls = []
     monkeypatch.setattr(daily.silver, "ensure_tables", lambda spark, cfg: None)
     monkeypatch.setattr(daily, "watermark", lambda spark, catalog, layer: silver_wm)
-    monkeypatch.setattr(daily, "_plan", lambda spark, cfg, wm: [])
+    monkeypatch.setattr(daily, "_plan", lambda spark, cfg, wm: list(plan))
     monkeypatch.setattr(daily, "find_corrections", lambda spark, cfg: corrections)
-    monkeypatch.setattr(daily, "gold_missing_days", lambda spark, catalog: gold_missing)
     monkeypatch.setattr(
         daily.silver, "run", lambda spark, cfg: calls.append(("silver", cfg.as_of_date)) or [1]
     )
-    monkeypatch.setattr(daily, "_gold", lambda spark, cfg, d: calls.append(("gold", d)) or [d])
+
+    def fake_gold(spark, cfg, day=""):
+        days = [day] if day else list(gold_missing)
+        calls.extend(("gold", d) for d in days)
+        return days
+
+    monkeypatch.setattr(daily, "_gold", fake_gold)
     return daily, calls
 
 
-def test_gold_gap_blocks_correction_run(monkeypatch):
-    """Regression: correction cho ngày Silver mới nhất trong khi Gold thiếu 1 ngày cũ hơn ở
-    GIỮA -> phải dừng GoldGap, không chạy correction rồi âm thầm bỏ qua ngày thiếu."""
-    from lakehouse.pipelines.silver import SilverConfig
-
-    daily, calls = _daily_with_state(
-        monkeypatch, silver_wm="2026-11-03", corrections=["2026-11-03"], gold_missing=["2026-11-01"]
-    )
-    with pytest.raises(daily.GoldGap, match="2026-11-01"):
-        daily._run(None, SilverConfig(catalog="c"))
-    assert calls == []  # dừng trước khi ghi gì
-
-
-def test_gold_gap_blocks_recovery_run(monkeypatch):
+def test_gold_catches_up_every_missing_day(monkeypatch):
+    """Silver giữ lịch sử theo ngày (ADR-026): ngày Gold thiếu nằm GIỮA các ngày đã publish
+    được dựng lại, không còn là lỗi `GoldGap`."""
     from lakehouse.pipelines.silver import SilverConfig
 
     daily, calls = _daily_with_state(
         monkeypatch,
         silver_wm="2026-11-03",
         corrections=[],
-        gold_missing=["2026-11-02", "2026-11-03"],
+        gold_missing=["2026-11-01", "2026-11-03"],
     )
-    with pytest.raises(daily.GoldGap, match="2026-11-02"):
-        daily._run(None, SilverConfig(catalog="c"))
-    assert calls == []
+    assert daily._run(None, SilverConfig(catalog="c")) == ["2026-11-01", "2026-11-03"]
+    assert calls == [("gold", "2026-11-01"), ("gold", "2026-11-03")]
 
 
-def test_recovery_rebuilds_only_latest_missing_day(monkeypatch):
+def test_recovery_rebuilds_missing_day(monkeypatch):
     from lakehouse.pipelines.silver import SilverConfig
 
     daily, calls = _daily_with_state(
@@ -207,7 +193,9 @@ def test_recovery_rebuilds_only_latest_missing_day(monkeypatch):
     assert calls == [("gold", "2026-11-03")]
 
 
-def test_correction_reruns_silver_then_gold(monkeypatch):
+def test_correction_reruns_silver_then_rebuilds_that_gold_day(monkeypatch):
+    """Ngày sửa: Gold của nó ĐÃ SUCCESS nên không nằm trong `gold_missing` -> phải ép dựng
+    lại, nếu không bản sửa sẽ không bao giờ tới dashboard."""
     from lakehouse.pipelines.silver import SilverConfig
 
     daily, calls = _daily_with_state(
@@ -215,6 +203,26 @@ def test_correction_reruns_silver_then_gold(monkeypatch):
     )
     assert daily._run(None, SilverConfig(catalog="c")) == ["2026-11-03"]
     assert calls == [("silver", "2026-11-03"), ("gold", "2026-11-03")]
+
+
+def test_silver_runs_all_days_before_gold(monkeypatch):
+    """Không còn xen kẽ: Silver chạy hết các ngày chờ, rồi Gold mới dựng."""
+    from lakehouse.pipelines.silver import SilverConfig
+
+    daily, calls = _daily_with_state(
+        monkeypatch,
+        silver_wm="2026-11-01",
+        corrections=[],
+        gold_missing=["2026-11-02", "2026-11-03"],
+        plan=["2026-11-02", "2026-11-03"],
+    )
+    assert daily._run(None, SilverConfig(catalog="c")) == ["2026-11-02", "2026-11-03"]
+    assert calls == [
+        ("silver", "2026-11-02"),
+        ("silver", "2026-11-03"),
+        ("gold", "2026-11-02"),
+        ("gold", "2026-11-03"),
+    ]
 
 
 def test_gold_missing_days_finds_gap_between_published_days(spark):
@@ -256,6 +264,24 @@ def test_correction_waiting_does_not_build_gold(monkeypatch):
     )
     assert daily._run(None, SilverConfig(catalog="c")) == []
     assert calls == [("silver", "2026-11-03")]  # không có ("gold", ...)
+
+
+def test_silver_waiting_still_builds_gold_for_days_already_done(monkeypatch):
+    """Ngày mới chưa có file (WAITING) không được chặn Gold của các ngày Silver đã xong."""
+    from lakehouse.pipelines.silver import SilverConfig
+
+    daily, calls = _daily_with_state(
+        monkeypatch,
+        silver_wm="2026-11-01",
+        corrections=[],
+        gold_missing=["2026-11-01"],
+        plan=["2026-11-02"],
+    )
+    monkeypatch.setattr(
+        daily.silver, "run", lambda spark, cfg: calls.append(("silver", cfg.as_of_date)) and []
+    )
+    assert daily._run(None, SilverConfig(catalog="c")) == ["2026-11-01"]
+    assert calls == [("silver", "2026-11-02"), ("gold", "2026-11-01")]
 
 
 def test_retry_only_infrastructure_errors():

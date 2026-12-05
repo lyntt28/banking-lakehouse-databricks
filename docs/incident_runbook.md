@@ -31,16 +31,25 @@ Gold chỉ ghi sau gate. Nếu lỗi ở `gold:publish` (hạ tầng giữa ch�
 - `ops.recon_card_kpi` / `ops.recon_deposit` ngày đó, status ≠ MATCH; số liệu gate ở cột
   `error` của `task_runs` và log JSON `gold_gate`.
 - Gold **chưa** bị ghi. Sửa nguyên nhân (file tổng hợp sai → nguồn gửi lại; lỗi logic → PR + test
-  hồi quy) rồi chạy lại job: lần chạy sau tự dựng lại Gold ngày đó trước.
+  hồi quy) rồi chạy lại job: lần chạy sau tự dựng lại Gold ngày đó, kể cả khi job đã đi qua
+  nhiều ngày sau đó (Silver giữ snapshot theo ngày, ADR-026).
 
-## 4. `OutOfOrder` / `NotReproducible`
-- Có người chạy lại ngày cũ hơn watermark, hoặc chạy riêng Gold cho ngày Silver chưa SUCCESS
-  (Gold chỉ dựng được đúng ngày watermark Silver). Không làm gì với dữ liệu: lệnh đã bị chặn
-  trước khi ghi. Ngày Silver chưa chạy -> chạy job daily (Silver rồi Gold) thay vì Gold riêng.
-- `GoldGap`: Silver đã SUCCESS nhiều ngày nhưng Gold thiếu ngày cũ hơn watermark (thường do
-  chạy riêng notebook Silver nhiều ngày). Gold các ngày đó không dựng lại được từ Silver hiện tại
-  → replay như mục 6.
-- Cần sửa ngày cũ thật sự → mục 6.
+## 4. `OutOfOrder` (Silver ngày cũ) / Gold cho ngày Silver chưa SUCCESS
+- `OutOfOrder`: có người chạy lại Silver cho ngày cũ hơn watermark. Bị chặn **trước khi ghi**,
+  không phải làm gì với dữ liệu. Lý do không còn là ba bảng snapshot thực thể (đã giữ lịch sử
+  theo ngày từ ADR-026) mà là `core_customers` (SCD2: khoảng `valid_from`/`valid_to` sẽ ngược)
+  và `ref_branches` / `ref_products` (MERGE theo khoá không có ngày: file cũ ghi đè tên / thuộc
+  tính tham chiếu hiện hành). Cần sửa ngày cũ thật sự → mục 6.
+- Gold cho ngày Silver CHƯA SUCCESS → `ValueError` ("Silver chưa SUCCESS ngày này"). Chạy job
+  daily (Silver rồi Gold) thay vì notebook Gold riêng.
+- **Không còn `GoldGap` / `NotReproducible`.** Gold thiếu một ngày ở GIỮA các ngày đã publish
+  (vd chạy riêng notebook Silver nhiều ngày, hoặc Gold fail gate rồi job đi tiếp) KHÔNG còn là
+  lỗi: lần chạy daily sau dựng lại mọi ngày Silver đã xong mà Gold còn nợ, từ snapshot Silver
+  của đúng ngày đó. Kiểm tra bằng `control.runs.gold_missing_days`.
+- Lưu ý khi dựng lại ngày cũ: `dim_branch` / `dim_product` dùng `ref_branches` / `ref_products`
+  **hiện tại** (dimension tham chiếu SCD1), nên một chi nhánh đã đổi tên sẽ hiện tên mới.
+  `dim_customer` không bị (SCD2, join as-of). Nếu phải khớp tuyệt đối thuộc tính tham chiếu của
+  ngày đó → replay như mục 6.
 
 ## 5. Lỗi giữa `silver:publish` / `gold:publish` (lỗi hạ tầng sau khi đã qua mọi gate)
 Silver và Gold đều **stage → kiểm tra tất cả → publish**: lỗi DQ / đối soát không bao giờ để lại
@@ -89,14 +98,22 @@ Mọi job ghi (daily, chạy tay Silver / Gold, backfill reset, bảo trì OPTIM
   ```
 
 ## 6. Correction / backfill ngày cũ (prod)
+> Chuyển một workspace ĐÃ CHẠY sang ADR-026 cũng dùng đúng quy trình này: ba bảng
+> `core_accounts` / `card_master` / `ins_policies` hiện không có cột `as_of_date` nào, nên phải
+> replay từ Bronze một lần trước khi job daily phiên bản mới chạy được (nếu không, bước
+> `silver:publish` sẽ lỗi vì `replaceWhere` trên cột chưa tồn tại).
 Job daily tự nhận diện file sửa: Bronze có file nạp SAU lần Silver SUCCESS của ngày đó.
-- Ngày sửa = watermark Silver: job tự chạy lại Silver rồi Gold ngày đó (log `daily_correction`),
-  không dựng Gold từ Silver cũ; file nạp sau cùng thay thế file trước. Không cần thao tác, trừ
-  khi file sửa **rút bớt** TK / thẻ / KH (bảng snapshot MERGE giữ bản cũ) → replay như dưới.
+- Ngày sửa = watermark Silver: job tự chạy lại Silver rồi dựng lại Gold ngày đó (log
+  `daily_correction`), không dựng Gold từ Silver cũ; file nạp sau cùng thay thế file trước.
+  Không cần thao tác. Từ ADR-026, file sửa **rút bớt** TK / thẻ / hợp đồng cũng xử lý được:
+  ba bảng đó ghi `replaceWhere` theo `as_of_date` nên thực thể bị rút biến mất khỏi ngày đó
+  (trước đây giữ bản cũ và phải replay). KH bị rút (`core_customers`, SCD2) thì **vẫn** giữ
+  bản cũ → replay như dưới.
 - Giao dịch (`core_transactions`, `card_transactions_hist` và fact giao dịch Gold) là
   **bất biến**: chỉ thêm `txn_id` mới, file sửa KHÔNG đổi / xoá giao dịch đã nạp. Nguồn sửa
   giao dịch đã có → replay như dưới.
-- Ngày sửa < watermark: job dừng với `CorrectionNeedsReplay`, làm thủ công như dưới:
+- Ngày sửa < watermark: job dừng với `CorrectionNeedsReplay` (chạy lại Silver ngày đó bị
+  `OutOfOrder` chặn, xem mục 4), làm thủ công như dưới:
 1. Dựng catalog song song (vd `bank_prod_rebuild`) với `05_backfill reset=true` từ Bronze.
 2. So sánh với prod (đối soát, số dòng, tổng số dư).
 3. Chuyển consumer (view / dashboard `dataset_catalog`) hoặc `DEEP CLONE` từng bảng vào prod

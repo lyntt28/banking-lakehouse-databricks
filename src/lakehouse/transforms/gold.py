@@ -50,6 +50,28 @@ def build_dim_date(spark: SparkSession, start: str, end: str) -> DataFrame:
     )
 
 
+def snapshot_as_of(
+    df: DataFrame, keys: list[str], as_of_date: str, date_col: str = "as_of_date"
+) -> DataFrame:
+    """Bảng snapshot theo ngày -> 1 dòng / thực thể: bản MỚI NHẤT còn <= `as_of_date`.
+
+    Vì sao `<=` chứ không `=`: dim / mart loại SCD1 cần "trạng thái biết được TẠI ngày báo
+    cáo", không phải "những gì nguồn gửi đúng ngày đó". Thực thể nguồn không gửi lại trong
+    file của ngày D (thẻ đã đóng, tài khoản tất toán) vẫn phải giữ trạng thái đã biết, giống
+    hệt bản MERGE trước đây - nhưng KHÔNG nhìn thấy snapshot của ngày sau D, nên Gold ngày cũ
+    dựng lại ra đúng số của ngày đó (ADR-026).
+    Fact snapshot theo ngày thì dùng `= as_of_date` (xem `DayContext.silver_day`), không dùng
+    hàm này: chúng phải phản ánh đúng file của ngày.
+    """
+    w = Window.partitionBy(*keys).orderBy(F.col(date_col).desc_nulls_last())
+    return (
+        df.filter(F.col(date_col) <= F.lit(as_of_date).cast("date"))
+        .withColumn("_rn", F.row_number().over(w))
+        .filter("_rn = 1")
+        .drop("_rn")
+    )
+
+
 def build_dim_branch(branches: DataFrame) -> DataFrame:
     return branches.select("branchnbr", "br_name", "br_area", "region", "province", "open_date")
 

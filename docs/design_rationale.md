@@ -10,8 +10,8 @@ mean).
 ## 1. Architecture
 
 **Why three layers?** Bronze keeps the source extract byte-for-byte (plus load metadata) so any
-later layer can be rebuilt without asking the source again — which is the only remedy this design
-has for a past date (ADR-023). Silver is the cleaned, typed, validated, deduplicated version: one
+later layer can be rebuilt without asking the source again — the remedy for a past date whose
+reference or SCD2 state is wrong (ADR-026). Silver is the cleaned, typed, validated, deduplicated version: one
 definition of a customer, an account, a loan. Gold is shaped for consumption — a Kimball star
 schema plus aggregate marts for BI, and a point-in-time feature table for ML. Layering exists so
 that a logic change costs a rebuild, not a re-extract. ADR-001.
@@ -130,11 +130,15 @@ happen to exist is a wrong number presented confidently. Deposit MTD averages ar
 incrementally and carry a `monthly_avg_complete` flag; card monthly flows carry `flow_complete` /
 `ytd_complete`. An incomplete period renders as `N/A`, not as a smaller number. ADR-015.
 
-**Why Silver keeps only the current state of three tables.** `core_accounts`, `card_master` and
-`ins_policies` MERGE on the entity key; the per-date history lives in the Gold snapshot facts.
-That one storage decision is where the pipeline's hardest rules come from — `OutOfOrder`,
-`GoldGap`, `NotReproducible` and the Silver↔Gold interleaving all exist to protect it. ADR-023
-records it, including what it would take to reverse it.
+**Why Silver keeps a daily snapshot of the entity tables.** `core_accounts`, `card_master` and
+`ins_policies` are written with `replace_day` on `[as_of_date, <entity key>]`, so Gold for any
+past date can be rebuilt from Silver. This reverses ADR-023, which kept only the current state
+and paid for it with four named exceptions and a Silver↔Gold loop that interleaved one date at a
+time; `NotReproducible`, `GoldGap` and the interleaving are gone. `OutOfOrder` and
+`CorrectionNeedsReplay` remain, because Silver still has three tables that cannot be written in
+the past: `core_customers` (SCD2) and `ref_branches` / `ref_products` (MERGE on a dateless key).
+ADR-026 records the reversal; ADR-023 records what it cost. Reading a dated snapshot table takes
+a date: `= D` for the facts, latest `<= D` for the SCD1 dimensions (`gold.snapshot_as_of`).
 
 ## 5. Banking rules
 
@@ -248,14 +252,17 @@ date is re-run.
 drift rule fails the date deliberately, and the column is added to the Silver config (as
 `optional` so older files that lack it still pass).
 
-**Data arrives three days late.** Dates are processed in order, oldest first, and the job stops at
-the first date whose files are missing rather than skipping it — so the watermark never moves past
-a gap. SCD2 and the snapshot MERGEs require that order (ADR-023).
+**Data arrives three days late.** Silver processes dates in order, oldest first, and stops at the
+first date whose files are missing rather than skipping it — so the watermark never moves past a
+gap. `core_customers` (SCD2) and the two reference dimensions (MERGE) require that order
+(ADR-026). Gold then builds every date Silver has finished and Gold still owes, in date order,
+including a date in the middle of already-published ones.
 
 **A corrected file for a date already published.** The next run that has work handles corrections
 first: it re-runs Silver for that date and then rebuilds Gold as a new batch. Within
 `correction_window_days` of the Silver watermark this is automatic; older than that it is an
-operator-driven replay, because the snapshot tables no longer hold that date's state.
+operator-driven replay, because SCD2 and the reference dimensions cannot be written in the past
+(ADR-026).
 
 **The publish fails halfway.** Before activation: the tables written so far are restored to the
 version captured in `ops.publish_versions`, so the failed batch leaves nothing behind. After

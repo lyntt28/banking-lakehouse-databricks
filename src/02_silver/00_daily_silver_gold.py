@@ -1,9 +1,10 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # 02.0 - Daily: Silver -> Gold xen kẽ từng ngày (task chính của job hằng ngày)
-# MAGIC - `as_of_date` trống: mọi ngày bronze sau watermark; mỗi ngày chạy Silver rồi Gold (gate +
-# MAGIC   publish) trước khi sang ngày sau – bắt buộc vì Silver snapshot (TK, thẻ) là MERGE.
-# MAGIC - Gold lần trước fail gate -> dựng lại ngày đó trước.
+# MAGIC # 02.0 - Daily: Silver mọi ngày chờ, rồi Gold mọi ngày còn nợ (task chính của job hằng ngày)
+# MAGIC - `as_of_date` trống: Silver cho mọi ngày bronze sau watermark (thứ tự ngày tăng dần),
+# MAGIC   rồi Gold (gate + publish) cho mọi ngày Silver đã SUCCESS mà Gold chưa SUCCESS.
+# MAGIC - Không còn xen kẽ từng ngày: Silver giữ snapshot theo ngày (ADR-026).
+# MAGIC - Gold lần trước fail gate / thiếu ngày ở giữa -> tự dựng lại.
 # MAGIC - Notebook `01_silver_transform` / `03_gold/01_gold_build` vẫn dùng được để chạy riêng 1 ngày.
 
 # COMMAND ----------
@@ -16,7 +17,7 @@ dbutils.widgets.text("sla_hour", "9")
 dbutils.widgets.text("daily_from", "")  # "" = tự suy ra
 # múi giờ nghiệp vụ: quyết định "hôm nay" cho ngày dự kiến + hạn SLA
 dbutils.widgets.text("timezone", "Asia/Ho_Chi_Minh")
-# cửa sổ soi file sửa (ngày lùi từ watermark Silver); cũ hơn -> replay tay, xem ADR-023
+# cửa sổ soi file sửa (ngày lùi từ watermark Silver); cũ hơn -> replay tay, xem ADR-026
 dbutils.widgets.text("correction_window_days", "35")
 # smoke test CD: true = không xử lý ngày nào thì FAIL (job xanh phải chứng minh có xử lý)
 dbutils.widgets.text("require_progress", "false")

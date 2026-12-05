@@ -155,7 +155,7 @@ databricks bundle run banking_lakehouse_daily -t dev
 | `sla_hour` | `9` | Giờ (địa phương) mà file của ngày dự kiến phải về; chưa tới hạn → WAITING, quá hạn → FAILED |
 | `timezone` | `${var.timezone}` | Múi giờ nghiệp vụ quyết định "hôm nay" cho ngày dự kiến + SLA (cũng dùng cho lịch job và job giám sát) |
 | `daily_from` | `""` | Ngày bắt đầu lịch hằng ngày; trước đó chỉ đòi snapshot cuối tháng. Trống = tự suy ra |
-| `correction_window_days` | `35` | Soi file sửa trong bao nhiêu ngày lùi từ watermark Silver. Cũ hơn → replay tay (ADR-023) |
+| `correction_window_days` | `35` | Soi file sửa trong bao nhiêu ngày lùi từ watermark Silver. Cũ hơn → replay tay (ADR-026) |
 | `require_progress` | `false` | `true` = không xử lý ngày nào thì FAIL (CD smoke test) |
 | `parallel` | `false` | `true` = bảng Silver cùng tầng FK + 3 nhánh Gold chạy song song (−12% thời gian, xem benchmark) |
 | `force` | `false` | `true` = bỏ qua `skip_gate`, chạy đủ job kể cả khi ngày dự kiến đã publish |
@@ -174,17 +174,26 @@ databricks bundle run banking_lakehouse_daily -t dev
 - `ops.writer_lock`: khoá ghi dùng chung cho daily / backfill / bảo trì / chạy tay
   (`max_concurrent_runs: 1` chỉ chặn trong 1 job). Job thứ 2 dừng với `WriterBusy`.
 
-**Luồng** (task `silver_gold` → `src/lakehouse/pipelines/daily.py`): với từng ngày chờ, chạy Silver
-rồi Gold ngay, sau đó mới sang ngày sau. Bắt buộc xen kẽ vì Silver snapshot (TK, thẻ) là MERGE
-chỉ giữ trạng thái mới nhất: Gold ngày D phải dựng trước khi Silver ngày D+1 ghi đè. Vì vậy:
-- chạy lại Silver ngày cũ hơn watermark → `OutOfOrder`; Gold ngày cũ hơn Silver → `NotReproducible`
-  (chặn trước khi ghi). Sửa ngày cũ = replay, xem `docs/incident_runbook.md` mục 6.
-- Gold ngày D fail gate → lần chạy sau dựng lại Gold ngày D trước khi xử lý ngày mới.
+**Luồng** (task `silver_gold` → `src/lakehouse/pipelines/daily.py`): chạy Silver cho MỌI ngày chờ
+theo thứ tự ngày tăng dần, rồi Gold cho MỌI ngày Silver đã SUCCESS mà Gold chưa SUCCESS. Không
+còn xen kẽ từng ngày: mọi bảng Silver giữ lịch sử theo ngày (snapshot theo ngày, SCD2 hoặc
+insert-only, ADR-026) nên Gold ngày D dựng được từ Silver bất kể Silver đã tiến tới ngày nào.
+Vì vậy:
+- Gold ngày D fail gate / thiếu ở GIỮA các ngày đã publish → lần chạy sau tự dựng lại (trước
+  đây là lỗi `GoldGap`, đã bỏ). Gold cho ngày Silver CHƯA SUCCESS → bị chặn với `ValueError`.
+- chạy lại Silver ngày cũ hơn watermark vẫn → `OutOfOrder` (chặn trước khi ghi): `core_customers`
+  (SCD2) và `ref_branches` / `ref_products` (MERGE theo khoá không có ngày) không ghi được vào
+  quá khứ. Sửa ngày cũ = replay, xem `docs/incident_runbook.md` mục 6.
+- Dựng lại Gold một ngày cũ dùng **`ref_branches` / `ref_products` hiện tại** (dimension tham
+  chiếu SCD1): chi nhánh đã đổi tên sẽ hiện tên mới trong ngày dựng lại. `dim_customer` không bị
+  (SCD2, join as-of).
 
 **Từng ngày**
 1. Silver: mọi bảng chạy DQ + đối soát số dòng và ghi vào `silver_stage` trước; chỉ khi TẤT CẢ
    đạt mới publish vào `silver` (bảng thứ 5 lỗi thì 4 bảng trước vẫn nguyên). Thiếu file của bảng bắt buộc (mọi bảng trừ `ref_branches`, `ref_products`,
-   `ref_targets`) → FAILED, dừng; các ngày sau **không** chạy (SCD2 cần đúng thứ tự).
+   `ref_targets`) → FAILED, dừng; các ngày sau **không** chạy (SCD2 cần đúng thứ tự). Ba bảng
+   snapshot thực thể (`core_accounts`, `card_master`, `ins_policies`) ghi `replaceWhere` theo
+   `as_of_date`: chạy lại cùng ngày thay cả ngày đó, không đụng các ngày khác.
 2. Gold: tính mart dùng để đối soát → ghi `gold_stage` → đối soát (dư nợ Silver–Gold, KPI thẻ,
    tiền gửi deposit_summary) → lệch thì dừng, **bảng Gold mà dashboard đọc không bị đụng tới**;
    đạt thì mới publish: ghi THÊM dòng của batch mới (`batch_id`) vào `gold` (vô hình với người
@@ -199,8 +208,9 @@ chỉ giữ trạng thái mới nhất: Gold ngày D phải dựng trước khi 
 | **Gián đoạn nhiều ngày** | Chạy job như thường, `as_of_date` trống | Xử lý mọi ngày sau watermark |
 | **File về trễ** | Chờ file, chạy lại job | Ngày thiếu file FAILED, watermark đứng yên. Ngày KHÔNG có file nào (kể cả loans) cũng được tính theo lịch nghiệp vụ nên không bị nhảy qua |
 | **Rerun 1 ngày** (cùng dữ liệu) | Job với `as_of_date=<ngày>` | Không đổi kết quả |
-| **Correction** (nguồn gửi lại file sửa của ngày D = ngày mới nhất đã xử lý) | Đặt file mới (tên khác, đủ nội dung cả ngày) vào landing; chạy job như thường | Job tự nhận ra file nạp sau lần Silver SUCCESS → chạy lại Silver rồi Gold ngày D. Chỉ soi trong cửa sổ `correction_window_days` (mặc định 35) ngày lùi từ watermark Silver; cũ hơn → job không thấy, xử lý bằng replay tay (ADR-023). File nạp sau cùng **thay thế toàn bộ** file trước của cùng bảng / nhóm file (`latest_delivery`, log `file_superseded`). `loan_snapshots` + snapshot Gold: ghi đè cả ngày → dòng bị rút cũng biến mất. Bảng snapshot MERGE (`core_accounts`, `card_master`, ...): giá trị sửa được cập nhật, nhưng thực thể bị rút khỏi file sửa **vẫn còn** → cần replay. SCD2 cùng ngày: sửa tại chỗ phiên bản ngày D. Giao dịch (`core_transactions`, insert-only): **không** cập nhật bản đã có – cần quy trình sửa riêng (reversal/adjustment từ nguồn) |
-| **Correction / backfill ngày cũ hơn watermark** | dev/test: `05_backfill reset=true`. prod: dựng catalog song song từ Bronze, kiểm tra, rồi chuyển consumer (`docs/incident_runbook.md`) | Bị chặn (`OutOfOrder`): snapshot MERGE + SCD2 không cho ghi vào quá khứ |
+| **Correction** (nguồn gửi lại file sửa của ngày D = ngày mới nhất đã xử lý) | Đặt file mới (tên khác, đủ nội dung cả ngày) vào landing; chạy job như thường | Job tự nhận ra file nạp sau lần Silver SUCCESS → chạy lại Silver rồi Gold ngày D. Chỉ soi trong cửa sổ `correction_window_days` (mặc định 35) ngày lùi từ watermark Silver; cũ hơn → job không thấy, xử lý bằng replay tay (ADR-026). File nạp sau cùng **thay thế toàn bộ** file trước của cùng bảng / nhóm file (`latest_delivery`, log `file_superseded`). Mọi bảng snapshot theo ngày (`loan_snapshots`, `core_accounts`, `card_master`, `ins_policies`, `card_overdue_source`) + snapshot Gold: ghi đè cả ngày → thực thể bị rút khỏi file sửa cũng biến mất khỏi ngày đó (trước ADR-026 ba bảng giữa vẫn còn và phải replay). Bảng tham chiếu MERGE (`ref_branches`, `ref_products`, ...): giá trị sửa được cập nhật, nhưng dòng bị rút **vẫn còn**. SCD2 cùng ngày: sửa tại chỗ phiên bản ngày D. Giao dịch (`core_transactions`, insert-only): **không** cập nhật bản đã có – cần quy trình sửa riêng (reversal/adjustment từ nguồn) |
+| **Correction / backfill ngày cũ hơn watermark** | dev/test: `05_backfill reset=true`. prod: dựng catalog song song từ Bronze, kiểm tra, rồi chuyển consumer (`docs/incident_runbook.md`) | Bị chặn (`OutOfOrder`): `core_customers` (SCD2) + `ref_branches` / `ref_products` (MERGE) không ghi được vào quá khứ. Ba bảng snapshot thực thể thì ghi lại được (ADR-026) nhưng không chạy riêng được |
+| **Dựng lại Gold 1 ngày cũ** (Silver ngày đó đã SUCCESS, vd Gold fail gate rồi job đã đi qua nhiều ngày) | Job daily như thường, hoặc `03_gold/01_gold_build` với `as_of_date=<ngày>` | Dựng từ snapshot Silver của ĐÚNG ngày đó (ADR-026). Trước đây bị chặn `NotReproducible` / `GoldGap` và phải replay. Lưu ý dimension tham chiếu SCD1 (xem trên) |
 
 **SCD2 (`silver.core_customers`)**: ngữ nghĩa *daily snapshot* – tối đa 1 phiên bản / khách hàng /
 ngày, khoảng `[valid_from, valid_to]` không chồng lấn → as-of join ra đúng 1 dòng, `customer_sk`

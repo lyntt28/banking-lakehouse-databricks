@@ -5,6 +5,16 @@ Dashboard query benchmark: [benchmark.md](benchmark.md).
 Source: `ops.pipeline_runs` (wall time per date and layer) and `ops.task_runs` (time per step),
 2026-11-30. Each column is a full rebuild of Silver + Gold from Bronze, one date at a time.
 
+> ⚠️ **These numbers are stale and have NOT been re-measured since ADR-026.** That change
+> writes `silver.core_accounts`, `card_master` and `ins_policies` as a daily snapshot
+> (`replace_day`) instead of a MERGE of current state, which adds roughly **3 Delta commits per
+> business date** (~38 → ~41) in `silver:publish`, and makes every Gold read of those tables
+> filter on `as_of_date` (cheap once the tables are clustered on it, `admin/maintenance.py` —
+> also not measured). Since the table below shows the per-date cost is dominated by the number
+> of commits, not by volume, expect `silver:publish` and the total per date to be **higher**
+> than shown. Re-measure with the command at the bottom of this page after the one-off replay
+> on a workspace, and replace this box with the new column.
+
 | | Before refactor | After, `parallel=false` | After, `parallel=true` |
 |---|---:|---:|---:|
 | Code | `main` before PR #48 | `6b71a57` | `6b71a57` |

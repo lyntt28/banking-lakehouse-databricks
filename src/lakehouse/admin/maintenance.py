@@ -2,6 +2,8 @@
 
 Chọn cột clustering = cột hay lọc / join nhất trên dashboard và pipeline:
 - fact theo ngày lọc as_of_date + chi nhánh; giao dịch lọc theo ngày + tài khoản.
+- snapshot Silver theo ngày (loan_snapshots, core_accounts, card_master, ins_policies) lọc
+  as_of_date = ngày báo cáo, rồi join theo khóa thực thể.
 - dim_customer join theo customer_id; quarantine ghi đè / tra theo ngày + bảng.
 Liquid clustering thay cho partition + ZORDER: đổi cột được, không lo partition quá nhỏ.
 """
@@ -12,6 +14,10 @@ from lakehouse.control.gold_tables import PUBLISHED_TABLES
 
 CLUSTERING: dict[str, list[str]] = {
     "silver.loan_snapshots": ["as_of_date", "acctnbr"],
+    # snapshot thực thể theo ngày (ADR-026): mọi transform Gold lọc as_of_date = ngày báo cáo
+    "silver.core_accounts": ["as_of_date", "account_id"],
+    "silver.card_master": ["as_of_date", "card_no"],
+    "silver.ins_policies": ["as_of_date", "policy_id"],
     "silver.core_transactions": ["value_date", "account_id"],
     "silver.card_transactions_hist": ["_as_of_date", "card_no"],
     "silver.card_statements_hist": ["stnd_dt", "card_no"],
