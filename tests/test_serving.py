@@ -137,6 +137,42 @@ def test_snapshot_table_switches_whole_table(spark, clean):
     assert {r.br_name for r in spark.table(f"gold_serving.{t}").collect()} == {"A2", "B"}
 
 
+def test_rebuilding_an_older_day_does_not_pull_a_snapshot_table_back(spark, clean):
+    """ADR-026: Gold dựng lại được ngày CŨ -> lần publish mới nhất KHÔNG còn chắc là ngày dữ liệu
+    mới nhất. Bảng snapshot (dim_*, cust_mart_360, ...) phải đọc batch của NGÀY lớn nhất, không
+    phải `published_at` lớn nhất, nếu không dashboard lùi về trạng thái ngày cũ."""
+    t = "dim_branch"
+    schema = "branchnbr string, br_name string"
+    sv.write_batch(spark.createDataFrame([("101", "A")], schema), "", t, "b1")
+    _activate(spark, D1, "b1", "2026-11-01 07:00:00")
+    sv.write_batch(spark.createDataFrame([("101", "A"), ("102", "B")], schema), "", t, "b2")
+    _activate(spark, D2, "b2", "2026-11-02 07:00:00")
+    sv.create_serving_views(spark, "")
+    assert {r.branchnbr for r in spark.table(f"gold_serving.{t}").collect()} == {"101", "102"}
+
+    # dựng lại D1 SAU khi D2 đã publish: publish mới nhất nhưng ngày dữ liệu cũ hơn
+    sv.write_batch(spark.createDataFrame([("101", "A")], schema), "", t, "b3")
+    _activate(spark, D1, "b3", "2026-11-03 07:00:00")
+    assert {r.branchnbr for r in spark.table(f"gold_serving.{t}").collect()} == {"101", "102"}
+
+    # và dọn batch không được xoá batch mà view đang đọc (b2)
+    sv.cleanup_after_activation(spark, "", D1, "b3")
+    assert {r.branchnbr for r in spark.table(f"gold_serving.{t}").collect()} == {"101", "102"}
+
+
+def test_rebuilding_the_newest_day_does_switch_the_snapshot_table(spark, clean):
+    """Mặt còn lại: dựng lại CHÍNH ngày mới nhất thì batch mới phải thắng (cùng ngày -> so
+    `published_at`)."""
+    t = "dim_branch"
+    schema = "branchnbr string, br_name string"
+    sv.write_batch(spark.createDataFrame([("101", "A")], schema), "", t, "b1")
+    _activate(spark, D2, "b1", "2026-11-02 07:00:00")
+    sv.write_batch(spark.createDataFrame([("101", "A2")], schema), "", t, "b2")
+    _activate(spark, D2, "b2", "2026-11-02 09:00:00")
+    sv.create_serving_views(spark, "")
+    assert {r.br_name for r in spark.table(f"gold_serving.{t}").collect()} == {"A2"}
+
+
 def test_upgrade_adds_batch_id_to_existing_table(spark, clean):
     t = "loan_mart_overdue_daily"
     _mart(spark, D1, 5.0).write.format("delta").saveAsTable(f"gold.{t}")  # bảng cũ
