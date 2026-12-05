@@ -21,7 +21,6 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from functools import reduce
 from zoneinfo import ZoneInfo
 
 from pyspark.sql import DataFrame, SparkSession
@@ -29,6 +28,7 @@ from pyspark.sql import functions as F
 
 from lakehouse.common.dates import DEFAULT_TZ
 from lakehouse.common.delta_io import merge_upsert, overwrite, overwrite_date, scd2_upsert
+from lakehouse.common.frames import union_all
 from lakehouse.common.names import fq
 from lakehouse.common.ops_log import StepRecorder, log
 from lakehouse.common.parallel import run_branches
@@ -151,9 +151,8 @@ def bronze_dates(spark: SparkSession, cfg: SilverConfig) -> list[str]:
     ]
     if not names:
         return []
-    dates = reduce(
-        DataFrame.unionByName,
-        [spark.table(cfg.t("bronze", TABLES[n].bronze)).select("_as_of_date") for n in names],
+    dates = union_all(
+        spark.table(cfg.t("bronze", TABLES[n].bronze)).select("_as_of_date") for n in names
     ).distinct()
     return sorted({str(r[0]) for r in dates.collect() if r[0] is not None})
 
@@ -325,7 +324,7 @@ def record_dq(
     if not checked:
         return {}
     tables = [checked[n] for n in ORDER if n in checked]
-    summaries = reduce(DataFrame.unionByName, [tc.summary for tc in tables])
+    summaries = union_all(tc.summary for tc in tables)
     (
         summaries.select(F.lit(run_id).alias("run_id"), F.current_timestamp().alias("run_ts"), "*")
         .write.format("delta")
@@ -333,9 +332,8 @@ def record_dq(
         .saveAsTable(cfg.t("ops", "dq_results"))
     )
 
-    quarantine = reduce(
-        DataFrame.unionByName,
-        [quarantine_records(tc.result.quarantine, tc.name, run_id) for tc in tables],
+    quarantine = union_all(
+        quarantine_records(tc.result.quarantine, tc.name, run_id) for tc in tables
     )
     target = cfg.t("ops", "dq_quarantine")
     overwrite_date(

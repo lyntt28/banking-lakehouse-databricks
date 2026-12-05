@@ -102,6 +102,39 @@ Job daily tự nhận diện file sửa: Bronze có file nạp SAU lần Silver 
 3. Chuyển consumer (view / dashboard `dataset_catalog`) hoặc `DEEP CLONE` từng bảng vào prod
    trong cửa sổ bảo trì. Không drop bảng prod đang phục vụ.
 
+## 7. Task cha chỉ báo `WorkflowException` / "see run output for details"
+
+Task gọi notebook khác (`05_backfill` -> `dbutils.notebook.run("../02_silver/00_daily_silver_gold")`)
+thì lỗi trên task cha CHỈ là lớp bọc, không có nguyên nhân:
+```
+Py4JJavaError ... com.databricks.WorkflowException:
+com.databricks.NotebookExecutionException: FAILED: Workload failed, see run output for details
+```
+Lỗi thật nằm ở **run của notebook con**, là một run riêng kiểu `WORKFLOW_RUN` (không có trong
+`tasks[]` của run cha). Cách lấy:
+```bash
+# 1. thời điểm chạy của task cha (start_time / end_time, epoch ms)
+databricks api get "/api/2.1/jobs/runs/get?run_id=<run_id_cha>&include_history=true"
+# 2. run con = WORKFLOW_RUN nằm trong khoảng đó (mỗi lần retry của task cha có 1 run con riêng)
+databricks api get "/api/2.2/jobs/runs/list?limit=25&run_type=WORKFLOW_RUN\
+&start_time_from=<start_ms>&start_time_to=<end_ms>"
+# 3. lỗi thật + traceback
+databricks api get "/api/2.1/jobs/runs/get-output?run_id=<run_id_con>"   # xem error, error_trace
+```
+Trên UI: trang run cha -> task -> output có link "Notebook job #<id>" dẫn tới run con.
+
+**Đừng kết luận nguyên nhân từ lỗi của task cha** (vd đoán là bước drop của `reset=true` hay
+`WriterBusy`): sự cố 2026-12-02 (`rebuild_bronze_silver_gold`, task `backfill_reset`) có lỗi thật
+là `PySparkAttributeError: [JVM_ATTRIBUTE_NOT_SUPPORTED] ... '_jdf' ... not supported on
+serverless compute` ở `silver.record_dq` — bug code, không liên quan gì tới drop hay khoá ghi.
+
+### `JVM_ATTRIBUTE_NOT_SUPPORTED` (`_jdf` / `_jseq` / `_jmap` / `_jcols`)
+Trên serverless, df là `pyspark.sql.connect.dataframe.DataFrame`, không kế thừa lớp classic.
+Lấy hàm chưa bind của lớp classic (`reduce(DataFrame.unionByName, dfs)`) rồi gọi với df connect
+-> thân hàm classic chạy -> `self._jdf` -> lỗi này. Test local dùng Spark classic nên CI vẫn
+xanh. Sửa: gọi method qua chính object (bound), nối nhiều DataFrame dùng
+`lakehouse.common.frames.union_all`; `tests/test_serverless_compat.py` chặn cách viết cũ.
+
 ## Sau sự cố
 - Ghi lại: ngày, run_id, nguyên nhân, thời gian khắc phục.
 - Thêm regression test (`tests/integration/test_pipeline_scenarios.py` có mẫu kịch bản lỗi).
