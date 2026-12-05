@@ -152,7 +152,7 @@ def bronze_dates(spark: SparkSession, cfg: SilverConfig) -> list[str]:
     if not names:
         return []
     dates = reduce(
-        DataFrame.unionByName,
+        lambda left, right: left.unionByName(right),
         [spark.table(cfg.t("bronze", TABLES[n].bronze)).select("_as_of_date") for n in names],
     ).distinct()
     return sorted({str(r[0]) for r in dates.collect() if r[0] is not None})
@@ -325,7 +325,7 @@ def record_dq(
     if not checked:
         return {}
     tables = [checked[n] for n in ORDER if n in checked]
-    summaries = reduce(DataFrame.unionByName, [tc.summary for tc in tables])
+    summaries = reduce(lambda left, right: left.unionByName(right), [tc.summary for tc in tables])
     (
         summaries.select(F.lit(run_id).alias("run_id"), F.current_timestamp().alias("run_ts"), "*")
         .write.format("delta")
@@ -334,7 +334,7 @@ def record_dq(
     )
 
     quarantine = reduce(
-        DataFrame.unionByName,
+        lambda left, right: left.unionByName(right),
         [quarantine_records(tc.result.quarantine, tc.name, run_id) for tc in tables],
     )
     target = cfg.t("ops", "dq_quarantine")
