@@ -4,11 +4,13 @@ Tầng dưới không được import tầng trên: thêm import sai hướng ->
 không phải đợi reviewer phát hiện."""
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
 
-SRC = Path(__file__).resolve().parents[1] / "src" / "lakehouse"
+ROOT = Path(__file__).resolve().parents[1]
+SRC = ROOT / "src" / "lakehouse"
 
 # tầng -> các tầng được phép import (ngoài chính nó)
 ALLOWED = {
@@ -55,3 +57,31 @@ def test_layer_dependencies(path):
 def test_every_layer_is_declared():
     layers = {_layer(p) for p in MODULES}
     assert layers <= set(ALLOWED), f"tầng chưa khai báo trong ALLOWED: {layers - set(ALLOWED)}"
+
+
+# ---------------------------------------------------------------- version ghim ở hai nơi
+REQUIREMENTS = ROOT / "requirements-dev.txt"
+ML_NOTEBOOK = ROOT / "src" / "04_ml" / "01_insurance_cross_sell.py"
+
+
+def _pinned(text: str, package: str) -> str | None:
+    found = re.search(rf"{re.escape(package)}==([0-9][^\s\"']*)", text)
+    return found.group(1) if found else None
+
+
+def test_sklearn_pinned_to_the_same_version_in_both_places():
+    """scikit-learn bị ghim ở HAI nơi và phải khớp nhau.
+
+    `requirements-dev.txt` dùng cho test local + CI; dòng `%pip install` của notebook ML là thứ
+    thực sự chạy trên Databricks. Dependabot chỉ nhìn thấy file thứ nhất, nên nếu nâng mình nó
+    thì local và Databricks huấn luyện bằng hai phiên bản khác nhau **mà CI vẫn xanh** - đúng
+    kiểu sai lệch không ai phát hiện. Test này biến nó thành đỏ ngay.
+    """
+    in_requirements = _pinned(REQUIREMENTS.read_text(), "scikit-learn")
+    in_notebook = _pinned(ML_NOTEBOOK.read_text(), "scikit-learn")
+    assert in_requirements, "không tìm thấy pin scikit-learn trong requirements-dev.txt"
+    assert in_notebook, "không tìm thấy pin scikit-learn trong notebook ML"
+    assert in_requirements == in_notebook, (
+        f"scikit-learn lệch: requirements-dev.txt={in_requirements}, "
+        f"src/04_ml/01_insurance_cross_sell.py={in_notebook}. Nâng CẢ HAI trong cùng một PR."
+    )
