@@ -1,5 +1,10 @@
 # Dashboard query benchmark
 
+> **Stale as of 2026-12-05.** These numbers were measured on the `bank_dev` build of
+> 2026-11-28 (42 business dates, generator `scale=1.0`). `bank_dev` was rebuilt from scratch on
+> 2026-12-04 at `scale=0.3` with 52 business dates, so the data measured below no longer exists
+> and the benchmark has not been re-run. See [benchmark_etl.md](benchmark_etl.md).
+
 Warehouse `53685e6f148121ba`, catalog `bank_dev`, report_date 2026-11-28, 2 runs per dataset, params {'branch': 'all', 'customer_type': 'consumer', 'region': 'all', 'product': 'all', 'currency': 'all', 'nationality': 'all'}. Measured 2026-11-28 11:25 UTC.
 
 ### Before refactor (2c7c15e)
