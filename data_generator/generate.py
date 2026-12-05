@@ -61,6 +61,12 @@ class Sizes:
 # Tăng trưởng số thẻ mỗi tháng theo đúng tỷ lệ mở / đóng của cards.evolve_cards
 # (mở 0,15% - đóng 0,05% mỗi ngày, 30 ngày). Dùng để chiếu chỉ tiêu của các năm sau.
 CARD_MONTH_GROWTH = (1 + 0.0015 - 0.0005) ** 30
+# TK tiền gửi mở mới: tính theo THÁNG rồi chia cho số ngày mốc đại diện (span), để 22 mốc cuối
+# tháng lịch sử và 30 ngày thật cùng một nhịp. Trước đây là `accounts // 100` cho MỖI ngày
+# (~30% số TK / tháng) -> số dư tăng gấp mấy lần một năm, gauge "% chỉ tiêu tăng trưởng" vọt
+# lên hơn 1.000% so với chỉ tiêu 8%/năm.
+ACCOUNTS_OPENED_PER_MONTH = 0.004  # 0,4% số TK mỗi tháng (~5%/năm)
+NEW_CUSTOMER_SHARE = 0.6  # 60% TK mở mới thuộc về KH MỚI -> "Retail Customers" mới tăng
 # Tỷ lệ sử dụng hạn mức đặt làm chỉ tiêu dư nợ thẻ (cards.gen_card_transactions đẩy dư nợ
 # lên sát hạn mức, thực tế quanh 0,76).
 CARD_UTILIZATION = 0.75
@@ -213,15 +219,21 @@ def generate(
             cd.evolve_insurance(rnd, policies, customers, cards, as_of)
             # TK mở mới trong kỳ: danh sách RIÊNG + rnd riêng (cả lúc mở lẫn lúc snapshot),
             # nên chuỗi ngẫu nhiên của mọi dữ liệu khác (thẻ, giao dịch...) giữ nguyên
+            # mốc cuối tháng mở TK của CẢ THÁNG, ngày thường mở phần của 1 ngày
+            n_open = max(1, round(sizes.accounts * ACCOUNTS_OPENED_PER_MONTH * span / 30))
+            fresh = core.add_new_customers(
+                random.Random(f"{seed}-newcust-{as_of}"),
+                customers,
+                round(n_open * NEW_CUSTOMER_SHARE),
+                as_of,
+            )
             core.open_new_accounts(
                 random.Random(f"{seed}-{as_of}"),
                 new_accounts,
                 customers,
                 as_of,
-                # mốc cuối tháng: mở TK của CẢ THÁNG, không phải 1 ngày - nếu không thì các
-                # tháng lịch sử gần như không tăng số dư, còn tháng có đủ ngày thật nhảy vọt
-                # (gauge "% chỉ tiêu tăng trưởng" vọt lên vài trăm %).
-                max(1, sizes.accounts // 100) * span,
+                n_open,
+                fresh,
             )
 
         add(
@@ -233,7 +245,7 @@ def generate(
             "customers",
             write_csv(path("customers", "customers.csv"), core.HEADERS["customers"], cust_rows),
         )
-        acc_rows, acc_failed = core.snap_accounts(rnd, accounts)
+        acc_rows, acc_failed = core.snap_accounts(rnd, accounts, span)
         if new_accounts:
             new_rows, new_failed = core.snap_accounts(
                 random.Random(f"{seed}-snap-{as_of}"), new_accounts
@@ -283,7 +295,7 @@ def generate(
             "card_transactions",
             write_jsonl(path("card_transactions", "card_transactions.json"), ctx),
         )
-        stm = cd.snap_card_statements(rnd, cards, as_of)
+        stm = cd.snap_card_statements(rnd, cards, as_of, span)
         add(
             "card_statements",
             write_csv(

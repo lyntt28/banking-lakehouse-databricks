@@ -131,7 +131,9 @@ def product_rows() -> list[list]:
 
 
 # ---------- khách hàng ----------
-def base_customers(rnd: random.Random, n: int, as_of: date) -> list[dict]:
+def base_customers(rnd: random.Random, n: int, as_of: date, first: int = 1_000_000) -> list[dict]:
+    """n khách hàng, customer_id chạy từ `first`. `first` khác mặc định: khách mở mới sau
+    ngày đầu (xem add_new_customers), dải id riêng để không đụng dải gốc."""
     out = []
     for i in range(n):
         org = rnd.random() < 0.10  # 10% KH tổ chức
@@ -140,7 +142,7 @@ def base_customers(rnd: random.Random, n: int, as_of: date) -> list[dict]:
         income = round(rnd.lognormvariate(16.6 if seg == "MASS" else 17.6, 0.6), -5)
         out.append(
             {
-                "customer_id": str(1_000_000 + i),
+                "customer_id": str(first + i),
                 "cust_type": "TC" if org else "CN",
                 "full_name": (
                     f"{rnd.choice(DN)} {rnd.choice(LV)} {rnd.choice(TEN)} {rnd.choice(TEN)}"
@@ -151,7 +153,7 @@ def base_customers(rnd: random.Random, n: int, as_of: date) -> list[dict]:
                 "dob": as_of - timedelta(days=rnd.randint(20 * 365, 70 * 365)),
                 "gender": rnd.choice("MF"),
                 "phone": "09" + "".join(rnd.choices("0123456789", k=8)),
-                "email": f"user{i}@example.com",
+                "email": f"user{first + i}@example.com",
                 "address": f"{rnd.randint(1, 999)} DUONG SO {rnd.randint(1, 50)}",
                 "province": br[4],
                 "branchnbr": br[0],
@@ -177,6 +179,27 @@ def evolve_customers(rnd: random.Random, customers: list[dict], rate: float = 0.
                 c["phone"] = "09" + "".join(rnd.choices("0123456789", k=8))
             changed += 1
     return changed
+
+
+NEW_CUSTOMER_ID_BASE = 1_500_000  # KH mở mới sau ngày đầu (dải gốc bắt đầu từ 1.000.000)
+
+
+def add_new_customers(
+    rnd: random.Random, customers: list[dict], n: int, as_of: date
+) -> list[dict]:
+    """Thêm n khách hàng mới vào kỳ as_of và trả về danh sách đó.
+
+    Không có hàm này thì tập khách đứng yên suốt bộ dữ liệu: mọi KH đều đã có TK tiền gửi từ
+    ngày đầu nên "Retail Customers" phẳng tuyệt đối (vs Last Month / Last Year luôn bằng 0).
+    """
+    if n <= 0:
+        return []
+    start = sum(1 for c in customers if int(c["customer_id"]) >= NEW_CUSTOMER_ID_BASE)
+    out = base_customers(rnd, n, as_of, first=NEW_CUSTOMER_ID_BASE + start)
+    for c in out:
+        c["open_date"] = as_of
+    customers.extend(out)
+    return out
 
 
 FOREIGN = ["KR", "JP", "CN", "US", "SG"]
@@ -243,7 +266,8 @@ def base_deposit_accounts(
 ) -> list[dict]:
     out = []
     for i in range(n):
-        c = rnd.choice(customers)
+        # khách mới của kỳ nhận TK trước, phần còn lại rơi vào khách sẵn có
+        c = for_customers[k] if for_customers and k < len(for_customers) else rnd.choice(customers)
         st = rnd.choices(["ACTIVE", "CLOSED", "DORMANT"], [85, 8, 7])[0]
         od = as_of - timedelta(days=rnd.randint(1, 3000))
         prod = rnd.choices(DEPOSIT_PRODUCTS, [35, 20, 15, 30])[0]
@@ -281,7 +305,12 @@ NEW_ACCOUNT_MIX = [
 
 
 def open_new_accounts(
-    rnd: random.Random, accounts: list[dict], customers: list[dict], as_of: date, n: int
+    rnd: random.Random,
+    accounts: list[dict],
+    customers: list[dict],
+    as_of: date,
+    n: int,
+    for_customers: list[dict] | None = None,
 ) -> list[dict]:
     """Mở thêm n TK tiền gửi trong ngày as_of (ngân hàng thật mở TK mới mỗi ngày).
 
@@ -293,7 +322,8 @@ def open_new_accounts(
     out = []
     for k in range(n):
         i = start + k
-        c = rnd.choice(customers)
+        # khách mới của kỳ nhận TK trước, phần còn lại rơi vào khách sẵn có
+        c = for_customers[k] if for_customers and k < len(for_customers) else rnd.choice(customers)
         prod = rnd.choices([p for p, _ in NEW_ACCOUNT_MIX], [w for _, w in NEW_ACCOUNT_MIX])[0]
         cur = rnd.choices(["VND", "USD"], [95, 5])[0]
         bal = round(rnd.lognormvariate(16, 1.5), -3)
@@ -336,12 +366,26 @@ def _derive_deposit_terms(a: dict, i: int) -> None:
         a["tenor_months"] = 0
 
 
-def snap_accounts(rnd: random.Random, accounts: list[dict]) -> tuple[list[list], set[str]]:
-    """Trả về (rows, account_id bị lỗi FAIL) - FAIL sẽ vào quarantine, không vào Gold."""
+# Trôi số dư tiền gửi MỖI NGÀY: bình quân ~ +0,021%/ngày ~ +8%/năm, đúng bằng chỉ tiêu
+# DEPOSIT_GROWTH_* (xem generate.py). Trước đây là uniform(0.98, 1.025) - bình quân +0,25%
+# MỖI LẦN chụp, tức +7,8%/tháng trong 30 ngày thật nhưng chỉ +0,25%/tháng ở mốc cuối tháng.
+DAILY_BALANCE_DRIFT = (0.998411, 1.002011)
+
+
+def snap_accounts(
+    rnd: random.Random, accounts: list[dict], span: int = 1
+) -> tuple[list[list], set[str]]:
+    """Trả về (rows, account_id bị lỗi FAIL) - FAIL sẽ vào quarantine, không vào Gold.
+
+    span > 1 (mốc cuối tháng đại diện CẢ THÁNG): số dư trôi đủ `span` ngày.
+    """
     rows, failed = [], set()
     for i, a in enumerate(accounts):
         if a["product_type"] != "LOAN" and a["balance"]:
-            a["balance"] = round(a["balance"] * rnd.uniform(0.98, 1.025), 2)
+            drift = 1.0
+            for _day in range(max(1, span)):
+                drift *= rnd.uniform(*DAILY_BALANCE_DRIFT)
+            a["balance"] = round(a["balance"] * drift, 2)
         r = [
             a["account_id"],
             a["customer_id"],
@@ -385,7 +429,8 @@ def base_loans(
     """Mỗi khoản vay có 1 tài khoản LOAN trong accounts (acctnbr = account_id)."""
     loans, loan_accounts = [], []
     for i in range(n):
-        c = rnd.choice(customers)
+        # khách mới của kỳ nhận TK trước, phần còn lại rơi vào khách sẵn có
+        c = for_customers[k] if for_customers and k < len(for_customers) else rnd.choice(customers)
         pr = rnd.choice([p for p in LOAN_PRODUCTS if p[5] == c["cust_type"]])
         start = as_of - timedelta(days=rnd.randint(30, 2500))
         dur = pr[6]

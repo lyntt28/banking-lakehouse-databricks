@@ -222,18 +222,27 @@ def gen_card_transactions(
     return out, clean
 
 
-def snap_card_statements(rnd: random.Random, cards: list[dict], as_of: date) -> list[list]:
+def snap_card_statements(
+    rnd: random.Random, cards: list[dict], as_of: date, span: int = 1
+) -> list[list]:
+    """span > 1 (mốc cuối tháng đại diện CẢ THÁNG): trả nợ / DPD chạy đủ `span` ngày.
+
+    Chi tiêu đã nhân theo span (gen_card_transactions); nếu phần trả nợ vẫn chỉ chạy 1 lần thì
+    mốc cuối tháng có cả tháng chi tiêu nhưng 1 ngày trả nợ -> dư nợ thẻ bị thổi lên, rồi rơi
+    ~30% khi sang 30 ngày thật (biểu đồ Balance gãy ở tháng cuối).
+    """
     rows = []
     for c in cards:
         if c["status"] != "ACTIVE":
             continue
-        # cuối ngày: KH trả bớt nợ, DPD thay đổi
-        if not c["revolver"] and rnd.random() < 0.05:
-            c["balance"] = 0.0
-        if c["dpd"] > 0:
-            c["dpd"] = 0 if (c["dpd"] < 30 and rnd.random() < 0.2) else c["dpd"] + 1
-        elif c["revolver"] and c["balance"] > 0 and rnd.random() < 0.002:
-            c["dpd"] = 1
+        # cuối mỗi ngày: KH trả bớt nợ, DPD thay đổi
+        for _day in range(max(1, span)):
+            if not c["revolver"] and rnd.random() < 0.05:
+                c["balance"] = 0.0
+            if c["dpd"] > 0:
+                c["dpd"] = 0 if (c["dpd"] < 30 and rnd.random() < 0.2) else c["dpd"] + 1
+            elif c["revolver"] and c["balance"] > 0 and rnd.random() < 0.002:
+                c["dpd"] = 1
         bal = c["balance"] = round(c["balance"], 0)
         rev = bal if c["revolver"] else 0.0
         r = [
