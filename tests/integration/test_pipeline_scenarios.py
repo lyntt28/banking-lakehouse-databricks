@@ -337,18 +337,22 @@ def test_3b_failure_midway_leaves_silver_untouched_then_rerun_recovers(
 
 
 def test_3c_failure_midway_through_silver_publish_is_rolled_back(spark, published, monkeypatch):
-    """Lỗi hạ tầng khi MERGE bảng Silver thứ N: bảng 1..N-1 đã ghi phải được RESTORE."""
+    """Lỗi hạ tầng khi ghi bảng Silver thứ N: bảng 1..N-1 đã ghi phải được RESTORE.
+
+    `card_master` là bảng thứ 9 trong ORDER (8 bảng trước đã ghi xong) và từ ADR-026 nó ghi
+    bằng `overwrite_date` (replace_day), không còn `merge_upsert` - nên chèn lỗi vào đúng
+    đường ghi đó, nếu không lỗi giả lập không bao giờ nổ và test xanh một cách vô nghĩa."""
     import lakehouse.pipelines.silver as ps
     from lakehouse.pipelines.silver import SilverConfig, run
 
-    real = ps.merge_upsert
+    real = ps.overwrite_date
 
     def boom(df, target, *a, **k):
-        if target.endswith("card_master"):  # các bảng trước đã MERGE xong
+        if target.endswith("card_master"):
             raise OSError("storage timeout (giả lập)")
         return real(df, target, *a, **k)
 
-    monkeypatch.setattr(ps, "merge_upsert", boom)
+    monkeypatch.setattr(ps, "overwrite_date", boom)
     with pytest.raises(OSError):
         run(spark, SilverConfig(catalog="", as_of_date=D2))
     assert _silver_fingerprint(spark) == published["silver_ok"]
@@ -358,7 +362,7 @@ def test_3c_failure_midway_through_silver_publish_is_rolled_back(spark, publishe
     ).first()
     assert last.status == "FAILED" and "rollback" in last.message
 
-    monkeypatch.setattr(ps, "merge_upsert", real)
+    monkeypatch.setattr(ps, "overwrite_date", real)
     run(spark, SilverConfig(catalog="", as_of_date=D2))  # hạ tầng ổn -> chạy lại
     assert _silver_fingerprint(spark) == published["silver_ok"]
     _assert_integrity(spark)

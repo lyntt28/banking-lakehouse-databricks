@@ -266,6 +266,67 @@ def test_correction_waiting_does_not_build_gold(monkeypatch):
     assert calls == [("silver", "2026-11-03")]  # không có ("gold", ...)
 
 
+def test_silver_failure_on_a_later_day_still_builds_gold_for_the_earlier_ones(monkeypatch):
+    """Regression (bỏ vòng lặp xen kẽ): Silver ngày D1 xong, ngày D2 lỗi (thiếu file / DQ /
+    hạ tầng) -> Gold D1 vẫn phải dựng trong LẦN CHẠY NÀY rồi mới raise.
+
+    Vòng lặp xen kẽ cũ dựng Gold ngay sau mỗi ngày Silver, nên một ngày đã qua đủ 2 gate
+    không bao giờ phải chờ lần chạy sau. "Silver hết rồi mới Gold" làm mất tính chất đó nếu
+    không bắt lỗi."""
+    from lakehouse.pipelines.silver import SilverConfig, SourceFilesMissing
+
+    daily, calls = _daily_with_state(
+        monkeypatch,
+        silver_wm=None,
+        corrections=[],
+        gold_missing=["2026-11-01"],
+        plan=["2026-11-01", "2026-11-02"],
+    )
+
+    def silver_run(spark, cfg):
+        calls.append(("silver", cfg.as_of_date))
+        if cfg.as_of_date == "2026-11-02":
+            raise SourceFilesMissing("thiếu file nguồn (giả lập)")
+        return [cfg.as_of_date]
+
+    monkeypatch.setattr(daily.silver, "run", silver_run)
+    with pytest.raises(SourceFilesMissing):
+        daily._run(None, SilverConfig(catalog="c"))
+    assert calls == [
+        ("silver", "2026-11-01"),
+        ("silver", "2026-11-02"),
+        ("gold", "2026-11-01"),
+    ]
+
+
+def test_gold_catchup_error_does_not_mask_the_silver_failure(monkeypatch):
+    """Lỗi khi dựng Gold bù ở nhánh lỗi chỉ được ghi log: người vận hành phải thấy lỗi Silver
+    gốc (thiếu file), không phải lỗi phát sinh lúc dựng bù."""
+    from lakehouse.pipelines.silver import SilverConfig, SourceFilesMissing
+
+    daily, calls = _daily_with_state(
+        monkeypatch,
+        silver_wm=None,
+        corrections=[],
+        gold_missing=["2026-11-01"],
+        plan=["2026-11-01", "2026-11-02"],
+    )
+
+    def silver_run(spark, cfg):
+        calls.append(("silver", cfg.as_of_date))
+        if cfg.as_of_date == "2026-11-02":
+            raise SourceFilesMissing("thiếu file nguồn (giả lập)")
+        return [cfg.as_of_date]
+
+    def gold_boom(spark, cfg, day=""):
+        raise OSError("storage timeout (giả lập)")
+
+    monkeypatch.setattr(daily.silver, "run", silver_run)
+    monkeypatch.setattr(daily, "_gold", gold_boom)
+    with pytest.raises(SourceFilesMissing):  # KHÔNG phải OSError
+        daily._run(None, SilverConfig(catalog="c"))
+
+
 def test_silver_waiting_still_builds_gold_for_days_already_done(monkeypatch):
     """Ngày mới chưa có file (WAITING) không được chặn Gold của các ngày Silver đã xong."""
     from lakehouse.pipelines.silver import SilverConfig

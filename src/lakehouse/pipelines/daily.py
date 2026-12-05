@@ -15,6 +15,8 @@ Mỗi lần chạy (`_run`), theo thứ tự:
     3. silver     - từng ngày theo thứ tự; WAITING (file chưa về) -> dừng ở ngày đó
     4. gold       - MỌI ngày Silver SUCCESS mà Gold chưa SUCCESS, kể cả ngày thiếu nằm GIỮA
                     các ngày đã publish (trước đây là lỗi `GoldGap`)
+Bước 4 chạy cả khi bước 3 lỗi ở một ngày SAU: ngày đã qua đủ 2 gate thì Gold của nó vẫn được
+dựng trong lần chạy này, rồi lỗi Silver mới được raise.
 """
 
 from __future__ import annotations
@@ -197,6 +199,19 @@ def _silver_days(spark: SparkSession, cfg: silver.SilverConfig) -> tuple[list[st
     return days, None
 
 
+def _gold_phase(
+    spark: SparkSession, cfg: silver.SilverConfig, reran: list[str], correction: str | None
+) -> list[str]:
+    """Gold của lần chạy: ngày sửa trước (Gold của nó đã SUCCESS nên KHÔNG nằm trong
+    `gold_missing_days` -> phải ép dựng lại, nếu không bản sửa không bao giờ tới dashboard),
+    rồi mọi ngày Silver đã xong mà Gold còn nợ."""
+    done: list[str] = []
+    if correction and correction in reran:
+        done += _gold(spark, cfg, correction)
+    done += [d for d in _gold(spark, cfg) if d not in done]
+    return done
+
+
 def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
     """Trả về MỌI ngày đã dựng xong Gold trong lần chạy này (ngày sửa, ngày Gold còn nợ và
     các ngày mới). Smoke test dựa vào danh sách này để biết job có làm gì."""
@@ -209,18 +224,30 @@ def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
 
     days, correction = _silver_days(spark, cfg)
     log("daily_pending", catalog=cfg.catalog, days=days)
-    reran = []
-    for d in days:
-        if not silver.run(spark, replace(cfg, as_of_date=d)):
-            # WAITING: file chưa về, chưa tới hạn SLA -> dừng ở ngày đó; Gold vẫn dựng cho các
-            # ngày Silver đã xong, lần chạy sau làm tiếp. Ngày sửa chưa chạy lại được Silver ->
-            # không ép dựng lại Gold của nó (không publish lại từ Silver chưa sửa).
-            log("daily_silver_waiting", catalog=cfg.catalog, as_of_date=d)
-            break
-        reran.append(d)
-
-    done: list[str] = []
-    if correction and correction in reran:
-        done += _gold(spark, cfg, correction)  # Gold ngày sửa đã SUCCESS -> ép dựng lại
-    done += [d for d in _gold(spark, cfg) if d not in done]
-    return done
+    reran: list[str] = []
+    try:
+        for d in days:
+            if not silver.run(spark, replace(cfg, as_of_date=d)):
+                # WAITING: file chưa về, chưa tới hạn SLA -> dừng ở ngày đó; Gold vẫn dựng cho
+                # các ngày Silver đã xong, lần chạy sau làm tiếp. Ngày sửa chưa chạy lại được
+                # Silver -> không ép dựng lại Gold của nó (không publish từ Silver chưa sửa).
+                log("daily_silver_waiting", catalog=cfg.catalog, as_of_date=d)
+                break
+            reran.append(d)
+    except Exception:
+        # Silver của ngày SAU lỗi (thiếu file, DQ, hạ tầng): Gold của các ngày Silver ĐÃ xong
+        # vẫn phải dựng trong lần chạy này - vòng lặp xen kẽ cũ dựng Gold ngay sau mỗi ngày,
+        # và một ngày đã qua đủ 2 gate thì không có lý do gì để dashboard phải chờ lần chạy
+        # sau. Lỗi khi dựng bù chỉ ghi log, KHÔNG che lỗi Silver gốc (lần chạy sau bù tiếp,
+        # xem `gold_missing_days`).
+        if reran:
+            try:
+                _gold_phase(spark, cfg, reran, correction)
+            except Exception as e:  # noqa: BLE001
+                log(
+                    "daily_gold_catchup_failed",
+                    catalog=cfg.catalog,
+                    error=f"{type(e).__name__}: {e}"[:500],
+                )
+        raise
+    return _gold_phase(spark, cfg, reran, correction)
