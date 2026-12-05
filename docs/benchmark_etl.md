@@ -21,6 +21,12 @@ ad-hoc 3-task job, **not** the 6-task daily job:
 
 `parallel` was not passed, so the notebook default `parallel=false` applied.
 
+These ad-hoc jobs run notebooks from the workspace, not from this repo:
+`src/00_setup/02_generate_sample_data.py` on `main` has no `scale` widget and never passes `sizes`
+to `data_generator.generate()`, yet the generator run above passed `scale=0.3` and the row counts
+confirm it took effect. The landing data behind every number here was produced by a generator
+driver that is **not in this repo**.
+
 **Per date, per layer** (`ops.pipeline_runs`, 52 dates, all `SUCCESS`):
 
 | Layer | Dates | avg s | p50 s | min s | max s |
@@ -78,6 +84,36 @@ quarantined in total.
 The deposit-account count is cumulative: the generator's seed is 9 000 accounts at
 `scale=0.3`, and the daily account file grows from 12 663 rows on 2025-01-31 to 73 083 on
 2026-11-30 as accounts are opened over the 22 months of history.
+
+## Daily job with no new business date — measured 2026-12-05
+
+Three runs of the deployed daily job (`banking_lakehouse_daily`, job `556028396972216`) on
+2026-12-05 at 00:44, 00:48 and 00:59 UTC, each **3.1–3.2 min** end to end, all `SUCCESS`. The
+watermark was already at 2026-11-30 and `bank_dev` has no landing data after it, so `silver_gold`
+found nothing pending and every task ran against an unchanged catalog:
+
+| Task | Duration |
+|---|---:|
+| `skip_gate` | 13–16 s |
+| `setup` | 11–13 s |
+| `bronze` (Auto Loader, no new file) | 62–69 s |
+| `silver_gold` (nothing pending) | 23–24 s |
+| `dashboard_views` | 19–20 s |
+| `governance` (dry-run) | 12–13 s |
+| `table_docs` | 37–39 s |
+| **Total** | **3.1–3.2 min** |
+
+Two things this is *not*:
+
+- It is **not** the ADR-021 skip path. `skip_gate` only computes an expected date when
+  `expected_lag_days` is set, and it is unset on dev, so `has_work` was `true` and nothing was
+  excluded. The skip path has unit tests (`tests/test_skip_gate.py`) and no Databricks measurement.
+- It is **not** a 1-new-date run. Adding 5.7 min of `silver_gold` to the 3.2 min above gives a
+  **rough ~9 min** estimate for a daily run that does process one date, but `bronze` would also be
+  slower (it would have files to read), so treat it as a floor, not a measurement.
+
+The `table_docs` task in these runs is also what restored the table and column comments that the
+2026-12-04 rebuild had dropped with its `reset=true`.
 
 ## Not re-measured after the 2026-12-04 rebuild
 
