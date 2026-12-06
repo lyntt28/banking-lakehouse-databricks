@@ -216,8 +216,10 @@ first task so the four extra morning runs that exist only to wait for files stop
 the expected date is published (ADR-021); only prod on a schedule; weekly `OPTIMIZE` / `VACUUM`;
 at most two Gold batches kept per republished date.
 
-**What is not known.** Nothing larger than ~20k customers / ~150k transactions per date has been
-run, so this repo makes no claim about how the cost curve behaves at a larger volume. The
+**What is not known.** Nothing larger than ~20k customers / ~150k transactions per date has ever
+been run (that was the `bank_dev` build of 2026-11-30, generator `scale=1.0`; the current build is
+`scale=0.3` — ~6k customers, ~29k core transactions per date), so this repo makes no claim about
+how the cost curve behaves at a larger volume. The
 [README status table](../README.md#status-honest) marks measured numbers as measured and everything
 else as code-only.
 
