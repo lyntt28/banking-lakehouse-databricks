@@ -30,16 +30,18 @@ file. It is older than `main` in the pipeline and newer in the generator:
 
 | Deployed file | vs `main` |
 |---|---|
-| `lakehouse/pipelines/daily.py` (29 lines), `pipelines/silver.py` (59), `control/serving.py` (6) | **older** — deployed `find_corrections` still collects every distinct `_as_of_date` in `bronze.loans`, the unbounded version that ADR-023 replaced |
+| `lakehouse/pipelines/daily.py` (29 lines), `pipelines/silver.py` (59), `control/serving.py` (6) | **older** — the deploy came from branch `claude/zealous-carson-ji9ud1`, which forked before PR #52, so `find_corrections` still collects every distinct `_as_of_date` in `bronze.loans` (identified in PR #74) |
 | `src/02_silver/00_daily_silver_gold.py` | **older** — no `timezone` / `correction_window_days` widget, so the job parameters of those names are passed but never read |
 | `src/00_setup/05_backfill.py` | differs — deployed passes `timeout 0` to `dbutils.notebook.run`; not in `main` |
 | `src/00_setup/02_generate_sample_data.py` | **newer** — `scale` widget + `sizes`, absent from `main` |
-| `data_generator/generate.py` (84 lines), `core.py` (82) | **newer** — uncommitted "calibrated" generator work |
+| `data_generator/generate.py` (84 lines), `core.py` (82) | **newer** — the "calibrated" generator, committed on `claude/zealous-carson-ji9ud1` (no open PR, 40 commits behind `main`). The deployed copy is a further iteration: `core.py` differs from that branch by 53 lines, so part of it is on the workspace only |
 | `lakehouse/pipelines/gold.py`, `gold_steps.py`, `transforms/silver.py` | identical |
 
 So the `gold:*` step times come from code identical to `main`; the `silver:*` times and the
-correction scan do not. And `scale=0.3` was only possible because of the uncommitted generator
-change — on `main` that parameter does not exist.
+correction scan do not. The unbounded scan is not a material distortion of the 15.4 min, though:
+PR #74 measured `find_corrections` at ~2.9 s median whether bounded to 35 days, 0 days or the
+whole history (`docs/verify_pr52.md`). And `scale=0.3` was only possible because of the generator
+change, which is committed on `claude/zealous-carson-ji9ud1` but not on `main`.
 
 ## Per business date, backfill (52 dates, `parallel=false`)
 

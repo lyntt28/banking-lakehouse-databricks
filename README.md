@@ -70,9 +70,9 @@ Silver table check is 3.8–8.6 s. Step by step in [docs/benchmark_etl.md](docs/
 >
 > | Deployed file | vs `main` |
 > |---|---|
-> | `lakehouse/pipelines/daily.py`, `pipelines/silver.py`, `control/serving.py` | **older** — deployed `find_corrections` still scans *every* Bronze date, i.e. it predates the bounded correction window of ADR-023 |
+> | `lakehouse/pipelines/daily.py`, `pipelines/silver.py`, `control/serving.py` | **older** — the deploy came from branch `claude/zealous-carson-ji9ud1`, which forked before PR #52, so `find_corrections` still scans *every* Bronze date (identified in PR #74, `docs/verify_pr52.md`) |
 > | `src/02_silver/00_daily_silver_gold.py` | **older** — no `timezone` / `correction_window_days` widget, so the job parameters of those names are passed but never read |
-> | `src/00_setup/02_generate_sample_data.py`, `data_generator/generate.py`, `data_generator/core.py` | **newer** — the `scale` widget and the "calibrated" generator work, not committed here |
+> | `src/00_setup/02_generate_sample_data.py`, `data_generator/generate.py`, `data_generator/core.py` | **newer** — the `scale` widget and the "calibrated" generator, committed on `claude/zealous-carson-ji9ud1` (no open PR) but not on `main`; the deployed `core.py` is 53 lines further on than that branch, so part of it exists only on the workspace |
 > | `lakehouse/pipelines/gold.py`, `gold_steps.py`, `transforms/silver.py` | identical |
 >
 > So the `gold:*` times come from code identical to `main` and the `silver:*` times do not, and
@@ -136,8 +136,10 @@ Cost guardrails in the code:
   *every* Bronze date on each run with work, so it grew with history. It now only looks back
   `correction_window_days` (default 35, a job parameter) from the Silver watermark — a correction
   older than that was never auto-repairable anyway and needs an operator-driven replay (ADR-023).
-  Not measured on Databricks: the bundle deployed to dev predates this change, so the 15.4 min
-  above includes an **unbounded** correction scan over all 53 Bronze dates.
+  The bundle deployed to dev predates this change, so the 15.4 min above includes an **unbounded**
+  correction scan over all 53 Bronze dates — but that is not a cost worth quoting: PR #74 measured
+  `find_corrections` at ~2.9 s median whether the window is 35 days, 0 days or the whole history,
+  i.e. no saving from bounding it was measurable at this size (`docs/verify_pr52.md`).
 
 To get real numbers on a paid workspace, query the `system.billing.usage` system table filtered
 on the job IDs of this bundle (not available on Free Edition).
