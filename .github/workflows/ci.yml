@@ -104,7 +104,7 @@ jobs:
       id-token: write   # OIDC, this job only
     steps:
       - uses: actions/checkout@v7
-      - uses: databricks/setup-cli@v1.28.0
+      - uses: databricks/setup-cli@v1.30.0
         with:
           version: 0.299.0   # >= 0.281.0, see databricks.yml
       - name: Require OIDC config
