@@ -84,11 +84,6 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
   - `Đối soát lệch` → bronze ≠ silver + quarantine + exact_dupes + superseded; gửi bảng report cuối notebook.
   - recon `MISMATCH` → gửi `SELECT * FROM bank_dev.ops.recon_card_kpi WHERE status <> 'MATCH'`.
 
-## 5. `src/03_gold/02_dashboard_views`
-- **MỤC ĐÍCH:** tạo 22 view `gold.v_*` (`VIEWS` trong `lakehouse/bi/dashboard_views.py`), mỗi view = 1 chart của 3 dashboard nghiệp vụ
-  (`docs/gold_dashboards.md`).
-- **KIỂM TRA:** `SHOW VIEWS IN bank_dev.gold;` và `SELECT * FROM bank_dev.gold.v_overdue_tickers;`
-
 ## 5b. `src/03_gold/03_table_docs` (task `table_docs`, sau governance)
 - **MỤC ĐÍCH:** ghi mô tả bảng / cột vào Unity Catalog (`COMMENT`) từ `docs/data_dictionary.md`
   (mục Gold, Ops, Cột dùng chung) + spec Silver; view `gold_serving.*` cùng mô tả với bảng Gold.
@@ -319,8 +314,8 @@ nguồn); Silver map qua `SilverTable.source`. Dimension dùng chung giữ `dim_
 | gold | mart_card_kpi_daily / _monthly / mart_card_spend_mix | card_mart_kpi_daily / card_mart_kpi_monthly / card_mart_spend_mix |
 | gold | feature_customer_insurance / insurance_propensity_scores / model insurance_propensity | ins_feature_customer / ins_propensity_scores / ins_propensity_model |
 
-Sau khi đổi tên: deploy lại bundle, chạy lại `05_backfill` (Silver/Gold tạo bảng mới), chạy
-`02_dashboard_views` và import lại dashboard. Bảng tên cũ không còn dùng, xoá bằng `DROP TABLE` khi đã kiểm tra.
+Sau khi đổi tên: deploy lại bundle, chạy lại `05_backfill` (Silver/Gold tạo bảng mới) và
+import lại dashboard. Bảng tên cũ không còn dùng, xoá bằng `DROP TABLE` khi đã kiểm tra.
 
 ## Test end-to-end nhiều ngày (`tests/integration/test_notebooks_e2e.py`)
 

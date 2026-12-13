@@ -252,7 +252,7 @@ def run_day(spark: SparkSession, cfg: GoldConfig, day: str) -> None:
     except Exception as e:
         msg = (
             f"{type(e).__name__}: {e} | batch ĐÃ kích hoạt, view gold_serving cần sửa "
-            "rồi chạy 03_gold/02_dashboard_views"
+            "rồi chạy lại job"
         )
         _record_failure(spark, cfg, day, rec, msg, "gold_serving_views_failed", error=str(e))
         raise

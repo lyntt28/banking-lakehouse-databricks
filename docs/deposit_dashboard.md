@@ -83,4 +83,4 @@ reads one snapshot (or a 30-day / 2-year monthly window) instead of aggregating 
 `tests/test_deposit_logic.py` (D1/M1/Y1, closed + new products, missing snapshot, MTD average,
 monthly mart no-future, weighted rate, CASA as-of, duplicate openings + YTD reset, dashboard
 tickers / compare / gauges / grouping sets / daily window), `tests/test_gold_deposit.py`,
-`tests/test_lakeview.py`, `tests/test_dashboard_views.py`, `tests/test_data_generator.py`.
+`tests/test_lakeview.py`, `tests/test_data_generator.py`.

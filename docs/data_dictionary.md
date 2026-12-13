@@ -17,7 +17,7 @@ landing (CSV/JSON, Volume)
   -> silver.<table>                  lakehouse/pipelines/silver.py: cast, dedup, DQ, quarantine, MERGE/SCD2
   -> gold_stage.<mart>               lakehouse/pipelines/gold.py: bản ứng viên để đối soát
   -> gold.<table>                    publish sau gate
-  -> gold views (02_dashboard_views) -> 4 dashboard AI/BI; ML feature table
+  -> gold_serving.<table> (view batch đã kích hoạt) -> 4 dashboard AI/BI; ML feature table
 ```
 
 ## Gold

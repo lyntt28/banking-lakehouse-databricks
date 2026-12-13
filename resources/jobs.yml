@@ -90,20 +90,11 @@ resources:
             notebook_path: ../src/05_orchestration/00_daily_silver_gold.py
           max_retries: 0
 
-        # Dashboard views (one view per visual)
-        - task_key: dashboard_views
-          depends_on:
-            - task_key: silver_gold
-          notebook_task:
-            notebook_path: ../src/03_gold/02_dashboard_views.py
-          max_retries: 1
-          min_retry_interval_millis: 60000
-
         # Governance: GRANTs + PII column masks + branch row filter. Runs AFTER gold because gold
         # replaces some tables; the statements are idempotent.
         - task_key: governance
           depends_on:
-            - task_key: dashboard_views
+            - task_key: silver_gold
           notebook_task:
             notebook_path: ../src/00_setup/03_governance.py
             base_parameters:

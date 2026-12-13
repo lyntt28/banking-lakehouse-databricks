@@ -31,8 +31,7 @@ flowchart LR
     PUB --> ML["ML feature table<br/>+ MLflow model"]
 ```
 
-Runs as one Databricks job (setup → bronze → silver_gold → dashboard_views → governance →
-table_docs), deployed with Declarative Automation Bundles to `bank_dev` / `bank_test` /
+Runs as one Databricks job (setup → bronze → silver_gold → governance → table_docs), deployed with Declarative Automation Bundles to `bank_dev` / `bank_test` /
 `bank_prod`. Full diagrams and the control plane: [docs/architecture.md](docs/architecture.md).
 
 ## Highlights

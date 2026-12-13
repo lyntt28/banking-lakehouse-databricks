@@ -81,8 +81,7 @@ flowchart LR
 flowchart LR
     S[setup<br/>catalog, schemas,<br/>volume, ops tables] --> B[bronze<br/>Auto Loader, 15 sources]
     B --> SG[silver_gold<br/>per date: Silver, DQ gate,<br/>Gold staging, recon gate, publish]
-    SG --> V[dashboard_views]
-    V --> G[governance]
+    SG --> G[governance]
     G --> TD[table_docs<br/>UC table / column comments]
     W1([weekly: OPTIMIZE / VACUUM]) -.-> SG
     W2([weekly: ML cross-sell]) -.-> SG
