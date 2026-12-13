@@ -152,6 +152,7 @@ def business_errors() -> tuple[type[BaseException], ...]:
         silver.OutOfOrder,
         gold.GateFailed,
         gold.NotReproducible,
+        gold.PublishMismatch,
         gold.ServingViewsInvalid,
         WriterBusy,
         LockLost,

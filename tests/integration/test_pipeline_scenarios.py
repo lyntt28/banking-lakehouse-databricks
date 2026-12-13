@@ -436,14 +436,14 @@ def test_5b_failure_midway_through_gold_publish_is_rolled_back(spark, published,
     from lakehouse.pipelines.gold import run as gold_run
 
     n_pub = spark.table("ops.published_batches").count()
-    real = pg.sv.write_batch
+    real = pg.serving.write_batch
 
     def boom(df, catalog, table, *a, **k):
         if table == "card_mart_kpi_daily":  # ~ bảng thứ 11: 10 bảng trước đã ghi batch mới
             raise OSError("storage timeout (giả lập)")
         return real(df, catalog, table, *a, **k)
 
-    monkeypatch.setattr(pg.sv, "write_batch", boom)
+    monkeypatch.setattr(pg.serving, "write_batch", boom)
     with pytest.raises(OSError):
         gold_run(spark, GoldConfig(catalog="", as_of_date=D2))
     assert _gold_fingerprint(spark) == published["gold_ok"]
@@ -454,7 +454,7 @@ def test_5b_failure_midway_through_gold_publish_is_rolled_back(spark, published,
     ).first()
     assert last.status == "FAILED" and "rollback" in last.message
 
-    monkeypatch.setattr(pg.sv, "write_batch", real)
+    monkeypatch.setattr(pg.serving, "write_batch", real)
     gold_run(spark, GoldConfig(catalog="", as_of_date=D2))  # hạ tầng ổn -> chạy lại
     assert _gold_fingerprint(spark) == published["gold_ok"]
     _assert_integrity(spark)
@@ -529,7 +529,7 @@ def test_5c3_lock_lost_then_failure_does_not_restore_other_jobs_data(spark, publ
     from lakehouse.pipelines.gold import run as gold_run
 
     n_pub = spark.table("ops.published_batches").count()
-    real = pg.sv.write_batch
+    real = pg.serving.write_batch
     versions = {}
 
     def steal_then_fail(df, catalog, table, *a, **k):
@@ -543,7 +543,7 @@ def test_5c3_lock_lost_then_failure_does_not_restore_other_jobs_data(spark, publ
             raise OSError("storage timeout (giả lập)")
         return real(df, catalog, table, *a, **k)
 
-    monkeypatch.setattr(pg.sv, "write_batch", steal_then_fail)
+    monkeypatch.setattr(pg.serving, "write_batch", steal_then_fail)
     try:
         with pytest.raises(OSError):
             gold_run(spark, GoldConfig(catalog="", as_of_date=D2))
@@ -560,7 +560,7 @@ def test_5c3_lock_lost_then_failure_does_not_restore_other_jobs_data(spark, publ
         assert spark.table("ops.writer_lock").first().job == "maintenance"
     finally:
         spark.sql("DELETE FROM ops.writer_lock")
-    monkeypatch.setattr(pg.sv, "write_batch", real)
+    monkeypatch.setattr(pg.serving, "write_batch", real)
     gold_run(spark, GoldConfig(catalog="", as_of_date=D2))  # lần sau dọn batch dở
     assert _gold_fingerprint(spark) == published["gold_ok"]
     _assert_integrity(spark)
@@ -572,7 +572,7 @@ def test_5d_serving_view_failure_marks_run_failed(spark, published, monkeypatch)
     from lakehouse.pipelines.gold import run as gold_run
 
     monkeypatch.setattr(
-        pg.sv, "create_serving_views", lambda spark, catalog: pg.sv.ViewRefresh([], [])
+        pg.serving, "create_serving_views", lambda spark, catalog: pg.serving.ViewRefresh([], [])
     )
     with pytest.raises(ServingViewsInvalid):
         gold_run(spark, GoldConfig(catalog="", as_of_date=D2))

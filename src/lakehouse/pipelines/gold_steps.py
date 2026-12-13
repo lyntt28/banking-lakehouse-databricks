@@ -14,18 +14,16 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from decimal import Decimal
 
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from lakehouse.common.delta_io import overwrite, overwrite_date
+from lakehouse.common.money import as_money
 from lakehouse.common.names import fq
-from lakehouse.control import serving as sv
+from lakehouse.control import serving
 from lakehouse.control.gold_tables import BY_NAME
-from lakehouse.transforms import gold as g
-from lakehouse.transforms import gold_cards as gc
-from lakehouse.transforms import gold_deposit as gd
+from lakehouse.transforms import gold, gold_cards, gold_deposit, reconcile
 
 
 class GateFailed(RuntimeError):
@@ -71,14 +69,14 @@ class DayContext:
 
     def put(self, df: DataFrame, table: str) -> None:
         """Ghi THÊM dòng của batch vào bảng gold (chưa kích hoạt -> người đọc chưa thấy)."""
-        sv.write_batch(
+        serving.write_batch(
             df, self.catalog, table, self.batch_id, BY_NAME[table].merge_key, day_s=self.day_s
         )
         self.written.append(table)
 
     def candidate(self, table: str) -> DataFrame:
         """Bảng như SAU khi batch này được kích hoạt (để mart luỹ kế đọc lại Gold)."""
-        return sv.candidate(self.spark, self.catalog, table, self.day_s, self.batch_id)
+        return serving.candidate(self.spark, self.catalog, table, self.day_s, self.batch_id)
 
     def previous_snapshot(self, table: str) -> DataFrame | None:
         """Snapshot của ngày publish gần nhất TRƯỚC ngày này (mart tháng tính incremental);
@@ -121,44 +119,46 @@ def build_stage(ctx: DayContext) -> Staged:
     dim), mart tổng hợp đọc từ fact."""
     year = int(ctx.day_s[:4])
     first = ctx.silver("loan_snapshots").agg(F.min("as_of_date")).first()[0]
-    dim_date = g.build_dim_date(
+    dim_date = gold.build_dim_date(
         ctx.spark, min(str(first), f"{year - 1}-01-01"), f"{year + 1}-12-31"
     )
-    dim_branch = g.build_dim_branch(ctx.silver("ref_branches"))
-    dim_product = ctx.stage(g.build_dim_product(ctx.silver("ref_products")), "dim_product")
-    dim_customer = ctx.stage(g.build_dim_customer(ctx.silver("core_customers")), "dim_customer")
+    dim_branch = gold.build_dim_branch(ctx.silver("ref_branches"))
+    dim_product = ctx.stage(gold.build_dim_product(ctx.silver("ref_products")), "dim_product")
+    dim_customer = ctx.stage(gold.build_dim_customer(ctx.silver("core_customers")), "dim_customer")
 
     # loan
     loans_day = ctx.silver_day("loan_snapshots", "as_of_date")
-    fact_loan = ctx.stage(g.build_fact_loan_daily(loans_day, dim_customer), "loan_fact_daily")
+    fact_loan = ctx.stage(gold.build_fact_loan_daily(loans_day, dim_customer), "loan_fact_daily")
     overdue = ctx.stage(
-        g.build_mart_loan_overdue_daily(fact_loan, dim_product), "loan_mart_overdue_daily"
+        gold.build_mart_loan_overdue_daily(fact_loan, dim_product), "loan_mart_overdue_daily"
     )
 
     # deposit: snapshot TK đúng ngày (TK bị cách ly hôm nay vẫn còn dòng cũ trong silver)
     accounts_day = ctx.silver_day("core_accounts", "_as_of_date")
     fx_day = ctx.silver_day("ref_fx_rates", "rate_date")
     fact_deposit = ctx.stage(
-        g.build_fact_deposit_daily(accounts_day, fx_day, dim_customer, ctx.day_s),
+        gold.build_fact_deposit_daily(accounts_day, fx_day, dim_customer, ctx.day_s),
         "fact_deposit_daily",
     )
-    deposit_daily = ctx.stage(g.build_mart_deposit_daily(fact_deposit, ctx.day_s), "dep_mart_daily")
+    deposit_daily = ctx.stage(
+        gold.build_mart_deposit_daily(fact_deposit, ctx.day_s), "dep_mart_daily"
+    )
 
     # card
     cards_day = ctx.silver_day("card_master", "_as_of_date")
     statements_day = ctx.silver_day("card_statements_hist", "stnd_dt")
     fact_card = ctx.stage(
-        g.build_fact_card_daily(cards_day, statements_day, dim_customer, ctx.day_s),
+        gold.build_fact_card_daily(cards_day, statements_day, dim_customer, ctx.day_s),
         "fact_card_daily",
     )
     fact_card_txn = ctx.stage(
-        g.build_fact_card_transaction(
+        gold.build_fact_card_transaction(
             ctx.silver_day("card_transactions_hist", "_as_of_date"), cards_day, dim_customer
         ),
         "fact_card_transaction",
     )
     card_daily = ctx.stage(
-        gc.build_mart_card_kpi_daily(
+        gold_cards.build_mart_card_kpi_daily(
             fact_card,
             fact_card_txn.drop("branchnbr", "customer_id", "customer_sk"),
             fact_card.filter(F.col("outstanding_balance").isNotNull()).select(
@@ -170,7 +170,7 @@ def build_stage(ctx: DayContext) -> Staged:
     )
     card_overdue_src = ctx.silver_day("card_overdue_source", "report_dt")
     card_overdue = ctx.stage(
-        gc.build_mart_card_overdue_daily(card_overdue_src), "card_mart_overdue_daily"
+        gold_cards.build_mart_card_overdue_daily(card_overdue_src), "card_mart_overdue_daily"
     )
 
     return Staged(
@@ -197,15 +197,6 @@ def build_stage(ctx: DayContext) -> Staged:
 
 
 # ---------------------------------------------------------------- 2) gate
-def as_money(v) -> Decimal:
-    """Tổng tiền từ Spark (Decimal / None) -> Decimal. Không đi qua float."""
-    if v is None:
-        return Decimal(0)
-    if isinstance(v, float):
-        raise TypeError("Số tiền phải là DECIMAL, không phải float/double (mất độ chính xác)")
-    return Decimal(v)
-
-
 def gate_errors(checks: dict) -> list[str]:
     """Quyết định publish (thuần Python, test được không cần Spark)."""
     errors = []
@@ -245,17 +236,17 @@ def _loan_balance_checks(st: Staged) -> dict:
         "silver_balance": as_money(silver_bal.agg(F.sum("_bal")).first()[0]),
         "gold_balance": as_money(gold_bal.agg(F.sum("_bal")).first()[0]),
         "silver_loan_rows": st.n_loans,
-        "balance_bad_branches": gc.mismatched_keys(
-            gc.totals_by(silver_bal, "branchnbr", ("_bal",)),
-            gc.totals_by(gold_bal, "branchnbr", ("_bal",)),
+        "balance_bad_branches": reconcile.mismatched_keys(
+            reconcile.totals_by(silver_bal, "branchnbr", ("_bal",)),
+            reconcile.totals_by(gold_bal, "branchnbr", ("_bal",)),
         ),
     }
 
 
 def _card_kpi_bad(ctx: DayContext, st: Staged) -> int:
     """KPI thẻ Gold vs file KPI nguồn; kết quả chi tiết ghi ops.recon_card_kpi."""
-    recon = gc.reconcile(
-        gc.card_kpi_metrics(st.card_daily), ctx.silver_day("card_kpi_source", "trx_date")
+    recon = reconcile.reconcile_card_kpi(
+        gold_cards.card_kpi_metrics(st.card_daily), ctx.silver_day("card_kpi_source", "trx_date")
     )
     overwrite_date(recon, ctx.ops_name("recon_card_kpi"), "as_of_date", ctx.day_s)
     return (
@@ -273,7 +264,7 @@ def _deposit_bad(ctx: DayContext, st: Staged) -> int:
         r.prodcode: r.product_name
         for r in st.dim_product.filter("product_family = 'DEPOSIT'").collect()
     }
-    recon = gc.deposit_reconciliation(
+    recon = reconcile.deposit_reconciliation(
         st.deposit_daily, ctx.silver_day("dep_summary_source", "stnd_dt"), st.fx_day, groups
     )
     overwrite_date(recon, ctx.ops_name("recon_deposit"), "as_of_date", ctx.day_s)
@@ -293,7 +284,9 @@ def run_gate(ctx: DayContext, st: Staged) -> dict:
         # Overdue: Silver vs Gold khớp tuyệt đối 4 chỉ tiêu (Decimal / BIGINT)
         "recon_overdue_bad": [
             m
-            for m, r in gc.overdue_reconciliation(st.card_overdue_src, st.card_overdue).items()
+            for m, r in reconcile.overdue_reconciliation(
+                st.card_overdue_src, st.card_overdue
+            ).items()
             if not r["match"]
         ],
     }
@@ -315,7 +308,7 @@ def publish_loan(ctx: DayContext, st: Staged) -> None:
     # snapshot ngày: batch mới thay cả ngày -> khoản vay bị nguồn rút khỏi file sửa biến mất
     ctx.put(st.fact_loan, "loan_fact_daily")
     ctx.put(
-        g.build_fact_transaction(
+        gold.build_fact_transaction(
             ctx.silver_day("core_transactions", "_as_of_date"),
             ctx.silver("core_accounts"),
             st.dim_customer,
@@ -323,9 +316,11 @@ def publish_loan(ctx: DayContext, st: Staged) -> None:
         "core_fact_transaction",
     )
     ctx.put(st.overdue, "loan_mart_overdue_daily")
-    ctx.put(g.build_mart_npl_daily(ctx.candidate("loan_mart_overdue_daily")), "loan_mart_npl_daily")
     ctx.put(
-        g.build_mart_customer_360(
+        gold.build_mart_npl_daily(ctx.candidate("loan_mart_overdue_daily")), "loan_mart_npl_daily"
+    )
+    ctx.put(
+        gold.build_mart_customer_360(
             st.dim_customer,
             ctx.candidate("loan_fact_daily"),
             st.accounts_day,
@@ -348,20 +343,20 @@ def _card_monthly(ctx: DayContext, st: Staged) -> DataFrame:
     txns_mtd = ctx.candidate("fact_card_transaction").filter(
         (F.col("txn_date") >= month_start) & (F.col("txn_date") <= ctx.day)
     )
-    using_mtd = gc.using_members_by_month(txns_mtd, st.cards_day, date_col="txn_date")
+    using_mtd = gold_cards.using_members_by_month(txns_mtd, st.cards_day, date_col="txn_date")
 
     previous = ctx.previous_snapshot("card_mart_kpi_monthly")
     if previous is not None and "flow_complete" not in previous.columns:
         previous = None  # bảng cũ (trước nâng cấp) -> dựng lại từ lịch sử
     if previous is not None:
-        return gc.build_mart_card_kpi_monthly(
+        return gold_cards.build_mart_card_kpi_monthly(
             month_daily, ctx.day_s, using_mtd=using_mtd, previous=previous
         )
     start = F.lit(f"{int(ctx.day_s[:4]) - 1}-01-01").cast("date")
     history_txns = ctx.silver("card_transactions_hist").filter(
         (F.col("_as_of_date") >= start) & (F.col("_as_of_date") < month_start)
     )
-    return gc.build_mart_card_kpi_monthly(
+    return gold_cards.build_mart_card_kpi_monthly(
         month_daily,
         ctx.day_s,
         using_mtd=using_mtd,
@@ -369,16 +364,18 @@ def _card_monthly(ctx: DayContext, st: Staged) -> DataFrame:
         history_daily=daily_hist.filter(
             (F.col("as_of_date") >= start) & (F.col("as_of_date") < month_start)
         ),
-        history_using=gc.using_members_by_month(history_txns, ctx.silver("card_master")),
+        history_using=gold_cards.using_members_by_month(history_txns, ctx.silver("card_master")),
     )
 
 
 def publish_card(ctx: DayContext, st: Staged) -> None:
     ctx.put(st.card_daily, "card_mart_kpi_daily")
-    ctx.put(g.build_dim_card(ctx.silver("card_master")), "dim_card")
+    ctx.put(gold.build_dim_card(ctx.silver("card_master")), "dim_card")
     ctx.put(st.fact_card, "fact_card_daily")
     ctx.put(st.fact_card_txn, "fact_card_transaction")
-    ctx.put(gc.build_mart_card_spend_mix(st.fact_card_txn, ctx.day_s), "card_mart_spend_mix")
+    ctx.put(
+        gold_cards.build_mart_card_spend_mix(st.fact_card_txn, ctx.day_s), "card_mart_spend_mix"
+    )
     ctx.put(_card_monthly(ctx, st), "card_mart_kpi_monthly")
     ctx.put(st.card_overdue, "card_mart_overdue_daily")
 
@@ -387,10 +384,12 @@ def publish_deposit(ctx: DayContext, st: Staged) -> None:
     ctx.put(st.fact_deposit, "fact_deposit_daily")
     ctx.put(st.deposit_daily, "dep_mart_daily")
     branches = ctx.silver("ref_branches")
-    customers = gd.customers_as_of(st.dim_customer, ctx.day_s)  # KH hiệu lực tại ngày báo cáo
+    customers = gold_deposit.customers_as_of(
+        st.dim_customer, ctx.day_s
+    )  # KH hiệu lực tại ngày báo cáo
     trend_hist = ctx.candidate("dep_mart_trend") if ctx.gold_exists("dep_mart_trend") else None
     trend = ctx.stage(
-        gd.build_mart_deposit_trend(
+        gold_deposit.build_mart_deposit_trend(
             st.fact_deposit,
             st.dim_product,
             st.fx_day,
@@ -406,7 +405,7 @@ def publish_deposit(ctx: DayContext, st: Staged) -> None:
     # lần đầu / sau nâng cấp: dựng từ lịch sử dep_mart_trend
     previous = ctx.previous_snapshot("dep_mart_monthly")
     ctx.put(
-        gd.build_mart_deposit_monthly(
+        gold_deposit.build_mart_deposit_monthly(
             trend,
             ctx.day_s,
             previous=previous,
@@ -415,19 +414,19 @@ def publish_deposit(ctx: DayContext, st: Staged) -> None:
         "dep_mart_monthly",
     )
     ctx.put(
-        gd.build_mart_deposit_by_tenor(
+        gold_deposit.build_mart_deposit_by_tenor(
             st.fact_deposit, st.dim_product, st.fx_day, ctx.day_s, branches
         ),
         "dep_mart_by_tenor",
     )
     ctx.put(
-        gd.build_mart_casa_customer(
+        gold_deposit.build_mart_casa_customer(
             st.fact_deposit, st.dim_product, customers, ctx.day_s, branches
         ),
         "dep_mart_casa_customer",
     )
     ctx.put(
-        gd.build_mart_deposit_new_accounts(
+        gold_deposit.build_mart_deposit_new_accounts(
             ctx.silver("core_accounts"), ctx.day_s, branches
         ).withColumn("as_of_date", ctx.day),
         "dep_mart_new_accounts",

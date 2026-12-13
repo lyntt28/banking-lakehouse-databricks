@@ -1,0 +1,168 @@
+"""Đối soát Gold với Silver / file tổng hợp của hệ thống nguồn, dùng ở gate Gold
+(pipelines/gold_steps.py: `run_gate`).
+
+    reconcile_card_kpi      KPI thẻ Gold vs file card_kpi nguồn, có dung sai theo loại chỉ tiêu
+    deposit_reconciliation  tiền gửi Gold (dep_mart_daily) vs file deposit_summary
+    totals_by               tổng nhiều chỉ tiêu theo 1 khoá (vd chi nhánh), giữ Decimal
+    mismatched_keys         khoá (chi nhánh) lệch giữa 2 bên
+    overdue_reconciliation  thẻ quá hạn Silver vs Gold, khớp tuyệt đối từng chi nhánh quản lý
+
+Mọi phép so tiền dùng Decimal (lakehouse.common.money.as_money), không qua float.
+"""
+
+from __future__ import annotations
+
+from decimal import Decimal
+
+from pyspark.sql import DataFrame
+from pyspark.sql import functions as F
+
+from lakehouse.common.money import as_money
+
+# Lệch cho phép (đơn vị của chỉ tiêu) khi so chỉ tiêu tồn / số thẻ: file nguồn làm tròn.
+STOCK_ABS_TOLERANCE = 1.0
+# Chỉ tiêu dựa trên giao dịch: lệch tương đối cho phép (%), lý do xem chú thích TXN_BASED.
+TXN_REL_TOLERANCE_PCT = 1.0
+# Chỉ tiêu dạng tỷ lệ %: nguồn làm tròn 2 số lẻ -> cho lệch 0.01 điểm % (thêm 0.001 cho sai số).
+RATE_TOLERANCE_PP = 0.011
+# Tiền gửi so ở đơn vị triệu VND, nguồn làm tròn 2 số lẻ.
+DEPOSIT_TOLERANCE_MIL_VND = 0.01
+VND_PER_MILLION = 1_000_000
+
+
+# Dung sai mặc định: chỉ tiêu tồn / số thẻ phải khớp tuyệt đối (sai lệch do làm tròn file nguồn
+# <= 1 đơn vị). Chỉ tiêu dựa trên giao dịch cho lệch <= 1%: khi 2 giao dịch trùng txn_id,
+# Silver đưa CẢ HAI vào quarantine (không biết bản nào đúng) còn hệ thống nguồn giữ bản đầu.
+TXN_BASED = (
+    "Using_",
+    "Usage_",
+    "_Spending_Amt",
+    "Purchasing_Amt",
+    "Cash_Advance_Amt",
+    "Installment_Amt",
+    "Flexi_Amt",
+    "Avg_Spending",
+    "Domestic_Rate",
+    "XBorder_Rate",
+    "Offline_Rate",
+    "Online_Rate",
+)
+
+
+def reconcile_card_kpi(
+    gold: DataFrame,
+    source: DataFrame,
+    abs_tol: float = STOCK_ABS_TOLERANCE,
+    txn_rel_tol_pct: float = TXN_REL_TOLERANCE_PCT,
+) -> DataFrame:
+    """gold: (as_of_date, metric_code, gold_value); source: silver.card_kpi_source.
+    Trả về từng metric: giá trị 2 bên, chênh lệch, MATCH / WITHIN_TOLERANCE / MISMATCH /
+    MISSING_IN_GOLD / MISSING_IN_SOURCE."""
+    src = source.select(
+        F.col("trx_date").alias("as_of_date"),
+        "metric_code",
+        F.col("metric_value").alias("source_value"),
+        "is_rate",
+    )
+    j = gold.join(src, ["as_of_date", "metric_code"], "full")
+    is_txn = F.lit(False)
+    for p in TXN_BASED:
+        is_txn = is_txn | F.col("metric_code").contains(p)
+    diff = F.col("gold_value") - F.col("source_value")
+    rel = F.when(F.col("source_value") != 0, F.abs(diff) / F.abs(F.col("source_value")) * 100)
+    tol = F.when(F.coalesce(F.col("is_rate"), F.lit(False)), F.lit(RATE_TOLERANCE_PP)).otherwise(
+        abs_tol
+    )
+    status = (
+        F.when(F.col("gold_value").isNull(), "MISSING_IN_GOLD")
+        .when(F.col("source_value").isNull(), "MISSING_IN_SOURCE")
+        .when(F.abs(diff) <= tol, "MATCH")
+        .when(is_txn & (F.coalesce(rel, F.lit(0)) <= txn_rel_tol_pct), "WITHIN_TOLERANCE")
+        .otherwise("MISMATCH")
+    )
+    return j.select(
+        "as_of_date",
+        "metric_code",
+        "gold_value",
+        "source_value",
+        diff.alias("diff"),
+        F.round(rel, 4).alias("diff_pct"),
+        status.alias("status"),
+    )
+
+
+def deposit_reconciliation(
+    mart_deposit: DataFrame, deposit_summary: DataFrame, fx: DataFrame, group_of: dict[str, str]
+) -> DataFrame:
+    """Số dư tiền gửi Gold (quy đổi triệu VND) vs file deposit_summary, theo ngày x nhóm TK x
+    tiền tệ x chi nhánh. group_of: product_type -> ACCOUNT_GROUP."""
+    gmap = F.create_map(*[x for kv in group_of.items() for x in (F.lit(kv[0]), F.lit(kv[1]))])
+    rate = fx.select(F.col("rate_date").alias("as_of_date"), "currencycd", "rate_to_vnd")
+    gold = (
+        mart_deposit.join(rate, ["as_of_date", "currencycd"], "left")
+        .withColumn("account_group", gmap[F.col("product_type")])
+        .groupBy("as_of_date", "account_group", "currencycd", "branchnbr")
+        # Decimal: balance (decimal) x tỷ giá (decimal) / 10^6 (số nguyên) -> không qua double
+        .agg(
+            F.sum(
+                (F.col("balance") * F.col("rate_to_vnd") / F.lit(VND_PER_MILLION)).cast(
+                    "decimal(38,6)"
+                )
+            ).alias("gold_mil_vnd")
+        )
+    )
+    src = deposit_summary.select(
+        F.col("stnd_dt").alias("as_of_date"),
+        "account_group",
+        "currencycd",
+        "branchnbr",
+        F.col("balance_mil_vnd").alias("source_mil_vnd"),
+    )
+    j = gold.join(src, ["as_of_date", "account_group", "currencycd", "branchnbr"], "full")
+    diff = F.col("gold_mil_vnd") - F.col("source_mil_vnd")
+    return j.withColumn("diff", diff).withColumn(
+        "status",
+        F.when(F.col("gold_mil_vnd").isNull(), "MISSING_IN_GOLD")
+        .when(F.col("source_mil_vnd").isNull(), "MISSING_IN_SOURCE")
+        .when(F.abs(diff) <= DEPOSIT_TOLERANCE_MIL_VND, "MATCH")
+        .otherwise("MISMATCH"),
+    )
+
+
+OVD_MEASURES = ("port_acc", "ovd_acc", "port_bal", "ovd_bal")
+
+
+def totals_by(df: DataFrame, key: str, measures: tuple[str, ...]) -> dict[str, dict]:
+    """{giá trị key: {measure: Decimal}} trong MỘT lần agg. Dùng cho đối soát theo chi nhánh
+    (vài chục nhóm -> collect nhỏ). Tiền giữ Decimal, không qua float."""
+    rows = df.groupBy(key).agg(*[F.sum(m).alias(m) for m in measures]).collect()
+    return {r[key]: {m: as_money(r[m], m) for m in measures} for r in rows}
+
+
+def mismatched_keys(silver: dict[str, dict], gold: dict[str, dict]) -> list[str]:
+    """Nhóm (vd chi nhánh) lệch giữa 2 bên, kể cả nhóm chỉ có ở 1 bên. Đúng tổng nhưng sai
+    từng chi nhánh (A +50, B -50) vẫn bị bắt."""
+    zero = {m: Decimal(0) for v in (*silver.values(), *gold.values()) for m in v}
+    return sorted(
+        str(k) for k in set(silver) | set(gold) if silver.get(k, zero) != gold.get(k, zero)
+    )
+
+
+def overdue_reconciliation(silver: DataFrame, gold: DataFrame) -> dict[str, dict]:
+    """Đối soát Silver (card_overdue_source, 1 ngày) vs Gold (card_mart_overdue_daily, cùng
+    ngày): 4 chỉ tiêu phải khớp TUYỆT ĐỐI cho TỪNG chi nhánh quản lý (mng_br), không chỉ tổng.
+    Trả về {measure: {silver, gold (tổng), bad_branches, match}}."""
+    silver_totals = totals_by(silver, "mng_br", OVD_MEASURES)
+    gold_totals = totals_by(gold, "mng_br", OVD_MEASURES)
+    out = {}
+    for m in OVD_MEASURES:
+        sm = {branch: {m: v[m]} for branch, v in silver_totals.items()}
+        gm = {branch: {m: v[m]} for branch, v in gold_totals.items()}
+        bad = mismatched_keys(sm, gm)
+        out[m] = {
+            "silver": sum((v[m] for v in sm.values()), Decimal(0)),
+            "gold": sum((v[m] for v in gm.values()), Decimal(0)),
+            "bad_branches": bad,
+            "match": not bad,
+        }
+    return out
