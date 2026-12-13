@@ -108,7 +108,7 @@ CI/CD setup, releases and rollback: [docs/cicd.md](docs/cicd.md). Step-by-step f
 | Topic | Document |
 |---|---|
 | Architecture, control plane, repository layout | [architecture.md](docs/architecture.md) |
-| Why it is built this way | [design_rationale.md](docs/design_rationale.md), [decisions.md](docs/decisions.md) (ADR-001..025) |
+| Why it is built this way | [design_rationale.md](docs/design_rationale.md), [decisions.md](docs/decisions.md) (ADR-001..026) |
 | Gold star schema, data dictionary | [star_schema.md](docs/star_schema.md), [data_dictionary.md](docs/data_dictionary.md) |
 | Dashboards | [gold_dashboards.md](docs/gold_dashboards.md) |
 | Operations and incidents | [runbook.md](docs/runbook.md), [incident_runbook.md](docs/incident_runbook.md) |

@@ -4,6 +4,7 @@ import pytest
 from pyspark.sql import functions as F
 
 from lakehouse.common.delta_io import merge_condition
+from lakehouse.pipelines.silver import control_total_breach
 from lakehouse.transforms.dq import breached_rules, dq_summary
 from lakehouse.transforms.silver import (
     CUSTOMERS,
@@ -53,8 +54,9 @@ def test_injected_errors_are_quarantined(results):
             for r in row
         }
 
-    expected = {"balance_not_negative", "start_before_maturity", "debt_group_in_range"}
-    assert expected <= rules("loan_snapshots")
+    assert "balance_not_negative" in rules("loan_snapshots")
+    # lỗi thuộc tính của khoản vay KHÔNG cách ly (dư nợ vẫn đúng) -> giữ dòng kèm cờ
+    assert not {"start_before_maturity", "debt_group_in_range"} & rules("loan_snapshots")
     assert {"customer_exists"} <= rules("core_accounts")
     assert {"amount_positive", "account_exists"} <= rules("core_transactions")
     assert "customer_id_not_null" in rules("core_customers")
@@ -62,7 +64,7 @@ def test_injected_errors_are_quarantined(results):
 
 def test_loans_valid_business_rules(results):
     v = results["loan_snapshots"].valid
-    assert v.filter("ducuoi < 0 OR datestart > datemat OR nhom_no NOT BETWEEN 1 AND 5").count() == 0
+    assert v.filter("ducuoi < 0 OR ducuoi IS NULL").count() == 0
     # debt_group tính lại từ DPD, is_npl = nhóm 3-5
     assert v.filter("is_npl <> (debt_group >= 3)").count() == 0
     assert v.filter("songay_nqh >= 90 AND debt_group < 3").count() == 0
@@ -71,10 +73,49 @@ def test_loans_valid_business_rules(results):
 
 def test_generated_data_passes_every_rule_threshold(results):
     """Dữ liệu sinh ra (có lỗi cài sẵn) không chạm ngưỡng dừng của rule nào, kể cả rule
-    critical 0% -> pipeline dev không dừng vô cớ."""
+    critical 0% và tổng kiểm soát dư nợ -> pipeline dev không dừng vô cớ."""
     for t in ORDER:
         s = dq_summary(results[t].checked, TABLES[t].dq_rules, t)
         assert breached_rules(s, TABLES[t].dq_rules, max_fail_pct=5.0) == [], t
+        if TABLES[t].control_total:
+            source, quarantined = results[t].control_totals(TABLES[t].control_total)
+            assert control_total_breach(t, source, quarantined, 5.0) is None, t
+
+
+def test_loan_attribute_errors_keep_balance_with_flag(results):
+    """Khoản vay sai ngày giải ngân / nhom_no nguồn vẫn vào Silver (dư nợ không rơi khỏi báo
+    cáo), có cờ `dq_warnings` để tra lại. Chỉ dư nợ âm / thiếu mới bị cách ly."""
+    v = results["loan_snapshots"].valid
+    assert "dq_warnings" in v.columns
+    flagged = v.filter("datestart > datemat OR nhom_no NOT BETWEEN 1 AND 5")
+    assert flagged.count() > 0
+    assert (
+        flagged.filter(
+            "NOT (array_contains(dq_warnings, 'start_before_maturity') "
+            "OR array_contains(dq_warnings, 'debt_group_in_range'))"
+        ).count()
+        == 0
+    )
+    assert v.filter("size(dq_warnings) = 0").count() > 0  # dòng sạch: mảng rỗng, không NULL
+    assert v.filter("dq_warnings IS NULL").count() == 0
+
+
+def test_loan_control_total_counts_quarantined_balance(results):
+    """Tổng kiểm soát = |dư nợ VND| của file nguồn và của phần bị cách ly (dư nợ âm tính theo
+    trị tuyệt đối). Nguồn = Silver + cách ly khi không có dòng trùng bị bỏ."""
+    r = results["loan_snapshots"]
+    expr = TABLES["loan_snapshots"].control_total
+    source, quarantined = r.control_totals(expr)
+    in_silver = float(r.valid.agg(F.sum(F.abs(F.expr(expr)))).first()[0])
+    assert quarantined > 0
+    assert source == pytest.approx(in_silver + quarantined)
+
+
+def test_control_total_breach_threshold():
+    assert control_total_breach("loans", 1_000.0, 50.0, 5.0) is None  # đúng 5%: đạt
+    assert control_total_breach("loans", 0.0, 0.0, 5.0) is None  # không có dư nợ
+    msg = control_total_breach("loans", 1_000.0, 51.0, 5.0)
+    assert msg is not None and "5.10% > 5.0%" in msg
 
 
 def test_unknown_source_column_is_quarantined_and_stops(bronze):

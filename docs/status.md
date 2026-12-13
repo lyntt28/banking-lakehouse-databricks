@@ -58,6 +58,7 @@ serving views while a batch is being activated may, in a narrow window, mix batc
       PII access audit design (ADR-025); bounded correction-detection window; date planning from
       every required feed, not only `loans` — ✅ both ran on Databricks: the wider date spine is
       proven, the bounded window showed no measurable saving ([verify_pr52.md](verify_pr52.md))
+- [x] Loan balance no longer drops silently: attribute errors keep the row with `dq_warnings`, Silver gate checks the quarantined loan balance against the file total (ADR-026) — integration-tested on local Delta, not yet run on Databricks
 - [ ] Implement ADR-025 (erasure job + `ops.erasure_log`) on a workspace with real UC groups
 - [ ] Azure Databricks deployment (ADLS Gen2, Terraform, service principal)
 - [ ] Streaming AML alerts

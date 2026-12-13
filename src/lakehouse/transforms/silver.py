@@ -89,6 +89,13 @@ class SilverTable:
     # - derive_output: thêm SAU DQ vào bản valid (cột nghiệp vụ ghi xuống Silver)
     derive_for_dq: Callable[[DataFrame], DataFrame] | None = None
     derive_output: Callable[[DataFrame], DataFrame] | None = None
+    # Giữ cột `dq_warnings` (rule WARN bị vi phạm) ở bản Silver: dòng lỗi thuộc tính vẫn đi tiếp
+    # nhưng có cờ để tra lại.
+    keep_warnings: bool = False
+    # Tổng kiểm soát (SQL, vd dư nợ): gate Silver dừng ngày nếu phần bị cách ly vượt
+    # `max_fail_pct` % tổng của file nguồn. Đếm dòng không đủ: 1 khoản vay lớn có thể chiếm
+    # 10% dư nợ dù chỉ là 1 dòng.
+    control_total: str | None = None
 
     def __post_init__(self) -> None:
         if self.write_mode not in get_args(WriteMode):
@@ -299,20 +306,27 @@ LOANS = SilverTable(
         "nextdue": _date("nextdue", D_MDY),
     },
     raw_cols=["datestart", "ducuoi"],
+    # Chỉ cách ly dòng mà dư nợ không tin được (thiếu / âm / sai ngày dữ liệu). Lỗi thuộc tính
+    # khác (ngày giải ngân, nhom_no nguồn) KHÔNG làm sai dư nợ: dòng vẫn vào Silver kèm cờ
+    # `dq_warnings`, nếu không dư nợ của khoản vay đó biến mất khỏi báo cáo nợ quá hạn / nợ xấu
+    # mà gate Gold vẫn xanh (gate so Silver với Gold, cả hai đều thiếu). Nhóm nợ dùng cho báo cáo
+    # tính lại từ DPD (`_with_debt_group`), không dùng nhom_no của nguồn. Xem ADR-026.
     rules=[
         critical("acctnbr_not_null", "acctnbr IS NOT NULL"),
         critical("loan_key_unique", "_dup_key_count = 1"),
         Rule("as_of_date_matches_file", "as_of_date = _as_of_date"),
-        Rule("datestart_valid_format", parsed_if_present("datestart")),
         Rule("balance_not_null", not_blank("ducuoi")),
         Rule("balance_not_negative", "ducuoi >= 0"),
-        Rule("start_before_maturity", "datestart <= datemat"),
-        Rule("debt_group_in_range", "nhom_no BETWEEN 1 AND 5"),
+        Rule("datestart_valid_format", parsed_if_present("datestart"), "WARN"),
+        Rule("start_before_maturity", "datestart <= datemat", "WARN"),
+        Rule("debt_group_in_range", "nhom_no BETWEEN 1 AND 5", "WARN"),
         Rule("debt_group_matches_dpd", "nhom_no = debt_group_calc", "WARN"),
         Rule("int_rate_below_40pct", "int_rate <= 0.4", "WARN"),
     ],
     derive_for_dq=_with_debt_group_calc,
     derive_output=_with_debt_group,
+    keep_warnings=True,
+    control_total="coalesce(ducuoiqd, ducuoi)",  # = balance_vnd của loan_fact_daily
 )
 
 TRANSACTIONS = SilverTable(
@@ -726,6 +740,16 @@ class SilverResult:
         """
         return self.checked.select(col).filter(F.col(col).isNotNull()).distinct()
 
+    def control_totals(self, expr: str) -> tuple[float, float]:
+        """(tổng |expr| của lô nguồn, tổng |expr| của phần bị cách ly). Giá trị trị tuyệt đối:
+        dòng dư nợ âm bị cách ly vẫn là một khoản tiền bị loại khỏi báo cáo."""
+        amount = F.abs(F.expr(expr))
+
+        def total(df: DataFrame) -> float:
+            return float(df.agg(F.sum(amount)).first()[0] or 0)
+
+        return total(self.checked), total(self.quarantine)
+
 
 def prepare_silver(
     bronze: DataFrame,
@@ -743,7 +767,7 @@ def prepare_silver(
         if ref_keys is None:
             raise ValueError(f"{spec.name}: cần ref_keys cho khóa ngoại {spec.fk}")
         df = add_fk_flag(df, spec.fk[0], ref_keys)
-    valid, quarantine = apply_dq(df, spec.dq_rules)
+    valid, quarantine = apply_dq(df, spec.dq_rules, keep_warnings=spec.keep_warnings)
     valid = valid.drop(*helper_cols(valid))
     if spec.derive_output:
         valid = spec.derive_output(valid)
