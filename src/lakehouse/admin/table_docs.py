@@ -21,8 +21,9 @@ from lakehouse.admin.governance import PII_COLUMNS
 from lakehouse.common.names import fq
 from lakehouse.control.gold_tables import PUBLISHED_TABLES
 from lakehouse.control.lock import LOCK_TABLE
+from lakehouse.control.report_calendar import CALENDARS
 from lakehouse.control.runs import OPS_DDL
-from lakehouse.control.serving import CALENDARS, VIEW_STATE_TABLE
+from lakehouse.control.serving import VIEW_STATE_TABLE
 from lakehouse.transforms.silver_tables import TABLES as SILVER_TABLES
 
 PII_NOTE = "(PII, có column mask)"

@@ -6,6 +6,7 @@ from pyspark.sql import functions as F
 
 from lakehouse.common.delta_io import list_tables
 from lakehouse.control import serving as sv
+from lakehouse.control.report_calendar import OVERDUE_CALENDAR
 
 D1, D2 = "2026-11-01", "2026-11-02"
 
@@ -233,9 +234,7 @@ def test_overdue_calendar_only_published_dates(spark, clean):
         _activate(spark, d, f"b{i}", f"{d} 07:00:00")
     sv.write_batch(_mart(spark, "2026-11-03", 1.0), "", t, "failed", day_s="2026-11-03")
     sv.create_serving_views(spark, "")
-    cal = {
-        str(r.report_date): r for r in spark.table(f"gold_serving.{sv.OVERDUE_CALENDAR}").collect()
-    }
+    cal = {str(r.report_date): r for r in spark.table(f"gold_serving.{OVERDUE_CALENDAR}").collect()}
     assert sorted(cal) == days  # 2026-11-03 chưa kích hoạt -> không có
     r = cal["2026-11-02"]
     assert (str(r.previous_date), str(r.previous_month_date), str(r.previous_year_date)) == (
