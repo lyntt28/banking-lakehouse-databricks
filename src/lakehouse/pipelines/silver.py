@@ -45,15 +45,8 @@ from lakehouse.control.lock import ensure_held, writer_lock
 from lakehouse.control.rollback import rollback_after_failure
 from lakehouse.control.runs import ensure_ops_tables, record_run, record_versions, watermark
 from lakehouse.transforms.dq import breached_rules, dq_summary
-from lakehouse.transforms.silver import (
-    CUSTOMER_TRACKED,
-    ORDER,
-    TABLES,
-    SilverResult,
-    SilverTable,
-    prepare_silver,
-    quarantine_records,
-)
+from lakehouse.transforms.silver import SilverResult, prepare_silver, quarantine_records
+from lakehouse.transforms.silver_tables import CUSTOMER_TRACKED, ORDER, TABLES, SilverTable
 
 
 @dataclass(frozen=True)
@@ -444,7 +437,7 @@ def gate(
 
 # ---------------------------------------------------------------- 5) publish
 def write_silver(valid: DataFrame, spec: SilverTable, target: str, day: str) -> None:
-    """Ghi 1 bảng Silver theo `write_mode` của bảng (xem transforms/silver.py)."""
+    """Ghi 1 bảng Silver theo `write_mode` của bảng (xem transforms/silver_tables.py)."""
     if spec.write_mode == "scd2":
         scd2_upsert(valid, target, spec.key[0], CUSTOMER_TRACKED, day)
     elif spec.write_mode == "replace_day":

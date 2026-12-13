@@ -56,7 +56,7 @@ landing (CSV/JSON, Volume)
 
 ## Cột dùng chung
 Mô tả 1 lần cho mọi bảng Silver / Gold có cột đó. Task `table_docs` của job daily ghi mô tả bảng
-(mục Gold / Ops ở trên; Silver sinh từ spec trong `lakehouse/transforms/silver.py`) và mô tả cột
+(mục Gold / Ops ở trên; Silver sinh từ spec trong `lakehouse/transforms/silver_tables.py`) và mô tả cột
 (bảng dưới) vào Unity Catalog (`COMMENT`), chỉ khi khác bản đang có. Cột PII được ghi thêm
 "(PII, có column mask)" theo `PII_COLUMNS` trong `lakehouse/admin/governance.py`.
 

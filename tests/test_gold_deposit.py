@@ -14,7 +14,8 @@ from lakehouse.transforms.gold_deposit import (
     build_mart_deposit_trend,
     nation_group,
 )
-from lakehouse.transforms.silver import TABLES, prepare_silver
+from lakehouse.transforms.silver import prepare_silver
+from lakehouse.transforms.silver_tables import TABLES
 
 DATES = ["2026-09-30", "2026-10-31", "2026-11-01"]
 

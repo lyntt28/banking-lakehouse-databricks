@@ -16,7 +16,7 @@ from pyspark.sql import functions as F
 
 from lakehouse.bi.lakeview import build_all
 from lakehouse.bi.lakeview.card import card_sql
-from lakehouse.control import serving as sv
+from lakehouse.control.report_calendar import report_calendar_body
 from lakehouse.transforms import gold_cards as gc
 
 FX = 25_000
@@ -142,7 +142,7 @@ def views(spark, daily, txns):
     monthly(daily, txns, "2026-11-15").createOrReplaceTempView("gold_card_mart_kpi_monthly")
     published = ", ".join(f"(DATE'{d}')" for d in HIST + NOV[:15])
     spark.sql(
-        sv.report_calendar_body(f"SELECT * FROM VALUES {published} AS t(as_of_date)")
+        report_calendar_body(f"SELECT * FROM VALUES {published} AS t(as_of_date)")
     ).createOrReplaceTempView("gold_card_report_calendar")
     spark.createDataFrame(
         [(date(2020, 1, 1), "USD", float(FX))],

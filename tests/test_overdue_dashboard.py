@@ -10,7 +10,7 @@ import pytest
 from dashboard_sql import literals, localize
 
 from lakehouse.bi.lakeview.overdue import overdue_sql
-from lakehouse.control import serving as sv
+from lakehouse.control.report_calendar import report_calendar_body
 from lakehouse.transforms import gold_cards, reconcile
 
 FX = 25_000
@@ -98,7 +98,7 @@ def views(spark):
     ).createOrReplaceTempView("gold_ref_fx_rates")
     published = ", ".join(f"(DATE'{d}')" for d in DATES)
     spark.sql(
-        sv.report_calendar_body(f"SELECT * FROM VALUES {published} AS t(as_of_date)")
+        report_calendar_body(f"SELECT * FROM VALUES {published} AS t(as_of_date)")
     ).createOrReplaceTempView("gold_overdue_report_calendar")
     return {"silver": silver, "mart": mart}
 

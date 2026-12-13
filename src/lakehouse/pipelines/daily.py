@@ -28,7 +28,7 @@ from lakehouse.control.calendar import corrected_days, pending_dates
 from lakehouse.control.lock import writer_lock
 from lakehouse.control.runs import gold_missing_days, watermark
 from lakehouse.pipelines import gold, silver
-from lakehouse.transforms.silver import ORDER, TABLES
+from lakehouse.transforms.silver_tables import ORDER, TABLES
 
 
 class CorrectionNeedsReplay(RuntimeError):

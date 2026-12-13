@@ -11,7 +11,7 @@ import pytest
 from dashboard_sql import literals, localize
 
 from lakehouse.bi.lakeview.deposit import deposit_sql
-from lakehouse.control import serving as sv
+from lakehouse.control.report_calendar import report_calendar_body
 from lakehouse.transforms import gold_deposit as gd
 
 FX = 25_000
@@ -270,7 +270,7 @@ def views(spark, ref, trend):
     _, hist = trend
     hist.createOrReplaceTempView("gold_dep_mart_trend")
     spark.sql(
-        sv.report_calendar_body("SELECT DISTINCT as_of_date FROM gold_dep_mart_trend")
+        report_calendar_body("SELECT DISTINCT as_of_date FROM gold_dep_mart_trend")
     ).createOrReplaceTempView("gold_deposit_report_calendar")
     spark.createDataFrame(
         [(date(2020, 1, 1), "USD", float(FX))],

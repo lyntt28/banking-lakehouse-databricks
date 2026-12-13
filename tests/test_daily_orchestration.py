@@ -10,7 +10,7 @@ from lakehouse.control.calendar import (
     pending_dates,
 )
 from lakehouse.control.runs import assert_fresh, assert_reset_allowed
-from lakehouse.transforms.silver import ORDER
+from lakehouse.transforms.silver_tables import ORDER
 
 
 def test_pending_dates_catches_up_after_outage():
