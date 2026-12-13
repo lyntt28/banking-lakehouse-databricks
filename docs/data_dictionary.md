@@ -64,6 +64,7 @@ Mô tả 1 lần cho mọi bảng Silver / Gold có cột đó. Task `table_docs
 | `date_key` | Khoá `dim_date`, dạng yyyyMMdd |
 | `batch_id` | Lần publish Gold đã ghi dòng này (= run_id Gold); người đọc dùng `gold_serving`, chỉ thấy batch đã kích hoạt |
 | `_batch_marker` | Dòng đánh dấu batch (mọi cột khác NULL); bỏ qua khi đọc bảng gốc |
+| `dq_warnings` | Rule DQ mức WARN mà dòng vi phạm (mảng rỗng = sạch). Dòng vẫn được giữ vì lỗi không làm sai số liệu chính (vd khoản vay sai ngày giải ngân vẫn giữ dư nợ) |
 | `branchnbr` | Mã chi nhánh (`dim_branch`) |
 | `mng_br` | Chi nhánh quản lý khoản thẻ (`dim_branch`) |
 | `sal_br` | Chi nhánh bán thẻ (`dim_branch`) |

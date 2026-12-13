@@ -23,6 +23,8 @@ Kịch bản sự cố:
     6b. file sửa (correction)      -> ngày mới nhất: chạy lại Silver rồi Gold; ngày cũ: dừng
     6c3. file sửa NGOÀI cửa sổ      -> job không tự thấy, không chặn; replay do người vận hành
     6d. file sửa có giá trị KHÁC    -> giá trị sửa vào Silver + Gold, dòng bị rút khỏi file mất
+    6e. khoản vay sai ngày giải ngân -> vẫn vào Silver (có cờ) và Gold: dư nợ không rơi
+    6f. dư nợ bị cách ly quá lớn    -> ControlTotalFailed, Silver / Gold không đổi
     7. gián đoạn nhiều ngày        -> daily chạy bù xen kẽ Silver/Gold = chạy từng ngày
     7b. ngày thiếu riêng file loans -> vẫn vào kế hoạch (date spine đọc MỌI bảng bắt buộc) và
                                       dừng ở SourceFilesMissing, không bị bỏ qua im lặng
@@ -715,6 +717,90 @@ def test_6d_correction_with_changed_values_replaces_the_day(spark, published):
     d1 = spark.table("silver.loan_snapshots").filter(F.col("as_of_date") == F.lit(D1).cast("date"))
     assert d1.filter(F.col("acctnbr") == removed).count() == 1
     _assert_integrity(spark)
+
+
+def _resend_loans(spark, day, **changes):
+    """File loans sửa của `day`: `changes` = cột bronze -> {acctnbr: giá trị mới}."""
+    from pyspark.sql import functions as F
+
+    df = spark.table("bronze.loans").filter(F.col("_as_of_date") == F.lit(day).cast("date"))
+    for col, by_acct in changes.items():
+        new = F.col(col)
+        for acct, value in by_acct.items():
+            new = F.when(F.col("acctnbr") == acct, F.lit(value)).otherwise(new)
+        df = df.withColumn(col, new)
+    (
+        df.withColumn("_source_file", F.concat(F.col("_source_file"), F.lit(".corrected")))
+        .withColumn("_load_ts", F.current_timestamp())
+        .write.format("delta")
+        .mode("append")
+        .saveAsTable("bronze.loans")
+    )
+
+
+def _clean_loan(spark, day):
+    """1 khoản vay sạch (không cờ), dư nợ dương của ngày `day` trong Silver."""
+    from pyspark.sql import functions as F
+
+    return (
+        spark.table("silver.loan_snapshots")
+        .filter((F.col("as_of_date") == F.lit(day).cast("date")) & (F.size("dq_warnings") == 0))
+        .filter(F.col("ducuoi") > 0)
+        .orderBy("acctnbr")
+        .first()
+        .acctnbr
+    )
+
+
+def _loan_balance(spark, day):
+    from pyspark.sql import functions as F
+
+    return (
+        spark.table("gold_serving.loan_fact_daily")
+        .filter(F.col("as_of_date") == F.lit(day).cast("date"))
+        .agg(F.sum("balance_vnd"))
+        .first()[0]
+    )
+
+
+def test_6e_loan_with_bad_start_date_keeps_its_balance(spark, published):
+    """Trước đây khoản vay sai định dạng ngày giải ngân bị cách ly -> dư nợ biến mất khỏi báo
+    cáo nợ quá hạn mà gate Gold vẫn xanh (gate so Silver với Gold, cả hai cùng thiếu)."""
+    from pyspark.sql import functions as F
+
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import SilverConfig
+
+    acct = _clean_loan(spark, D2)
+    before = _loan_balance(spark, D2)
+    _resend_loans(spark, D2, datestart={acct: "31-Dec-2020"})
+
+    assert daily.run(spark, SilverConfig(catalog="")) == [D2]
+    row = (
+        spark.table("silver.loan_snapshots")
+        .filter((F.col("as_of_date") == F.lit(D2).cast("date")) & (F.col("acctnbr") == acct))
+        .first()
+    )
+    assert row.datestart is None and "datestart_valid_format" in row.dq_warnings
+    assert _loan_balance(spark, D2) == before  # dư nợ của khoản vay vẫn trong Gold
+    _assert_integrity(spark)
+
+
+def test_6f_large_quarantined_balance_stops_silver(spark, published):
+    """1 khoản vay dư nợ âm rất lớn: số DÒNG lỗi dưới ngưỡng 5% nhưng số TIỀN bị cách ly vượt
+    -> dừng trước khi ghi Silver, Gold đang phục vụ không đổi."""
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.silver import ControlTotalFailed, SilverConfig
+
+    acct = _clean_loan(spark, D2)
+    huge = "-5000000000000.00"
+    _resend_loans(spark, D2, ducuoi={acct: huge}, ducuoiqd={acct: huge})
+
+    with pytest.raises(ControlTotalFailed, match="loan_snapshots"):
+        daily.run(spark, SilverConfig(catalog=""))
+    assert _runs(spark, "silver")[-1] == (D2, "FAILED")
+    assert _silver_fingerprint(spark) == published["silver_ok"]
+    assert _gold_fingerprint(spark) == published["gold_ok"]
 
 
 def test_6c_correction_older_than_watermark_stops_for_replay(spark, published):

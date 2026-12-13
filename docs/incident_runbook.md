@@ -26,6 +26,10 @@ Gold chỉ ghi sau gate. Nếu lỗi ở `gold:publish` (hạ tầng giữa ch�
 - `SELECT * FROM <c>.ops.dq_results WHERE run_id = '<run_id>' AND status <> 'PASS'`
 - Mẫu lỗi: `ops.dq_quarantine` (chỉ data_engineers – có PII).
 - Lỗi nguồn → yêu cầu gửi lại file (tên khác) → chạy lại. Rule quá chặt → sửa rule qua PR.
+- `ControlTotalFailed` (cùng nhóm lỗi): số dòng lỗi dưới ngưỡng nhưng **số tiền** bị cách ly
+  (dư nợ vay, `SilverTable.control_total`) vượt `max_fail_pct` % tổng của file. Log
+  `control_total_quarantined` có tổng nguồn và phần bị cách ly; tìm dòng trong
+  `ops.dq_quarantine` (`table_name = 'loan_snapshots'`), thường là dư nợ âm / thiếu. Xử lý như trên.
 
 ## 3. `GateFailed` (bước `gold:gate`)
 - `ops.recon_card_kpi` / `ops.recon_deposit` ngày đó, status ≠ MATCH; số liệu gate ở cột

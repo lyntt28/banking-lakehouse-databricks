@@ -9,7 +9,8 @@ Mỗi ngày dữ liệu (`process_day`):
                         khoá ngoại (`dependency_levels`) chạy song song khi cfg.parallel
     3. record_dq      - ghi ops.dq_results + ops.dq_quarantine của CẢ ngày (2 commit, không phải
                         2 commit / bảng)
-    4. gate           - ngưỡng DQ từng rule + đối soát số dòng; lệch -> dừng, bảng silver chưa
+    4. gate           - ngưỡng DQ từng rule + tổng kiểm soát (dư nợ vay bị cách ly) + đối soát
+                        số dòng; lệch -> dừng, bảng silver chưa
                         bị đụng (bảng thứ 5 lỗi thì 4 bảng trước vẫn nguyên bản cũ)
     5. publish        - silver_stage -> silver (lưu version trước khi ghi; lỗi giữa chừng ->
                         RESTORE mọi bảng đã ghi, như Gold)
@@ -135,6 +136,24 @@ class SourceFilesMissing(RuntimeError):
 class DQGateFailed(RuntimeError):
     """Một rule DQ vượt ngưỡng (`max_fail_pct` hoặc rule critical): không ghi Silver ngày này.
     Xem ops.dq_quarantine / ops.dq_results, sửa nguồn rồi chạy lại."""
+
+
+class ControlTotalFailed(DQGateFailed):
+    """Phần tổng kiểm soát (vd dư nợ vay) bị cách ly vượt `max_fail_pct` % tổng của file nguồn:
+    không ghi Silver ngày này, dù số DÒNG lỗi còn dưới ngưỡng. Xử lý như DQGateFailed."""
+
+
+def control_total_breach(
+    name: str, source: float, quarantined: float, max_fail_pct: float
+) -> str | None:
+    """Mô tả vi phạm nếu phần bị cách ly vượt ngưỡng, None nếu đạt. Nguồn tổng 0 -> đạt."""
+    pct = quarantined / source * 100 if source else 0.0
+    if pct <= max_fail_pct:
+        return None
+    return (
+        f"{name}: tổng kiểm soát bị cách ly {quarantined:,.2f} / {source:,.2f} "
+        f"= {pct:.2f}% > {max_fail_pct}%"
+    )
 
 
 class ReconciliationFailed(RuntimeError):
@@ -385,6 +404,28 @@ def record_dq(
 
 
 # ---------------------------------------------------------------- 4) gate
+def check_control_total(
+    cfg: SilverConfig, day: str, run_id: str, name: str, res: SilverResult
+) -> None:
+    """Bảng có `control_total` (dư nợ vay): log phần tiền bị cách ly, dừng nếu vượt ngưỡng."""
+    expr = TABLES[name].control_total
+    if not expr:
+        return
+    source, quarantined = res.control_totals(expr)
+    if quarantined:
+        log(
+            "control_total_quarantined",
+            table=name,
+            as_of_date=day,
+            run_id=run_id,
+            source=source,
+            quarantined=quarantined,
+        )
+    breach = control_total_breach(name, source, quarantined, cfg.max_fail_pct)
+    if breach:
+        raise ControlTotalFailed(f"DQ gate: {breach} (run_id={run_id}, xem ops.dq_quarantine)")
+
+
 def gate(
     cfg: SilverConfig,
     day: str,
@@ -392,7 +433,8 @@ def gate(
     checked: dict[str, TableCheck],
     n_quarantine: dict[str, int],
 ) -> list[tuple]:
-    """Ngưỡng DQ từng rule rồi đối soát số dòng, theo thứ tự ORDER (lỗi đầu tiên dừng ngày).
+    """Ngưỡng DQ từng rule, tổng kiểm soát rồi đối soát số dòng, theo thứ tự ORDER (lỗi đầu
+    tiên dừng ngày).
     Trả về báo cáo (bảng, bronze, silver, quarantine, trùng, khớp)."""
     report = []
     for name in (n for n in ORDER if n in checked):
@@ -404,6 +446,7 @@ def gate(
                 f"DQ gate: {name} vượt ngưỡng: {'; '.join(breached)} "
                 f"(run_id={run_id}, xem ops.dq_results)"
             )
+        check_control_total(cfg, day, run_id, name, res)
         n_quar = n_quarantine[name]
         ok = reconciliation_ok(tc.n_bronze, tc.n_valid, n_quar, res)
         report.append((name, tc.n_bronze, tc.n_valid, n_quar, res.exact_dupes, ok))
