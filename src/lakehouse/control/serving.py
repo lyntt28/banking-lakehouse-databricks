@@ -58,7 +58,9 @@ def active_by_date_sql(catalog: str) -> str:
 
 
 def latest_batch_sql(catalog: str) -> str:
-    return f"(SELECT max_by(run_id, published_at) FROM {_pointer(catalog)})"
+    """Batch kích hoạt gần nhất (mọi ngày). Câu SELECT trần, chưa bọc ngoặc: muốn dùng làm
+    subquery thì người gọi tự bọc."""
+    return f"SELECT max_by(run_id, published_at) FROM {_pointer(catalog)}"
 
 
 def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
@@ -185,7 +187,7 @@ def ensure_batch_column(spark, catalog: str, table: str) -> None:
             f"t.{BATCH_COL} = a.batch_id"
         )
     else:
-        latest = spark.sql(latest_batch_sql(catalog)[1:-1]).first()[0]
+        latest = spark.sql(latest_batch_sql(catalog)).first()[0]
         spark.sql(f"UPDATE {target} SET {BATCH_COL} = '{latest}'")
 
 

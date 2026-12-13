@@ -13,13 +13,15 @@ Luồng cho mỗi bảng (xem `prepare_silver`):
     4. `apply_dq` tách valid / quarantine. Đối soát: bronze = silver + quarantine + exact_dupes
        + superseded.
 
-Phần ghi Delta (MERGE / SCD2) nằm trong notebook src/02_silver, vì cần Delta Lake.
+Module này chỉ biến đổi DataFrame, không ghi bảng. Phần ghi Delta (MERGE / SCD2 / ghi đè
+ngày) ở pipelines/silver.py (`publish`, `write_silver`) và common/delta_io.py.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Literal, get_args
 
 from pyspark.sql import Column, DataFrame, Window
@@ -108,15 +110,23 @@ SCHEMA_DRIFT = critical("no_unknown_source_columns", "_rescued_data IS NULL")
 D_MDY = "MM/dd/yyyy"
 
 
-def _lazy(fn: Callable[..., Column]) -> Callable[..., Callable[[], Column]]:
-    """Column chỉ tạo được khi có SparkSession -> cấu hình lưu hàm, gọi lúc chạy."""
-    return lambda *a: lambda: fn(*a)
+# Column chỉ tạo được khi đã có SparkSession, mà cấu hình bảng (TABLES) được dựng lúc import
+# module. Nên `cast` lưu HÀM chưa gọi (partial): `_num("amount")` = "khi chạy, gọi
+# to_num("amount")". `cast_columns` gọi từng hàm lúc xử lý.
+def _str(c: str) -> Callable[[], Column]:
+    return partial(_blank_to_null, c)
 
 
-_str = _lazy(_blank_to_null)
-_date = _lazy(to_date_safe)
-_ts = _lazy(to_ts_safe)
-_num = _lazy(to_num)
+def _date(c: str, *fmts: str) -> Callable[[], Column]:
+    return partial(to_date_safe, c, *fmts)
+
+
+def _ts(c: str, *fmts: str) -> Callable[[], Column]:
+    return partial(to_ts_safe, c, *fmts)
+
+
+def _num(c: str, dtype: str = "decimal(22,2)") -> Callable[[], Column]:
+    return partial(to_num, c, dtype)
 
 
 BRANCHES = SilverTable(

@@ -220,7 +220,7 @@ at most two Gold batches kept per republished date.
 been run (that was the `bank_dev` build of 2026-11-30, generator `scale=1.0`; the current build is
 `scale=0.3` — ~6k customers, ~29k core transactions per date), so this repo makes no claim about
 how the cost curve behaves at a larger volume. The
-[README status table](../README.md#status-honest) marks measured numbers as measured and everything
+[status table](status.md) marks measured numbers as measured and everything
 else as code-only.
 
 ## 9. Machine learning

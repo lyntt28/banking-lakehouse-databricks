@@ -175,7 +175,7 @@ def test_rollback_only_when_lock_held_and_not_activated():
 def test_gate_catches_branch_offsets_and_empty_day():
     from decimal import Decimal
 
-    from lakehouse.transforms.gold_cards import mismatched_keys
+    from lakehouse.transforms.reconcile import mismatched_keys
 
     silver = {"A": {"bal": Decimal(100)}, "B": {"bal": Decimal(200)}}
     gold = {"A": {"bal": Decimal(150)}, "B": {"bal": Decimal(150)}}  # tổng vẫn 300

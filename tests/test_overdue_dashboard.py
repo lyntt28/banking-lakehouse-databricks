@@ -11,7 +11,7 @@ from dashboard_sql import literals, localize
 
 from lakehouse.bi.lakeview.overdue import overdue_sql
 from lakehouse.control import serving as sv
-from lakehouse.transforms import gold_cards as gc
+from lakehouse.transforms import gold_cards, reconcile
 
 FX = 25_000
 MONTH_ENDS = [date(2025, 10, 31), date(2025, 11, 30), date(2025, 12, 31)] + [
@@ -90,7 +90,7 @@ def views(spark):
         "sal_br string, del_grp string, port_acc bigint, ovd_acc bigint, "
         "port_bal decimal(22,2), ovd_bal decimal(22,2)",
     ).selectExpr("*", "'Credit Card' AS product_type")
-    mart = gc.build_mart_card_overdue_daily(silver)
+    mart = gold_cards.build_mart_card_overdue_daily(silver)
     mart.createOrReplaceTempView("gold_card_mart_overdue_daily")
     spark.createDataFrame(
         [(date(2025, 1, 1), "USD", float(FX))],
@@ -127,11 +127,11 @@ def test_same_grain_rows_are_summed_not_dropped(views):
 
 
 def test_silver_gold_reconciliation_exact_decimal(views):
-    rec = gc.overdue_reconciliation(views["silver"], views["mart"])
+    rec = reconcile.overdue_reconciliation(views["silver"], views["mart"])
     assert all(r["match"] for r in rec.values())
     assert isinstance(rec["ovd_bal"]["gold"], Decimal)
     broken = views["mart"].limit(3)
-    assert not gc.overdue_reconciliation(views["silver"], broken)["port_bal"]["match"]
+    assert not reconcile.overdue_reconciliation(views["silver"], broken)["port_bal"]["match"]
 
 
 def test_reconciliation_catches_branch_offsets_with_correct_total(views):
@@ -157,7 +157,7 @@ def test_reconciliation_catches_branch_offsets_with_correct_total(views):
         )
         .drop("_g")
     )
-    rec = gc.overdue_reconciliation(views["silver"], shifted)["port_bal"]
+    rec = reconcile.overdue_reconciliation(views["silver"], shifted)["port_bal"]
     assert rec["silver"] == rec["gold"]  # tổng toàn hàng vẫn khớp
     assert not rec["match"] and rec["bad_branches"] == sorted([a, b])
 

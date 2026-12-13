@@ -10,9 +10,8 @@ from lakehouse.transforms.gold_cards import (
     build_mart_card_kpi_daily,
     build_mart_card_spend_mix,
     card_kpi_metrics,
-    deposit_reconciliation,
-    reconcile,
 )
+from lakehouse.transforms.reconcile import deposit_reconciliation, reconcile_card_kpi
 
 AS_OF = "2026-11-01"
 
@@ -29,7 +28,9 @@ def card_daily(results):
 
 @pytest.fixture(scope="module")
 def recon(results, card_daily):
-    return reconcile(card_kpi_metrics(card_daily), results["card_kpi_source"].valid).cache()
+    return reconcile_card_kpi(
+        card_kpi_metrics(card_daily), results["card_kpi_source"].valid
+    ).cache()
 
 
 def test_card_daily_one_row_per_dims(card_daily):
@@ -84,7 +85,7 @@ def test_reconcile_flags_mismatch(spark):
         ],
         "trx_date date, metric_code string, metric_value double, is_rate boolean",
     )
-    st = {r.metric_code: r.status for r in reconcile(gold, src).collect()}
+    st = {r.metric_code: r.status for r in reconcile_card_kpi(gold, src).collect()}
     assert st == {
         "EOP_Total": "MISMATCH",
         "Total_Spending_Amt": "WITHIN_TOLERANCE",

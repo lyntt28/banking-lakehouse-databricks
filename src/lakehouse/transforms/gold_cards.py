@@ -1,4 +1,4 @@
-"""Gold cho dashboard Thẻ (Card Business) + đối soát với file tổng hợp của hệ thống nguồn.
+"""Gold cho dashboard Thẻ (Card Business).
 
 Mart
     card_mart_kpi_daily     ngày x chi nhánh x loại KH x kênh phát hành: thẻ hiện hữu, mở mới,
@@ -7,10 +7,10 @@ Mart
     card_mart_kpi_monthly   tháng x chi nhánh x loại KH x kênh (tính tại as_of_date): tồn tại
                             ngày chốt, luỹ kế MTD / YTD, thẻ dùng distinct MTD, độ đầy đủ
                             (chỉ tiêu kế hoạch ghép ở dashboard SQL theo đúng loại KH)
-Đối soát
-    card_kpi_metrics        mart ngày -> mã chỉ tiêu giống file card_kpi nguồn
-    reconcile               so sánh Gold vs nguồn theo từng metric, có dung sai riêng
-    deposit_reconciliation  dep_mart_daily vs deposit_summary
+    card_mart_overdue_daily thẻ quá hạn theo nhóm nợ / chi nhánh (dashboard Overdue)
+Chuẩn bị đối soát
+    card_kpi_metrics        mart ngày -> mã chỉ tiêu giống file card_kpi nguồn (so sánh ở
+                            transforms/reconcile.py)
 """
 
 from __future__ import annotations
@@ -303,99 +303,6 @@ def card_kpi_metrics(daily: DataFrame) -> DataFrame:
     return x.select("as_of_date", F.explode(stack).alias("m")).select("as_of_date", "m.*")
 
 
-# Dung sai mặc định: chỉ tiêu tồn / số thẻ phải khớp tuyệt đối (sai lệch do làm tròn file nguồn
-# <= 1 đơn vị). Chỉ tiêu dựa trên giao dịch cho lệch <= 1%: khi 2 giao dịch trùng txn_id,
-# Silver đưa CẢ HAI vào quarantine (không biết bản nào đúng) còn hệ thống nguồn giữ bản đầu.
-TXN_BASED = (
-    "Using_",
-    "Usage_",
-    "_Spending_Amt",
-    "Purchasing_Amt",
-    "Cash_Advance_Amt",
-    "Installment_Amt",
-    "Flexi_Amt",
-    "Avg_Spending",
-    "Domestic_Rate",
-    "XBorder_Rate",
-    "Offline_Rate",
-    "Online_Rate",
-)
-
-
-def reconcile(
-    gold: DataFrame, source: DataFrame, abs_tol: float = 1.0, txn_rel_tol_pct: float = 1.0
-) -> DataFrame:
-    """gold: (as_of_date, metric_code, gold_value); source: silver.card_kpi_source.
-    Trả về từng metric: giá trị 2 bên, chênh lệch, MATCH / WITHIN_TOLERANCE / MISMATCH /
-    MISSING_IN_GOLD / MISSING_IN_SOURCE."""
-    src = source.select(
-        F.col("trx_date").alias("as_of_date"),
-        "metric_code",
-        F.col("metric_value").alias("source_value"),
-        "is_rate",
-    )
-    j = gold.join(src, ["as_of_date", "metric_code"], "full")
-    is_txn = F.lit(False)
-    for p in TXN_BASED:
-        is_txn = is_txn | F.col("metric_code").contains(p)
-    diff = F.col("gold_value") - F.col("source_value")
-    rel = F.when(F.col("source_value") != 0, F.abs(diff) / F.abs(F.col("source_value")) * 100)
-    # tỷ lệ % làm tròn 2 số lẻ ở nguồn -> cho lệch 0.01 điểm %
-    tol = F.when(F.coalesce(F.col("is_rate"), F.lit(False)), F.lit(0.011)).otherwise(abs_tol)
-    status = (
-        F.when(F.col("gold_value").isNull(), "MISSING_IN_GOLD")
-        .when(F.col("source_value").isNull(), "MISSING_IN_SOURCE")
-        .when(F.abs(diff) <= tol, "MATCH")
-        .when(is_txn & (F.coalesce(rel, F.lit(0)) <= txn_rel_tol_pct), "WITHIN_TOLERANCE")
-        .otherwise("MISMATCH")
-    )
-    return j.select(
-        "as_of_date",
-        "metric_code",
-        "gold_value",
-        "source_value",
-        diff.alias("diff"),
-        F.round(rel, 4).alias("diff_pct"),
-        status.alias("status"),
-    )
-
-
-def deposit_reconciliation(
-    mart_deposit: DataFrame, deposit_summary: DataFrame, fx: DataFrame, group_of: dict[str, str]
-) -> DataFrame:
-    """Số dư tiền gửi Gold (quy đổi triệu VND) vs file deposit_summary, theo ngày x nhóm TK x
-    tiền tệ x chi nhánh. group_of: product_type -> ACCOUNT_GROUP."""
-    gmap = F.create_map(*[x for kv in group_of.items() for x in (F.lit(kv[0]), F.lit(kv[1]))])
-    rate = fx.select(F.col("rate_date").alias("as_of_date"), "currencycd", "rate_to_vnd")
-    gold = (
-        mart_deposit.join(rate, ["as_of_date", "currencycd"], "left")
-        .withColumn("account_group", gmap[F.col("product_type")])
-        .groupBy("as_of_date", "account_group", "currencycd", "branchnbr")
-        # Decimal: balance (decimal) x tỷ giá (decimal) / 10^6 (số nguyên) -> không qua double
-        .agg(
-            F.sum(
-                (F.col("balance") * F.col("rate_to_vnd") / F.lit(1_000_000)).cast("decimal(38,6)")
-            ).alias("gold_mil_vnd")
-        )
-    )
-    src = deposit_summary.select(
-        F.col("stnd_dt").alias("as_of_date"),
-        "account_group",
-        "currencycd",
-        "branchnbr",
-        F.col("balance_mil_vnd").alias("source_mil_vnd"),
-    )
-    j = gold.join(src, ["as_of_date", "account_group", "currencycd", "branchnbr"], "full")
-    diff = F.col("gold_mil_vnd") - F.col("source_mil_vnd")
-    return j.withColumn("diff", diff).withColumn(
-        "status",
-        F.when(F.col("gold_mil_vnd").isNull(), "MISSING_IN_GOLD")
-        .when(F.col("source_mil_vnd").isNull(), "MISSING_IN_SOURCE")
-        .when(F.abs(diff) <= 0.01, "MATCH")  # nguồn làm tròn 2 số lẻ (triệu VND)
-        .otherwise("MISMATCH"),
-    )
-
-
 def build_mart_card_overdue_daily(src: DataFrame) -> DataFrame:
     """silver.card_overdue_source -> gold.card_mart_overdue_daily (VND, chưa quy đổi USD).
 
@@ -419,52 +326,3 @@ def build_mart_card_overdue_daily(src: DataFrame) -> DataFrame:
             F.sum("ovd_bal").alias("ovd_bal"),
         )
     )
-
-
-OVD_MEASURES = ("port_acc", "ovd_acc", "port_bal", "ovd_bal")
-
-
-def _decimal(v, name: str):
-    from decimal import Decimal
-
-    if isinstance(v, float):
-        raise TypeError(f"{name}: số tiền / số lượng phải là DECIMAL / BIGINT, không float")
-    return Decimal(v) if v is not None else Decimal(0)
-
-
-def totals_by(df: DataFrame, key: str, measures: tuple[str, ...]) -> dict[str, dict]:
-    """{giá trị key: {measure: Decimal}} trong MỘT lần agg. Dùng cho đối soát theo chi nhánh
-    (vài chục nhóm -> collect nhỏ). Tiền giữ Decimal, không qua float."""
-    rows = df.groupBy(key).agg(*[F.sum(m).alias(m) for m in measures]).collect()
-    return {r[key]: {m: _decimal(r[m], m) for m in measures} for r in rows}
-
-
-def mismatched_keys(silver: dict[str, dict], gold: dict[str, dict]) -> list[str]:
-    """Nhóm (vd chi nhánh) lệch giữa 2 bên, kể cả nhóm chỉ có ở 1 bên. Đúng tổng nhưng sai
-    từng chi nhánh (A +50, B -50) vẫn bị bắt."""
-    from decimal import Decimal
-
-    zero = {m: Decimal(0) for v in (*silver.values(), *gold.values()) for m in v}
-    return sorted(
-        str(k) for k in set(silver) | set(gold) if silver.get(k, zero) != gold.get(k, zero)
-    )
-
-
-def overdue_reconciliation(silver: DataFrame, gold: DataFrame) -> dict[str, dict]:
-    """Đối soát Silver (card_overdue_source, 1 ngày) vs Gold (card_mart_overdue_daily, cùng
-    ngày): 4 chỉ tiêu phải khớp TUYỆT ĐỐI cho TỪNG chi nhánh quản lý (mng_br), không chỉ tổng.
-    Trả về {measure: {silver, gold (tổng), bad_branches, match}}."""
-    s = totals_by(silver, "mng_br", OVD_MEASURES)
-    g = totals_by(gold, "mng_br", OVD_MEASURES)
-    out = {}
-    for m in OVD_MEASURES:
-        sm = {k: {m: v[m]} for k, v in s.items()}
-        gm = {k: {m: v[m]} for k, v in g.items()}
-        bad = mismatched_keys(sm, gm)
-        out[m] = {
-            "silver": sum((v[m] for v in sm.values()), _decimal(0, m)),
-            "gold": sum((v[m] for v in gm.values()), _decimal(0, m)),
-            "bad_branches": bad,
-            "match": not bad,
-        }
-    return out
