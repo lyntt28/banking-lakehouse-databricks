@@ -167,7 +167,7 @@ src/lakehouse/          Python package, layered (lower layers never import upper
   pipelines/              orchestration: daily, silver (one function per step), gold + gold_steps
   bi/  admin/             dashboard views + Lakeview generator; governance, Delta maintenance
   control/                batch control: calendar, runs (ops.*), lock, rollback, serving, gold_tables
-  transforms/             pure Spark business logic: bronze, silver, dq, banking, gold*, ml_features
+  transforms/             pure Spark business logic: bronze, silver, silver_tables, dq, banking, gold*, ml_features
   contract.py             data contract with the source system
   common/                 infra without business logic: names, dates, delta_io, ops_log, scd2
 tests/                  pytest unit tests (local Spark), tests/integration (end-to-end + failures)

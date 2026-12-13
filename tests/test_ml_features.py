@@ -16,7 +16,8 @@ from lakehouse.transforms.ml_features import (
     train_model,
     training_set,
 )
-from lakehouse.transforms.silver import TABLES, prepare_silver
+from lakehouse.transforms.silver import prepare_silver
+from lakehouse.transforms.silver_tables import TABLES
 
 AS_OF = "2026-11-01"
 NEED = [

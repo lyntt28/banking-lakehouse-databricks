@@ -20,7 +20,7 @@ from lakehouse.pipelines.gold import (
     assert_reproducible,
     gate_errors,
 )
-from lakehouse.transforms.silver import ORDER
+from lakehouse.transforms.silver_tables import ORDER
 
 OK = GateChecks(silver_balance=Decimal(10), gold_balance=Decimal(10))
 

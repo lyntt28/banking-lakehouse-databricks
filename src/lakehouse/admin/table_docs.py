@@ -23,7 +23,7 @@ from lakehouse.control.gold_tables import PUBLISHED_TABLES
 from lakehouse.control.lock import LOCK_TABLE
 from lakehouse.control.runs import OPS_DDL
 from lakehouse.control.serving import CALENDARS, VIEW_STATE_TABLE
-from lakehouse.transforms.silver import TABLES as SILVER_TABLES
+from lakehouse.transforms.silver_tables import TABLES as SILVER_TABLES
 
 PII_NOTE = "(PII, có column mask)"
 # bảng job ML (src/04_ml) ghi vào gold, ngoài luồng publish nguyên tử

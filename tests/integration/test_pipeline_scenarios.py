@@ -187,7 +187,7 @@ def _gold_fingerprint(spark):
 
 
 def _silver_fingerprint(spark):
-    from lakehouse.transforms.silver import ORDER
+    from lakehouse.transforms.silver_tables import ORDER
 
     return {t: _checksum(spark, f"silver.{t}") for t in ORDER}
 
@@ -195,7 +195,7 @@ def _silver_fingerprint(spark):
 def _assert_integrity(spark):
     """Khóa nghiệp vụ không trùng + SCD2 nhất quán (sau mọi lần chạy / chạy lại)."""
     from lakehouse.transforms.gold import GOLD_KEYS
-    from lakehouse.transforms.silver import ORDER, TABLES
+    from lakehouse.transforms.silver_tables import ORDER, TABLES
 
     for t, key in GOLD_KEYS.items():
         k = ", ".join(key)

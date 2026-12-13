@@ -10,7 +10,7 @@ Each decision: context → decision → alternatives considered → consequences
 
 ## ADR-002: Quarantine instead of dropping bad records
 - **Context:** In banking, silently dropping records breaks reconciliation with source systems.
-- **Decision:** Records failing a FAIL-level rule go to `ops.dq_quarantine` with the rule names. WARN-level rules only log. Each FAIL rule has its own stop threshold: key rules (NULL / duplicate primary key) and source schema drift (`_rescued_data` not NULL) are `critical` (0%: one bad row stops the day); other FAIL rules use the pipeline default of 5%. Three key rules stay at 5% only because the data generator deliberately injects ~1% bad keys (marked in `src/lakehouse/transforms/silver.py`); with a real source they become `critical`.
+- **Decision:** Records failing a FAIL-level rule go to `ops.dq_quarantine` with the rule names. WARN-level rules only log. Each FAIL rule has its own stop threshold: key rules (NULL / duplicate primary key) and source schema drift (`_rescued_data` not NULL) are `critical` (0%: one bad row stops the day); other FAIL rules use the pipeline default of 5%. Three key rules stay at 5% only because the data generator deliberately injects ~1% bad keys (marked in `src/lakehouse/transforms/silver_tables.py`); with a real source they become `critical`.
 - **Consequences:** Row counts always reconcile: bronze = silver + quarantine.
 
 ## ADR-003: SCD Type 2 for customers, not for transactions
