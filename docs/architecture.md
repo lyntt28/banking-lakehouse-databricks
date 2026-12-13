@@ -163,6 +163,7 @@ resources/jobs.yml      Job banking_lakehouse_daily (tasks + retries)
 data_generator/         Fake core-banking data (15 source feeds, see `src/lakehouse/transforms/bronze.py`) with injected errors
 src/00_setup/           Catalog, schemas, volume, ops tables; sample data; governance; maintenance; backfill
 src/01_bronze/ ... 04_ml/  Thin notebooks: read widgets, call lakehouse.pipelines.*.run()
+src/05_orchestration/    Daily job notebook: Silver then Gold for each business date
 src/lakehouse/          Python package, layered (lower layers never import upper ones, tested):
   pipelines/              orchestration: daily, silver (one function per step), gold + gold_steps
   bi/  admin/             dashboard views + Lakeview generator; governance, Delta maintenance

@@ -49,13 +49,14 @@ def overdue_sql(catalog: str) -> dict[str, str]:
     Tỷ lệ = sum(ovd_bal) / sum(port_bal) * 100 trên tử / mẫu đã tổng hợp (không cộng tỷ lệ);
     mẫu = 0 -> NULL. Kỳ so sánh không có dữ liệu -> NULL / 'N/A', không coi là 0.
     USD = VND / tỷ giá USD gần nhất <= :report_date (cùng 1 tỷ giá cho mọi kỳ, như bản gốc)."""
-    G = _q(catalog, "gold_serving")  # view batch đang dùng (lakehouse.control.serving)
-    T, CAL = f"{G}.card_mart_overdue_daily", f"{G}.overdue_report_calendar"
+    gold_serving = _q(catalog, "gold_serving")  # view batch đang dùng (lakehouse.control.serving)
+    overdue_daily = f"{gold_serving}.card_mart_overdue_daily"
+    calendar = f"{gold_serving}.overdue_report_calendar"
     usd = USD_RATE.format(silver=_q(catalog, "silver"))
     # lịch: dòng của ngày báo cáo hiện tại (1 dòng) + tỷ giá
     cal = f"""
 WITH cal AS (SELECT report_date, previous_date, previous_month_date, previous_year_date
-             FROM {CAL} WHERE report_date <= :report_date),
+             FROM {calendar} WHERE report_date <= :report_date),
 cur AS (SELECT c.report_date, c.previous_date, c.previous_month_date, c.previous_year_date,
                {usd} AS usd
         FROM cal c WHERE c.report_date = (SELECT max(report_date) FROM cal))"""
@@ -65,7 +66,7 @@ cur AS (SELECT c.report_date, c.previous_date, c.previous_month_date, c.previous
         """Tổng hợp mart CHỈ trên tập ngày `dates` (CTE có cột d), có lọc chi nhánh."""
         return f"""
 SELECT f.as_of_date{extra_cols}, sum(f.ovd_bal) AS ovd, sum(f.port_bal) AS port
-FROM {T} f JOIN {dates} x ON f.as_of_date = x.d
+FROM {overdue_daily} f JOIN {dates} x ON f.as_of_date = x.d
 WHERE {br}
 GROUP BY f.as_of_date{extra_group}"""
 
@@ -189,8 +190,8 @@ ORDER BY overdue_ratio DESC, branch LIMIT 5""",
         # danh sách CN: chỉ đọc snapshot publish mới nhất (không quét toàn lịch sử)
         "ovd_branch_options": f"""
 SELECT 'all' AS branch UNION ALL
-SELECT DISTINCT mng_br FROM {T}
-WHERE as_of_date = (SELECT max(report_date) FROM {CAL}) AND mng_br IS NOT NULL""",
+SELECT DISTINCT mng_br FROM {overdue_daily}
+WHERE as_of_date = (SELECT max(report_date) FROM {calendar}) AND mng_br IS NOT NULL""",
     }
 
 

@@ -63,15 +63,15 @@ def deposit_sql(catalog: str) -> dict[str, str]:
     Tiền tệ: số dư lưu VND; hiển thị nghìn USD theo tỷ giá USD gần nhất <= ngày báo cáo ĐÃ
     CHỌN (resolved), cùng 1 tỷ giá cho mọi kỳ so sánh. Thiếu dữ liệu -> NULL (không hiện 0).
     Tỷ lệ / tỷ trọng tính lại từ tử số / mẫu số đã cộng."""
-    G, S = _q(catalog, "gold_serving"), _q(catalog, "silver")
-    CAL = f"{G}.deposit_report_calendar"
+    gold_serving, silver = _q(catalog, "gold_serving"), _q(catalog, "silver")
+    calendar = f"{gold_serving}.deposit_report_calendar"
     cur = f"""
 WITH cur AS (
   SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,
-         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM {S}.ref_fx_rates x
+         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM {silver}.ref_fx_rates x
           WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd
-  FROM {CAL} c
-  WHERE c.report_date = (SELECT max(report_date) FROM {CAL} WHERE report_date <= :report_date))"""
+  FROM {calendar} c
+  WHERE c.report_date = (SELECT max(report_date) FROM {calendar} WHERE report_date <= :report_date))"""  # noqa: E501
 
     def loc(a: str = "f") -> str:
         return (
@@ -80,11 +80,11 @@ WITH cur AS (
         )
 
     prod = "(:product = 'all' OR f.group_class = :product)"
-    T, M = f"{G}.dep_mart_trend", f"{G}.dep_mart_monthly"
+    trend, monthly = f"{gold_serving}.dep_mart_trend", f"{gold_serving}.dep_mart_monthly"
     CASA, TEN, NEW = (
-        f"{G}.dep_mart_casa_customer",
-        f"{G}.dep_mart_by_tenor",
-        f"{G}.dep_mart_new_accounts",
+        f"{gold_serving}.dep_mart_casa_customer",
+        f"{gold_serving}.dep_mart_by_tenor",
+        f"{gold_serving}.dep_mart_new_accounts",
     )
     k = "/ cur.usd / 1000"
     return {
@@ -93,7 +93,7 @@ WITH cur AS (
 , t AS (SELECT sum(f.balance_vnd) AS bal,
                CASE WHEN bool_and(f.monthly_avg_complete)
                     THEN sum(f.monthly_avg_balance_vnd) END AS mavg
-        FROM {T} f JOIN cur ON f.as_of_date = cur.d WHERE {loc()}),
+        FROM {trend} f JOIN cur ON f.as_of_date = cur.d WHERE {loc()}),
 c AS (SELECT sum(f.retail_customers) AS retail
       FROM {CASA} f JOIN cur ON f.as_of_date = cur.d WHERE {loc()})
 SELECT cur.d AS report_date, t.bal {k} AS ending_balance, t.mavg {k} AS monthly_avg_balance,
@@ -107,7 +107,7 @@ FROM cur CROSS JOIN t CROSS JOIN c""",
                     THEN sum(f.monthly_avg_balance_vnd) END AS a0,
                sum(f.monthly_avg_balance_d1) AS a1, sum(f.monthly_avg_balance_m1) AS a2,
                sum(f.monthly_avg_balance_y1) AS a3
-        FROM {T} f JOIN cur ON f.as_of_date = cur.d WHERE {loc()}),
+        FROM {trend} f JOIN cur ON f.as_of_date = cur.d WHERE {loc()}),
 per AS (SELECT stack(3, 1, 'vs Last Day', previous_date, 2, 'vs Last Month',
                      previous_month_date, 3, 'vs Last Year', previous_year_date)
                AS (ord, cmp, dd) FROM cur),
@@ -131,14 +131,14 @@ ORDER BY per.ord""",
 , g AS (SELECT sum(f.diff_y1) AS all_g,
                sum(CASE WHEN f.group_class = '1-CASA' THEN f.diff_y1 END) AS casa_g,
                sum(CASE WHEN f.group_class IN ('2-TD', '3-ISA') THEN f.diff_y1 END) AS tda_g
-        FROM {T} f JOIN cur ON f.as_of_date = cur.d WHERE {loc()}),
+        FROM {trend} f JOIN cur ON f.as_of_date = cur.d WHERE {loc()}),
 tg AS (
   SELECT sum(CASE WHEN f.metric_code = 'DEPOSIT_GROWTH_ALL' THEN f.target_value END) AS all_t,
          sum(CASE WHEN f.metric_code = 'DEPOSIT_GROWTH_CASA' THEN f.target_value END) AS casa_t,
          sum(CASE WHEN f.metric_code = 'DEPOSIT_GROWTH_TD_ISA' THEN f.target_value END)
              AS tda_t
-  FROM (SELECT t.*, b.region FROM {S}.ref_targets t
-        LEFT JOIN {G}.dim_branch b ON b.branchnbr = t.branchnbr) f CROSS JOIN cur
+  FROM (SELECT t.*, b.region FROM {silver}.ref_targets t
+        LEFT JOIN {gold_serving}.dim_branch b ON b.branchnbr = t.branchnbr) f CROSS JOIN cur
   WHERE f.period_type = 'YEAR' AND f.period = CAST(year(cur.d) AS STRING) AND {loc()})
 SELECT g.all_g / nullif(tg.all_t, 0) * 100 AS all_pct,
        g.casa_g / nullif(tg.casa_t, 0) * 100 AS casa_pct,
@@ -148,7 +148,7 @@ FROM g CROSS JOIN tg""",
         + f"""
 SELECT date_format(f.as_of_date, 'MM-dd') AS day, f.as_of_date,
        sum(f.balance_vnd) {k} AS balance
-FROM {T} f JOIN cur ON f.as_of_date BETWEEN date_sub(cur.d, 29) AND cur.d
+FROM {trend} f JOIN cur ON f.as_of_date BETWEEN date_sub(cur.d, 29) AND cur.d
 WHERE {loc()} AND {prod}
 GROUP BY f.as_of_date, cur.usd ORDER BY f.as_of_date""",
         # số dư CUỐI THÁNG (tháng hiện tại = ngày báo cáo) năm nay vs năm trước
@@ -158,13 +158,13 @@ SELECT date_format(to_date(concat(f.month_id, '-01')), 'MMM') AS month,
        concat(f.group_class, CASE WHEN substr(f.month_id, 1, 4) = CAST(year(cur.d) AS STRING)
                                   THEN ' this year' ELSE ' last year' END) AS series,
        sum(f.ending_balance_vnd) {k} AS ending_balance
-FROM {M} f JOIN cur ON f.as_of_date = cur.d
+FROM {monthly} f JOIN cur ON f.as_of_date = cur.d
 WHERE {loc()}
 GROUP BY f.month_id, f.group_class, cur.d, cur.usd""",
         "dep_region": cur
         + f"""
 SELECT coalesce(f.region, 'Others') AS region, sum(f.balance_vnd) {k} AS balance
-FROM {T} f JOIN cur ON f.as_of_date = cur.d
+FROM {trend} f JOIN cur ON f.as_of_date = cur.d
 WHERE {loc()} AND {prod}
 GROUP BY 1, cur.usd""",
         "dep_term": cur
@@ -203,7 +203,7 @@ WHERE substr(n.open_month, 1, 4) = CAST(year(cur.d) AS STRING)""",
 , r AS (SELECT f.group_class, f.account_group, sum(f.balance_vnd) AS bal,
                sum(f.diff_d1) AS d1, sum(f.diff_m1) AS m1, sum(f.diff_y1) AS y1,
                grouping(f.group_class) AS g_class, grouping(f.account_group) AS g_group
-        FROM {T} f JOIN cur ON f.as_of_date = cur.d
+        FROM {trend} f JOIN cur ON f.as_of_date = cur.d
         WHERE {loc()} AND (:currency = 'all' OR f.currencycd = :currency)
           AND (:nationality = 'all' OR f.nationality = :nationality)
         GROUP BY GROUPING SETS ((f.group_class, f.account_group), (f.group_class), ()))
@@ -218,12 +218,12 @@ SELECT CASE WHEN r.g_class = 1 THEN 'GRAND TOTAL' WHEN r.g_group = 1 THEN r.grou
 FROM r CROSS JOIN cur
 ORDER BY r.g_class, r.group_class, r.g_group DESC, r.account_group""",
         "dep_region_options": f"""
-SELECT 'all' AS region UNION ALL SELECT DISTINCT region FROM {G}.dim_branch""",
+SELECT 'all' AS region UNION ALL SELECT DISTINCT region FROM {gold_serving}.dim_branch""",
         "dep_branch_options": f"""
-SELECT 'all' AS branch UNION ALL SELECT DISTINCT branchnbr FROM {G}.dim_branch""",
+SELECT 'all' AS branch UNION ALL SELECT DISTINCT branchnbr FROM {gold_serving}.dim_branch""",
         "dep_product_options": f"""
 SELECT 'all' AS product UNION ALL
-SELECT DISTINCT product_group FROM {G}.dim_product WHERE product_family = 'DEPOSIT'""",
+SELECT DISTINCT product_group FROM {gold_serving}.dim_product WHERE product_family = 'DEPOSIT'""",
         "dep_currency_options": """
 SELECT * FROM VALUES ('all'), ('VND'), ('USD') AS t(currency)""",
         "dep_nationality_options": "\nSELECT * FROM VALUES ('all'), "
@@ -327,7 +327,7 @@ def deposit_dashboard(catalog: str) -> dict:
             )
 
     # 1 trang: Overview & Performance rồi Customer & Product Insights (2 tab của bản gốc gộp lại)
-    Y = 2  # tiêu đề (hàng 0-1) + bộ lọc (hàng 2-3); Overview ở hàng 4
+    header_rows = 2  # tiêu đề (hàng 0-1) + bộ lọc (hàng 2-3); Overview ở hàng 4
     d.text("### Overview", 0, 4, 3)
     # Thẻ KPI (Custom Viz): giá trị + chênh lệch Last Day / Month / Year (thay ô + bảng)
     for i, (kpi, key) in enumerate(
@@ -346,11 +346,11 @@ def deposit_dashboard(catalog: str) -> dict:
                 label_prefix="vs ",
             ),
             2 * i,
-            3 + Y,
+            3 + header_rows,
             2,
             4,
         )
-    d.text("### Target Achievement", 0, 7 + Y)
+    d.text("### Target Achievement", 0, 7 + header_rows)
     # Gauge bán nguyệt (Custom Viz) như bản gốc
     for i, (col, title, key) in enumerate(
         [
@@ -359,14 +359,16 @@ def deposit_dashboard(catalog: str) -> dict:
             ("tda_pct", "TDA/ISA Target (%)", "tda"),
         ]
     ):
-        d.custom_viz(ds["dep_gauges"], title, vega.gauge(c["gauge"][key], col), 2 * i, 8 + Y, 2, 4)
-    d.text("### Balance Trend", 0, 12 + Y)
+        d.custom_viz(
+            ds["dep_gauges"], title, vega.gauge(c["gauge"][key], col), 2 * i, 8 + header_rows, 2, 4
+        )
+    d.text("### Balance Trend", 0, 12 + header_rows)
     d.custom_viz(
         ds["dep_daily30"],
         "Ending Balance - Last 30 Days",
         vega.bars("day", "balance", color=c["daily"], y_title="Balance (K USD)", glossy=True),
         0,
-        13 + Y,
+        13 + header_rows,
         6,
         7,
     )
@@ -386,17 +388,17 @@ def deposit_dashboard(catalog: str) -> dict:
             series="series",
         ),
         0,
-        20 + Y,
+        20 + header_rows,
         6,
         8,
     )
-    d.text("### Deposit Mix", 0, 28 + Y)
+    d.text("### Deposit Mix", 0, 28 + header_rows)
     d.custom_viz(
         ds["dep_region"],
         "Regional Deposit Distribution",
         vega.donut("region", "balance", c["region"], glossy=True, big=True),
         0,
-        29 + Y,
+        29 + header_rows,
         2,
         7,
     )
@@ -416,17 +418,17 @@ def deposit_dashboard(catalog: str) -> dict:
             glossy=True,
         ),
         2,
-        29 + Y,
+        29 + header_rows,
         4,
         7,
     )
-    d.text("### Customer & Product Insights", 0, 36 + Y)
+    d.text("### Customer & Product Insights", 0, 36 + header_rows)
     d.custom_viz(
         ds["dep_casa_customer"],
         "CASA Customer Distribution",
         vega.donut("segment", "customers", c["casa"], glossy=True, big=True),
         0,
-        37 + Y,
+        37 + header_rows,
         2,
         7,
     )
@@ -442,7 +444,7 @@ def deposit_dashboard(catalog: str) -> dict:
             glossy=True,
         ),
         2,
-        37 + Y,
+        37 + header_rows,
         4,
         7,
     )
@@ -469,7 +471,7 @@ def deposit_dashboard(catalog: str) -> dict:
             accent=c["daily"],
         ),
         0,
-        44 + Y,
+        44 + header_rows,
         6,
         9,
     )

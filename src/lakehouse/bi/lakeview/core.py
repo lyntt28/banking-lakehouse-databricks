@@ -186,57 +186,30 @@ class Dash:
         cat: str,
         val: str,
         series: str | None = None,
-        colors: dict | None = None,
-        single_color: str | None = None,
         layout: str | None = None,
-        horizontal: bool = False,
-        cat_title: str = "",
         val_title: str = "",
-        sort_desc: bool = False,
-        labels: bool = True,
     ) -> None:
-        """kind: bar | line | pie. Dữ liệu dạng dài: (cat, [series], val)."""
+        """Biểu đồ bar | line native của Lakeview, dữ liệu dạng dài (cat, [series], val).
+        Biểu đồ cần màu / nhãn / xoay ngang riêng dùng `custom_viz` + vega.py."""
         agg = f"sum({val})"
         fields = [(cat, f"`{cat}`"), (agg, f"SUM(`{val}`)")]
-        if series:
-            fields.insert(1, (series, f"`{series}`"))
-        if kind == "pie":
-            enc = {
-                "angle": {
-                    "fieldName": agg,
-                    "scale": {"type": "quantitative"},
-                    "displayName": val_title or val,
-                },
-                "color": {
-                    "fieldName": cat,
-                    "scale": _cat_scale(colors),
-                    "displayName": cat_title or cat,
-                    "legend": LEGEND,
-                },
-            }
-        else:
-            c_enc = {
-                "fieldName": cat,
-                "scale": {"type": "categorical"},
-                "displayName": cat_title or cat,
-            }
-            if sort_desc:
-                c_enc["scale"]["sort"] = {"by": "y-reversed" if not horizontal else "x-reversed"}
-            v_enc = {
+        enc = {
+            "x": {"fieldName": cat, "scale": {"type": "categorical"}, "displayName": cat},
+            "y": {
                 "fieldName": agg,
                 "scale": {"type": "quantitative"},
                 "displayName": val_title or val,
+            },
+        }
+        if series:
+            fields.insert(1, (series, f"`{series}`"))
+            enc["color"] = {
+                "fieldName": series,
+                "scale": _cat_scale(None),
+                "displayName": "Series",
+                "legend": LEGEND,
             }
-            enc = {"x": v_enc, "y": c_enc} if horizontal else {"x": c_enc, "y": v_enc}
-            if series:
-                enc["color"] = {
-                    "fieldName": series,
-                    "scale": _cat_scale(colors),
-                    "displayName": "Series",
-                    "legend": LEGEND,
-                }
-        if labels:
-            enc["label"] = {"show": True}
+        enc["label"] = {"show": True}
         spec = {
             "version": 3,
             "widgetType": kind,
@@ -245,8 +218,6 @@ class Dash:
         }
         if layout:
             spec["mark"] = {"layout": layout}
-        if single_color:
-            spec.setdefault("mark", {})["colors"] = [single_color]
         self.place(
             {"name": self._wid(kind), "queries": self._query(ds, fields, agg=True), "spec": spec},
             x,

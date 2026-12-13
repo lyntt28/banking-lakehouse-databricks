@@ -1,3 +1,6 @@
+"""Job hằng ngày chọn ngày nào để chạy: bắt kịp sau sự cố, ngày lễ, file sửa trong cửa sổ,
+khoảng trống Gold, chạy lại / phục hồi, và lỗi nào được thử lại."""
+
 import pytest
 
 from lakehouse.contract import missing_tables, required_tables

@@ -34,11 +34,12 @@ from lakehouse.control.lock import ensure_held, writer_lock
 from lakehouse.control.rollback import rollback_after_failure
 from lakehouse.control.runs import ensure_ops_tables, record_run, record_versions, watermark
 from lakehouse.pipelines import gold_steps as steps
-from lakehouse.pipelines.gold_steps import GateFailed, gate_errors
+from lakehouse.pipelines.gold_steps import GateChecks, GateFailed, gate_errors
 
-# GateFailed / gate_errors (gold_steps) và as_money (common.money) xuất lại ở đây cho người gọi.
+# Xuất lại cho người gọi: GateChecks / GateFailed / gate_errors (gold_steps), as_money (money).
 __all__ = [
     "PUBLISHED_TABLES",
+    "GateChecks",
     "GateFailed",
     "GoldConfig",
     "NotReproducible",
@@ -155,7 +156,7 @@ def build_and_publish(
 
     with rec.step("gold:gate"):
         checks = steps.run_gate(ctx, st)
-        log("gold_gate", as_of_date=day_s, run_id=rec.run_id, **checks)
+        log("gold_gate", as_of_date=day_s, run_id=rec.run_id, **checks.as_dict())
 
     with rec.step("gold:publish") as s:
         ensure_held(spark, cfg.catalog)  # mất khoá ghi -> dừng trước khi ghi Gold

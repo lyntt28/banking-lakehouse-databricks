@@ -9,21 +9,21 @@ from lakehouse.bi.lakeview.core import Dash, _q
 def ops_dashboard(catalog: str) -> dict:
     """Dashboard vận hành: batch nào lỗi, ngày nào, bước nào, file nào chưa về, DQ, đối soát,
     Gold đang phục vụ batch nào. Đọc các bảng ops.* do pipelines/ ghi."""
-    OPS = _q(catalog, "ops")
+    ops = _q(catalog, "ops")
     d = Dash("ops", "Lakehouse Operations Monitor")
     ds_kpi = d.dataset(
         "ops_kpi",
         "Current state",
         f"""
-WITH pub AS (SELECT max(as_of_date) AS d FROM {OPS}.published_batches),
+WITH pub AS (SELECT max(as_of_date) AS d FROM {ops}.published_batches),
 last_run AS (SELECT * FROM (SELECT *, row_number() OVER (PARTITION BY as_of_date, layer
                                         ORDER BY started_at DESC, status DESC) AS rn
-                             FROM {OPS}.pipeline_runs) WHERE rn = 1)
+                             FROM {ops}.pipeline_runs) WHERE rn = 1)
 SELECT pub.d AS serving_batch,
        datediff(current_date(), pub.d) AS serving_age_days,
        (SELECT count(*) FROM last_run WHERE status = 'FAILED') AS open_failures,
        (SELECT round(avg(CASE WHEN status = 'SUCCESS' THEN 100.0 ELSE 0 END), 1)
-        FROM {OPS}.pipeline_runs WHERE status <> 'RUNNING'
+        FROM {ops}.pipeline_runs WHERE status <> 'RUNNING'
           AND started_at >= current_timestamp() - INTERVAL 30 DAYS) AS success_rate_30d
 FROM pub
 """,
@@ -36,7 +36,7 @@ FROM pub
 SELECT as_of_date, layer, status, run_id, started_at, finished_at, message
 FROM (SELECT *, row_number() OVER (PARTITION BY as_of_date, layer
                                    ORDER BY started_at DESC, status DESC) AS rn
-      FROM {OPS}.pipeline_runs WHERE as_of_date >= date_sub(current_date(), 14))
+      FROM {ops}.pipeline_runs WHERE as_of_date >= date_sub(current_date(), 14))
 WHERE rn = 1
 ORDER BY as_of_date DESC, layer
 """,
@@ -47,7 +47,7 @@ ORDER BY as_of_date DESC, layer
         "Failed steps",
         f"""
 SELECT logged_at, as_of_date, layer, step, rows_in, rows_out, duration_s, error, run_id
-FROM {OPS}.task_runs WHERE status = 'FAILED' ORDER BY logged_at DESC LIMIT 50
+FROM {ops}.task_runs WHERE status = 'FAILED' ORDER BY logged_at DESC LIMIT 50
 """,
         [],
     )
@@ -56,7 +56,7 @@ FROM {OPS}.task_runs WHERE status = 'FAILED' ORDER BY logged_at DESC LIMIT 50
         "Processing time per day (minutes)",
         f"""
 SELECT date_format(as_of_date, 'yyyy-MM-dd') AS day, layer, sum(duration_s) / 60 AS minutes
-FROM {OPS}.task_runs WHERE status = 'SUCCESS' AND as_of_date >= date_sub(current_date(), 30)
+FROM {ops}.task_runs WHERE status = 'SUCCESS' AND as_of_date >= date_sub(current_date(), 30)
 GROUP BY 1, 2
 """,
         [],
@@ -66,7 +66,7 @@ GROUP BY 1, 2
         "Source files not normal",
         f"""
 SELECT as_of_date, table_name, status, file_count, rows, first_loaded_at
-FROM {OPS}.file_manifest
+FROM {ops}.file_manifest
 WHERE status IN ('MISSING', 'INCOMPLETE', 'MULTIPLE_FILES')
   AND as_of_date >= date_sub(current_date(), 14)
 ORDER BY as_of_date DESC, table_name
@@ -78,7 +78,7 @@ ORDER BY as_of_date DESC, table_name
         "DQ failed rows per day",
         f"""
 SELECT date_format(run_ts, 'yyyy-MM-dd') AS day, severity, sum(failed_rows) AS failed_rows
-FROM {OPS}.dq_results WHERE run_ts >= current_timestamp() - INTERVAL 30 DAYS AND failed_rows > 0
+FROM {ops}.dq_results WHERE run_ts >= current_timestamp() - INTERVAL 30 DAYS AND failed_rows > 0
 GROUP BY 1, 2
 """,
         [],
@@ -88,10 +88,10 @@ GROUP BY 1, 2
         "Reconciliation issues",
         f"""
 SELECT as_of_date, 'card_kpi' AS check, metric_code AS item, status, diff
-FROM {OPS}.recon_card_kpi WHERE status NOT IN ('MATCH', 'WITHIN_TOLERANCE')
+FROM {ops}.recon_card_kpi WHERE status NOT IN ('MATCH', 'WITHIN_TOLERANCE')
 UNION ALL
 SELECT as_of_date, 'deposit', concat_ws('/', account_group, currencycd, branchnbr), status, diff
-FROM {OPS}.recon_deposit WHERE status <> 'MATCH'
+FROM {ops}.recon_deposit WHERE status <> 'MATCH'
 ORDER BY as_of_date DESC LIMIT 100
 """,
         [],

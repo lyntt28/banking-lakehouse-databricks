@@ -56,11 +56,11 @@ def card_sql(catalog: str) -> dict[str, str]:
     So sánh: vs Last Month = tháng trước (cuối tháng); vs Last Year-end = tháng 12 năm trước
     (như API gốc, KHÔNG phải YoY cùng kỳ). Tỷ lệ rủi ro so sánh bằng điểm % (pp).
     Chỉ tiêu: cùng loại KH với số thực hiện (mã CARD_<KPI>_CN / _TC)."""
-    G, S = _q(catalog, "gold_serving"), _q(catalog, "silver")
-    CAL, M, D = (
-        f"{G}.card_report_calendar",
-        f"{G}.card_mart_kpi_monthly",
-        f"{G}.card_mart_kpi_daily",
+    gold_serving, silver = _q(catalog, "gold_serving"), _q(catalog, "silver")
+    calendar, monthly, daily = (
+        f"{gold_serving}.card_report_calendar",
+        f"{gold_serving}.card_mart_kpi_monthly",
+        f"{gold_serving}.card_mart_kpi_daily",
     )
     ct = "CASE :customer_type WHEN 'consumer' THEN 'CN' ELSE 'TC' END"
     cust = f"(:customer_type = 'all' OR f.cust_type = {ct})"
@@ -70,10 +70,10 @@ WITH cur AS (
          date_format(c.report_date, 'yyyy-MM') AS cm,
          date_format(add_months(c.report_date, -1), 'yyyy-MM') AS lm,
          concat(CAST(year(c.report_date) - 1 AS STRING), '-12') AS ye,
-         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM {S}.ref_fx_rates x
+         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM {silver}.ref_fx_rates x
           WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd
-  FROM {CAL} c
-  WHERE c.report_date = (SELECT max(report_date) FROM {CAL} WHERE report_date <= :report_date))"""
+  FROM {calendar} c
+  WHERE c.report_date = (SELECT max(report_date) FROM {calendar} WHERE report_date <= :report_date))"""  # noqa: E501
 
     def flow(c: str, flag: str = "flow_complete") -> str:
         return f"CASE WHEN bool_and(f.{flag}) THEN sum(f.{c}) END"
@@ -94,7 +94,7 @@ WITH cur AS (
          sum(f.eop_members) AS eop, sum(f.balance) AS bal, sum(f.revolving_balance) AS rev,
          sum(f.dpd_1p_balance) AS dpd1, sum(f.dpd_10p_balance) AS dpd10,
          sum(f.dpd_30p_balance) AS dpd30, sum(f.npl_90p_balance) AS npl
-  FROM {M} f JOIN cur ON f.as_of_date = cur.d
+  FROM {monthly} f JOIN cur ON f.as_of_date = cur.d
   WHERE {cust}
   GROUP BY f.year_month),
 six AS (SELECT m.* FROM m CROSS JOIN cur
@@ -139,13 +139,13 @@ LEFT JOIN (
          sum(f.dpd_10p_balance) / nullif(sum(f.balance), 0) * 100 AS dpd_10p_prev,
          sum(f.dpd_30p_balance) / nullif(sum(f.balance), 0) * 100 AS dpd_30p_prev,
          sum(f.npl_90p_balance) / nullif(sum(f.balance), 0) * 100 AS npl_prev
-  FROM {D} f JOIN cur c2 ON f.as_of_date = c2.previous_date WHERE {cust}) p ON true""",
+  FROM {daily} f JOIN cur c2 ON f.as_of_date = c2.previous_date WHERE {cust}) p ON true""",
         # % thay đổi tương đối (số) + % hoàn thành chỉ tiêu; thiếu dữ liệu -> NULL
         "card_kpi_compare": month
         + f"""
 , t AS (SELECT substr(f.metric_code, 1, length(f.metric_code) - 3) AS code, f.period_type,
                f.target_value
-        FROM {S}.ref_targets f CROSS JOIN cur
+        FROM {silver}.ref_targets f CROSS JOIN cur
         WHERE left(f.metric_code, 5) = 'CARD_'
           AND (:customer_type = 'all' OR right(f.metric_code, 2) = {ct})
           AND ((f.period_type = 'MONTH' AND f.period = cur.cm)
@@ -188,7 +188,7 @@ SELECT f.year_month AS month,
        CASE f.acquisition_channel WHEN 'DIGITAL' THEN 'Digital' ELSE 'Branches' END
            AS channel,
        {flow("new_members")} AS cards
-FROM {M} f JOIN cur ON f.as_of_date = cur.d
+FROM {monthly} f JOIN cur ON f.as_of_date = cur.d
 WHERE {cust} AND f.year_month > date_format(add_months(cur.d, -6), 'yyyy-MM')
 GROUP BY 1, 2""",
         "card_in_out": month
@@ -220,7 +220,7 @@ FROM six CROSS JOIN cur""",
                 sum(f.dpd_10p_balance) / nullif(sum(f.balance), 0) * 100 AS r10,
                 sum(f.dpd_30p_balance) / nullif(sum(f.balance), 0) * 100 AS r30,
                 sum(f.npl_90p_balance) / nullif(sum(f.balance), 0) * 100 AS rn
-         FROM {D} f
+         FROM {daily} f
          WHERE f.as_of_date IN (SELECT d FROM cur UNION ALL SELECT previous_date FROM cur
                                 UNION ALL SELECT previous_month_date FROM cur) AND {cust}
          GROUP BY f.as_of_date),

@@ -1,6 +1,8 @@
 """Batch control, gate và structured logging (không cần Spark)."""
 
 import json
+from dataclasses import replace
+from decimal import Decimal
 
 import pytest
 
@@ -12,10 +14,15 @@ from lakehouse.contract import (
     manifest_status,
     missing_file_groups,
 )
-from lakehouse.pipelines.gold import NotReproducible, assert_reproducible, gate_errors
+from lakehouse.pipelines.gold import (
+    GateChecks,
+    NotReproducible,
+    assert_reproducible,
+    gate_errors,
+)
 from lakehouse.transforms.silver import ORDER
 
-OK = {"silver_balance": 10.0, "gold_balance": 10.0, "recon_card_bad": 0, "recon_deposit_bad": 0}
+OK = GateChecks(silver_balance=Decimal(10), gold_balance=Decimal(10))
 
 
 def test_fq_local_and_unity_catalog():
@@ -53,8 +60,15 @@ def test_missing_file_groups_and_incomplete_tables():
 
 def test_gate_passes_only_when_everything_reconciles():
     assert gate_errors(OK) == []
-    assert len(gate_errors({**OK, "gold_balance": 9.0})) == 1
-    assert len(gate_errors({**OK, "recon_card_bad": 3, "recon_deposit_bad": 1})) == 2
+    assert len(gate_errors(replace(OK, gold_balance=Decimal(9)))) == 1
+    assert len(gate_errors(replace(OK, recon_card_bad=3, recon_deposit_bad=1))) == 2
+
+
+def test_gate_checks_serialise_with_the_same_keys_as_before():
+    # ops.published_batches.checks giữ nguyên tên khoá JSON như khi còn là dict
+    saved = json.loads(json.dumps(OK.as_dict(), default=str))
+    assert saved["silver_balance"] == "10" and saved["recon_card_bad"] == 0
+    assert saved["recon_overdue_bad"] == [] and saved["silver_loan_rows"] is None
 
 
 def test_gold_refuses_day_older_than_silver():
@@ -129,18 +143,11 @@ def test_smoke_requires_progress():
 
 
 def test_gate_money_stays_decimal_beyond_float_precision():
-    from decimal import Decimal
-
     from lakehouse.pipelines.gold import as_money, gate_errors
 
     big = Decimal("12345678901234567.89")  # > 2^53: float làm tròn mất .89
     assert float(big) == float(big + Decimal("0.01"))  # float KHÔNG phân biệt được
-    checks = {
-        "silver_balance": as_money(big),
-        "gold_balance": as_money(big + Decimal("0.01")),
-        "recon_card_bad": 0,
-        "recon_deposit_bad": 0,
-    }
+    checks = GateChecks(silver_balance=as_money(big), gold_balance=as_money(big + Decimal("0.01")))
     assert gate_errors(checks)  # Decimal: phát hiện lệch 0,01
     assert as_money(None) == 0
     with pytest.raises(TypeError):
@@ -148,17 +155,9 @@ def test_gate_money_stays_decimal_beyond_float_precision():
 
 
 def test_gate_blocks_overdue_reconciliation_mismatch():
-    from decimal import Decimal
-
-    checks = {
-        "silver_balance": Decimal(1),
-        "gold_balance": Decimal(1),
-        "recon_card_bad": 0,
-        "recon_deposit_bad": 0,
-        "recon_overdue_bad": [],
-    }
+    checks = GateChecks(silver_balance=Decimal(1), gold_balance=Decimal(1))
     assert gate_errors(checks) == []
-    errors = gate_errors({**checks, "recon_overdue_bad": ["ovd_bal"]})
+    errors = gate_errors(replace(checks, recon_overdue_bad=["ovd_bal"]))
     assert len(errors) == 1 and "Overdue" in errors[0] and "ovd_bal" in errors[0]
 
 
@@ -173,8 +172,6 @@ def test_rollback_only_when_lock_held_and_not_activated():
 
 
 def test_gate_catches_branch_offsets_and_empty_day():
-    from decimal import Decimal
-
     from lakehouse.transforms.reconcile import mismatched_keys
 
     silver = {"A": {"bal": Decimal(100)}, "B": {"bal": Decimal(200)}}
@@ -185,6 +182,6 @@ def test_gate_catches_branch_offsets_and_empty_day():
         == []
     )
     assert mismatched_keys({"A": {"bal": Decimal(1)}}, {}) == ["A"]  # thiếu bên Gold
-    assert any("chi nhánh" in e for e in gate_errors({**OK, "balance_bad_branches": ["A"]}))
+    assert any("chi nhánh" in e for e in gate_errors(replace(OK, balance_bad_branches=["A"])))
     # 2 bên cùng rỗng: tổng 0 = 0 nhưng không được coi là đối soát thành công
-    assert any("không có khoản vay" in e for e in gate_errors({**OK, "silver_loan_rows": 0}))
+    assert any("không có khoản vay" in e for e in gate_errors(replace(OK, silver_loan_rows=0)))

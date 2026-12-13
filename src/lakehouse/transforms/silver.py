@@ -84,6 +84,11 @@ class SilverTable:
     write_mode: WriteMode = "merge"
     optional: list[str] = field(default_factory=list)  # cột nguồn mới, file cũ có thể thiếu
     source: str = ""  # tên bảng bronze / thư mục landing (rỗng = name)
+    # Cột tính thêm riêng của bảng (không có thì bỏ qua):
+    # - derive_for_dq: thêm TRƯỚC khi chạy rule (cột phụ cho rule so sánh, bị bỏ ở bản valid)
+    # - derive_output: thêm SAU DQ vào bản valid (cột nghiệp vụ ghi xuống Silver)
+    derive_for_dq: Callable[[DataFrame], DataFrame] | None = None
+    derive_output: Callable[[DataFrame], DataFrame] | None = None
 
     def __post_init__(self) -> None:
         if self.write_mode not in get_args(WriteMode):
@@ -248,6 +253,19 @@ ACCOUNTS = SilverTable(
     ],
 )
 
+
+def _with_debt_group_calc(df: DataFrame) -> DataFrame:
+    """Nhóm nợ tính lại từ số ngày quá hạn, để rule WARN so với nhom_no của nguồn."""
+    return df.withColumn("debt_group_calc", debt_group_col(F.col("songay_nqh")))
+
+
+def _with_debt_group(df: DataFrame) -> DataFrame:
+    """Silver ghi nhóm nợ tính lại từ DPD (nguồn có thể lệch) và cờ nợ xấu (nhóm 3-5)."""
+    return df.withColumn("debt_group", debt_group_col(F.col("songay_nqh"))).withColumn(
+        "is_npl", F.col("debt_group") >= 3
+    )
+
+
 LOANS = SilverTable(
     name="loan_snapshots",
     source="loans",
@@ -293,6 +311,8 @@ LOANS = SilverTable(
         Rule("debt_group_matches_dpd", "nhom_no = debt_group_calc", "WARN"),
         Rule("int_rate_below_40pct", "int_rate <= 0.4", "WARN"),
     ],
+    derive_for_dq=_with_debt_group_calc,
+    derive_output=_with_debt_group,
 )
 
 TRANSACTIONS = SilverTable(
@@ -655,9 +675,7 @@ def cast_columns(df: DataFrame, spec: SilverTable) -> DataFrame:
         else F.lit(None).cast("string").alias("_rescued_data")
     )
     out = df.select(*sel)
-    if spec.name == "loan_snapshots":
-        out = out.withColumn("debt_group_calc", debt_group_col(F.col("songay_nqh")))
-    return out
+    return spec.derive_for_dq(out) if spec.derive_for_dq else out
 
 
 def add_dup_key_count(df: DataFrame, key: list[str]) -> DataFrame:
@@ -697,6 +715,8 @@ class SilverResult:
     valid: DataFrame  # sẵn sàng MERGE (đã bỏ cột phụ, có debt_group/is_npl cho loans)
     quarantine: DataFrame  # mọi cột + _failed_rules
     checked: DataFrame  # bản trước DQ, để dq_summary
+    exact_dupes: int  # số dòng trùng y hệt đã bỏ
+    superseded: int = 0  # số dòng của lần giao file cũ hơn đã bỏ
 
     def known_keys(self, col: str) -> DataFrame:
         """Mọi khóa có trong lô nguồn (kể cả bản ghi bị quarantine vì lỗi thuộc tính khác).
@@ -705,9 +725,6 @@ class SilverResult:
         của một KH CÓ THẬT -> không quarantine theo; chỉ quarantine khi KH không tồn tại.
         """
         return self.checked.select(col).filter(F.col(col).isNotNull()).distinct()
-
-    exact_dupes: int
-    superseded: int = 0
 
 
 def prepare_silver(
@@ -728,11 +745,8 @@ def prepare_silver(
         df = add_fk_flag(df, spec.fk[0], ref_keys)
     valid, quarantine = apply_dq(df, spec.dq_rules)
     valid = valid.drop(*helper_cols(valid))
-    if spec.name == "loan_snapshots":
-        # Silver tính lại nhóm nợ từ DPD (nguồn có thể lệch - rule WARN ghi nhận)
-        valid = valid.withColumn("debt_group", debt_group_col(F.col("songay_nqh"))).withColumn(
-            "is_npl", F.col("debt_group") >= 3
-        )
+    if spec.derive_output:
+        valid = spec.derive_output(valid)
     return SilverResult(
         valid=valid, quarantine=quarantine, checked=df, exact_dupes=dupes, superseded=superseded
     )

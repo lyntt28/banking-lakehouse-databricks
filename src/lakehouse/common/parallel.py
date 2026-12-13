@@ -12,6 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 
 class BranchFailed(RuntimeError):
+    """Nhiều nhánh chạy song song cùng lỗi; `.errors` giữ lỗi gốc của từng nhánh theo tên."""
+
     def __init__(self, errors: dict[str, BaseException]):
         self.errors = errors
         super().__init__("; ".join(f"{k}: {type(e).__name__}: {e}" for k, e in errors.items()))

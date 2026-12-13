@@ -104,7 +104,7 @@ Job daily tự nhận diện file sửa: Bronze có file nạp SAU lần Silver 
 
 ## 7. Task cha chỉ báo `WorkflowException` / "see run output for details"
 
-Task gọi notebook khác (`05_backfill` -> `dbutils.notebook.run("../02_silver/00_daily_silver_gold")`)
+Task gọi notebook khác (`05_backfill` -> `dbutils.notebook.run("../05_orchestration/00_daily_silver_gold")`)
 thì lỗi trên task cha CHỈ là lớp bọc, không có nguyên nhân:
 ```
 Py4JJavaError ... com.databricks.WorkflowException:

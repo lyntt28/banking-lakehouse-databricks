@@ -87,7 +87,7 @@ resources:
           depends_on:
             - task_key: bronze
           notebook_task:
-            notebook_path: ../src/02_silver/00_daily_silver_gold.py
+            notebook_path: ../src/05_orchestration/00_daily_silver_gold.py
           max_retries: 0
 
         # Dashboard views (one view per visual)

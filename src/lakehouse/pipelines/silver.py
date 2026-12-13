@@ -19,6 +19,7 @@ Trạng thái: ops.pipeline_runs (RUNNING/SUCCESS/FAILED/WAITING) + ops.task_run
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -26,7 +27,7 @@ from zoneinfo import ZoneInfo
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from lakehouse.common.dates import DEFAULT_TZ
+from lakehouse.common.dates import DEFAULT_TZ, check_date
 from lakehouse.common.delta_io import merge_upsert, overwrite, overwrite_date, scd2_upsert
 from lakehouse.common.frames import union_all
 from lakehouse.common.names import fq
@@ -78,6 +79,36 @@ class SilverConfig:
     # MẶC ĐỊNH TẮT như GoldConfig.parallel: bật sau khi đo trên Databricks.
     parallel: bool = False
 
+    @classmethod
+    def from_widgets(cls, get: Callable[[str], str], as_of_date: str | None = None) -> SilverConfig:
+        """Dựng cấu hình từ widget notebook (`dbutils.widgets.get`), test được không cần
+        Databricks. Widget trống -> giá trị mặc định của dataclass này, nên mặc định (sla_hour,
+        correction_window_days, ...) chỉ khai báo một chỗ. `as_of_date`: truyền khi notebook đã
+        tự xử lý widget đó (vd giá trị "latest" của smoke test)."""
+
+        def text(name: str) -> str:
+            return get(name).strip()
+
+        def number(name: str, cast: Callable[[str], float | int]) -> float | int | None:
+            value = text(name)
+            return cast(value) if value else None
+
+        as_of = text("as_of_date") if as_of_date is None else as_of_date
+        optional = {
+            "max_fail_pct": number("max_fail_pct", float),
+            "sla_hour": number("sla_hour", int),
+            "correction_window_days": number("correction_window_days", int),
+            "tz": text("timezone") or None,
+        }
+        return cls(
+            catalog=text("catalog"),
+            as_of_date=check_date(as_of) if as_of else "",
+            expected_lag_days=number("expected_lag_days", int),
+            daily_from=text("daily_from"),
+            parallel=text("parallel") == "true",
+            **{k: v for k, v in optional.items() if v is not None},
+        )
+
     def now_local(self) -> datetime:
         if self.now:
             return datetime.fromisoformat(self.now)
@@ -97,15 +128,18 @@ class OutOfOrder(RuntimeError):
 
 
 class SourceFilesMissing(RuntimeError):
-    pass
+    """Ngày chưa đủ file nguồn bắt buộc (thiếu bảng hoặc thiếu nhóm file): dừng, chờ file về
+    rồi chạy lại. Watermark không tiến."""
 
 
 class DQGateFailed(RuntimeError):
-    pass
+    """Một rule DQ vượt ngưỡng (`max_fail_pct` hoặc rule critical): không ghi Silver ngày này.
+    Xem ops.dq_quarantine / ops.dq_results, sửa nguồn rồi chạy lại."""
 
 
 class ReconciliationFailed(RuntimeError):
-    pass
+    """Số dòng không khớp: bronze != valid + quarantine + trùng / bản cũ đã bỏ. Lỗi logic, không
+    phải lỗi dữ liệu nguồn: dừng và điều tra trước khi chạy lại."""
 
 
 DQ_RESULTS_DDL = """CREATE TABLE IF NOT EXISTS {table} (

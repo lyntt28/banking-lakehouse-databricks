@@ -50,7 +50,7 @@ Trước mỗi lần chạy: Git folder → nút nhánh **main** → **Pull** đ
 - **NẾU LỖI:** `PATH_NOT_FOUND` → bước 2 chưa chạy; schema lạ → xem cột `_rescued_data`.
 
 ## 4. `src/00_setup/05_backfill` (Silver + Gold cho mọi ngày, cũ → mới)
-- **MỤC ĐÍCH:** gọi `02_silver/00_daily_silver_gold` không truyền ngày: xử lý mọi ngày sau
+- **MỤC ĐÍCH:** gọi `05_orchestration/00_daily_silver_gold` không truyền ngày: xử lý mọi ngày sau
   watermark trong `ops.pipeline_runs`, mỗi ngày Silver rồi Gold.
 - **Widget:** `catalog = bank_dev`, `reset = false`
 - **`reset = true`:** chỉ dev/test (bị chặn khi catalog là `*_prod`). Drop Silver, Gold, gold_stage
