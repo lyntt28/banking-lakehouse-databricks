@@ -218,7 +218,7 @@ at most two Gold batches kept per republished date.
 
 **What is not known.** Nothing larger than ~20k customers / ~150k transactions per date has been
 run, so this repo makes no claim about how the cost curve behaves at a larger volume. The
-[README status table](../README.md#status-honest) marks measured numbers as measured and everything
+[status table](status.md) marks measured numbers as measured and everything
 else as code-only.
 
 ## 9. Machine learning
