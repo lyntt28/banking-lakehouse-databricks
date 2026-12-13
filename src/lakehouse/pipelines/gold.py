@@ -24,23 +24,25 @@ from dataclasses import dataclass
 from pyspark.sql import SparkSession
 
 from lakehouse.common.dates import check_date
+from lakehouse.common.money import as_money
 from lakehouse.common.names import fq
 from lakehouse.common.ops_log import StepRecorder, log
 from lakehouse.common.parallel import run_branches
-from lakehouse.control import serving as sv
+from lakehouse.control import serving
 from lakehouse.control.gold_tables import PUBLISHED_TABLES
 from lakehouse.control.lock import ensure_held, writer_lock
 from lakehouse.control.rollback import rollback_after_failure
 from lakehouse.control.runs import ensure_ops_tables, record_run, record_versions, watermark
 from lakehouse.pipelines import gold_steps as steps
-from lakehouse.pipelines.gold_steps import GateFailed, as_money, gate_errors
+from lakehouse.pipelines.gold_steps import GateFailed, gate_errors
 
-# GateFailed / as_money / gate_errors định nghĩa ở gold_steps, xuất lại ở đây cho người gọi.
+# GateFailed / gate_errors (gold_steps) và as_money (common.money) xuất lại ở đây cho người gọi.
 __all__ = [
     "PUBLISHED_TABLES",
     "GateFailed",
     "GoldConfig",
     "NotReproducible",
+    "PublishMismatch",
     "PublishState",
     "ServingViewsInvalid",
     "as_money",
@@ -68,6 +70,11 @@ class GoldConfig:
 
 class ServingViewsInvalid(RuntimeError):
     """Batch đã kích hoạt nhưng view gold_serving thiếu / không truy vấn được."""
+
+
+class PublishMismatch(RuntimeError):
+    """Nhánh publish ghi lệch danh mục control/gold_tables.py (thiếu hoặc thừa bảng). Lỗi code,
+    không phải hạ tầng: chạy lại vẫn lệch -> không retry, sửa code rồi chạy lại."""
 
 
 class NotReproducible(RuntimeError):
@@ -169,7 +176,7 @@ def build_and_publish(
             parallel=cfg.parallel and all_exist,
         )
         if mismatch := publish_mismatch(ctx.written):
-            raise RuntimeError(f"Publish lệch danh mục control/gold_tables.py: {mismatch}")
+            raise PublishMismatch(f"Publish lệch danh mục control/gold_tables.py: {mismatch}")
         s.rows_out = st.n_fact_loan
 
         ensure_held(spark, cfg.catalog)  # mất khoá giữa chừng -> KHÔNG kích hoạt (rollback)
@@ -183,7 +190,7 @@ def refresh_serving_views(spark: SparkSession, cfg: GoldConfig) -> list[str]:
     """Tạo lại view gold_serving có định nghĩa đổi rồi kiểm tra các view đó truy vấn được.
     Trả về các view đã tạo lại."""
     expected = [t for t in PUBLISHED_TABLES if spark.catalog.tableExists(cfg.t("gold", t))]
-    views = sv.create_serving_views(spark, cfg.catalog)
+    views = serving.create_serving_views(spark, cfg.catalog)
     broken = {}
     for t in views.changed:
         try:
@@ -202,7 +209,7 @@ def _after_activation(spark: SparkSession, cfg: GoldConfig, day: str, rec: StepR
     Cả 2 bước ghi vào ops.task_runs như mọi bước khác."""
     try:
         with rec.step("gold:cleanup") as s:
-            s.rows_out = len(sv.cleanup_after_activation(spark, cfg.catalog, day, rec.run_id))
+            s.rows_out = len(serving.cleanup_after_activation(spark, cfg.catalog, day, rec.run_id))
     except Exception as e:  # noqa: BLE001
         log("gold_cleanup_failed", as_of_date=day, run_id=rec.run_id, error=str(e))
     with rec.step("gold:serving_views") as s:
@@ -233,7 +240,7 @@ def run_day(spark: SparkSession, cfg: GoldConfig, day: str) -> None:
     except Exception as e:
         # commit kích hoạt có thể đã thành công dù client nhận lỗi (vd mất kết nối lúc commit)
         # -> hỏi lại con trỏ, không tin riêng biến state.activated
-        activated = state.activated or sv.is_activated(spark, cfg.catalog, rec.run_id)
+        activated = state.activated or serving.is_activated(spark, cfg.catalog, rec.run_id)
         msg = f"{type(e).__name__}: {e}" + rollback_after_failure(
             spark, cfg.catalog, "gold", day, rec.run_id, activated
         )

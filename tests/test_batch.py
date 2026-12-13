@@ -287,3 +287,20 @@ def test_retry_only_infrastructure_errors():
 
     with pytest.raises(OSError):
         daily.run_with_retries(always_down, attempts=2, wait_s=1, sleep=lambda s: None)
+
+
+def test_publish_mismatch_is_not_retried():
+    # bảng Gold lệch danh mục là lỗi code: chạy lại sau 2 phút vẫn lệch -> dừng ngay
+    from lakehouse.pipelines import daily
+    from lakehouse.pipelines.gold import PublishMismatch
+
+    attempts, waits = [], []
+
+    def mismatch():
+        attempts.append(1)
+        raise PublishMismatch(["dim_date"])
+
+    with pytest.raises(PublishMismatch):
+        daily.run_with_retries(mismatch, attempts=3, wait_s=5, sleep=waits.append)
+    assert len(attempts) == 1
+    assert waits == []
