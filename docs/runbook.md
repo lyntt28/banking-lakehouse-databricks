@@ -161,7 +161,7 @@ databricks bundle run banking_lakehouse_daily -t dev
 
 **Bảng trạng thái**
 - `ops.pipeline_runs`: mỗi ngày dữ liệu × layer (silver/gold) × lần chạy: RUNNING → SUCCESS/FAILED.
-  Watermark = ngày SUCCESS lớn nhất. Lần đầu nâng cấp (chưa có bảng) → suy từ dữ liệu sẵn có.
+  Watermark = ngày SUCCESS lớn nhất. Chưa có ngày SUCCESS nào → xử lý mọi ngày Bronze đang có.
 - `ops.published_batches`: con trỏ kích hoạt batch Gold (as_of_date, run_id, published_at, số
   liệu gate dạng JSON). Batch đang dùng của ngày D = dòng `published_at` mới nhất của D.
   Consumer (dashboard, ML) đọc schema `gold_serving` (view chỉ thấy batch đang dùng, không đọc

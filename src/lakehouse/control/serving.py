@@ -40,7 +40,6 @@ BATCH_COL = "batch_id"
 # view không lùi về batch cũ. View / candidate luôn loại dòng này ra.
 MARKER_COL = "_batch_marker"
 HIDDEN_COLS = {BATCH_COL, MARKER_COL}
-LEGACY_BATCH = "legacy"
 
 # Loại batch của từng bảng: control/gold_tables.py (snapshot | daily | append).
 
@@ -55,12 +54,6 @@ def active_by_date_sql(catalog: str) -> str:
         f"SELECT as_of_date, max_by(run_id, published_at) AS batch_id "
         f"FROM {_pointer(catalog)} GROUP BY as_of_date"
     )
-
-
-def latest_batch_sql(catalog: str) -> str:
-    """Batch kích hoạt gần nhất (mọi ngày). Câu SELECT trần, chưa bọc ngoặc: muốn dùng làm
-    subquery thì người gọi tự bọc."""
-    return f"SELECT max_by(run_id, published_at) FROM {_pointer(catalog)}"
 
 
 def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
@@ -168,29 +161,6 @@ def create_serving_views(spark, catalog: str) -> ViewRefresh:
     return ViewRefresh([t for t in TABLE_KIND if t in wanted], changed)
 
 
-def ensure_batch_column(spark, catalog: str, table: str) -> None:
-    """Bảng cũ (trước nâng cấp) chưa có batch_id: thêm cột và gán batch đang dùng hiện tại
-    (theo ngày với bảng daily, batch mới nhất với bảng còn lại) để view không mất dữ liệu."""
-    target = fq(catalog, "gold", table)
-    if not spark.catalog.tableExists(target) or BATCH_COL in spark.table(target).columns:
-        return
-    spark.sql(f"ALTER TABLE {target} ADD COLUMNS ({BATCH_COL} STRING)")
-    ptr = _pointer(catalog)
-    has_ptr = spark.catalog.tableExists(ptr) and spark.table(ptr).limit(1).count() > 0
-    if not has_ptr:  # chưa từng publish: tạo dòng kích hoạt 'legacy' cho dữ liệu sẵn có
-        spark.sql(f"UPDATE {target} SET {BATCH_COL} = '{LEGACY_BATCH}'")
-        return
-    if TABLE_KIND[table] == "daily":
-        spark.sql(
-            f"MERGE INTO {target} t USING ({active_by_date_sql(catalog)}) a "
-            f"ON t.as_of_date = a.as_of_date WHEN MATCHED THEN UPDATE SET "
-            f"t.{BATCH_COL} = a.batch_id"
-        )
-    else:
-        latest = spark.sql(latest_batch_sql(catalog)).first()[0]
-        spark.sql(f"UPDATE {target} SET {BATCH_COL} = '{latest}'")
-
-
 def with_marker(df: DataFrame, kind: str, day_s: str | None) -> DataFrame:
     """Dữ liệu của batch + 1 dòng đánh dấu (mọi cột NULL trừ as_of_date / marker)."""
     spark = df.sparkSession
@@ -223,7 +193,6 @@ def write_batch(
     ghi kèm dòng đánh dấu trong cùng commit (xem MARKER_COL)."""
     spark = df.sparkSession
     target = fq(catalog, "gold", table)
-    ensure_batch_column(spark, catalog, table)
     if TABLE_KIND[table] != "append":
         df = with_marker(df, TABLE_KIND[table], day_s)
     df = df.withColumn(BATCH_COL, F.lit(batch_id))
@@ -289,7 +258,7 @@ def kept_batches(spark, catalog: str, batch_id: str, day_s: str | None = None) -
 
 def stale_batches_of_day(spark, catalog: str, day_s: str, keep: set[str]) -> set[str]:
     """Batch của ngày `day_s` có thể còn dòng trong bảng daily mà không được giữ: mọi lần chạy
-    Gold của ngày đó (kể cả lỗi) + batch từng kích hoạt (kể cả 'legacy'), trừ `keep`.
+    Gold của ngày đó (kể cả lỗi) + batch từng kích hoạt, trừ `keep`.
     Rỗng (ngày publish lần đầu, không lỗi) -> bảng daily không có gì để dọn."""
     day = check_date(day_s)
     runs = fq(catalog, "ops", "pipeline_runs")
