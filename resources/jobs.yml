@@ -28,11 +28,6 @@ resources:
         # Smoke test (CD): true = fail the job if it processed no date. Use with as_of_date=latest.
         - name: require_progress
           default: "false"
-        # true = Silver tables on the same foreign-key level, and the 3 Gold branches, run in
-        # parallel. Off by default until measured on Databricks (try: --params parallel=true,
-        # then compare ops.task_runs).
-        - name: parallel
-          default: "false"
         # true = ignore the skip gate and run the whole job even when Gold for the expected date
         # is already published (e.g. a corrected file arrived after the publish, see docs/runbook.md).
         - name: force

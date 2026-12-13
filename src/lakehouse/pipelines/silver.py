@@ -5,8 +5,8 @@ import và test được trên Spark + Delta local (tests/integration).
 
 Mỗi ngày dữ liệu (`process_day`):
     1. check_manifest - bảng bắt buộc thiếu / chưa đủ file -> SourceFilesMissing (ops.file_manifest)
-    2. check_tables   - từng bảng: ép kiểu, DQ, ghi bản ứng viên vào silver_stage. Bảng cùng tầng
-                        khoá ngoại (`dependency_levels`) chạy song song khi cfg.parallel
+    2. check_tables   - từng bảng theo tầng khoá ngoại (`dependency_levels`): ép kiểu, DQ, ghi
+                        bản ứng viên vào silver_stage
     3. record_dq      - ghi ops.dq_results + ops.dq_quarantine của CẢ ngày (2 commit, không phải
                         2 commit / bảng)
     4. gate           - ngưỡng DQ từng rule + tổng kiểm soát (dư nợ vay bị cách ly) + đối soát
@@ -33,7 +33,6 @@ from lakehouse.common.delta_io import merge_upsert, overwrite, overwrite_date, s
 from lakehouse.common.frames import union_all
 from lakehouse.common.names import fq
 from lakehouse.common.ops_log import StepRecorder, log
-from lakehouse.common.parallel import run_branches
 from lakehouse.contract import (
     incomplete_tables,
     manifest_status,
@@ -73,9 +72,6 @@ class SilverConfig:
     # múi giờ nghiệp vụ: quyết định "hôm nay" cho ngày dự kiến + hạn SLA. Đến từ tham số job
     # `timezone` (biến bundle `timezone`), không hardcode trong logic.
     tz: str = DEFAULT_TZ
-    # kiểm tra các bảng cùng tầng khoá ngoại song song (và 3 nhánh Gold, xem daily.py).
-    # MẶC ĐỊNH TẮT như GoldConfig.parallel: bật sau khi đo trên Databricks.
-    parallel: bool = False
 
     @classmethod
     def from_widgets(cls, get: Callable[[str], str], as_of_date: str | None = None) -> SilverConfig:
@@ -102,7 +98,6 @@ class SilverConfig:
             as_of_date=check_date(as_of) if as_of else "",
             expected_lag_days=number("expected_lag_days", int),
             daily_from=text("daily_from"),
-            parallel=text("parallel") == "true",
             **{k: v for k, v in optional.items() if v is not None},
         )
 
@@ -209,7 +204,7 @@ def bronze_dates(spark: SparkSession, cfg: SilverConfig) -> list[str]:
 # ---------------------------------------------------------------- quy tắc (thuần Python)
 def dependency_levels(order: list[str], tables: dict[str, SilverTable]) -> list[list[str]]:
     """Nhóm bảng theo tầng khoá ngoại: tầng 0 không có FK, bảng có FK tới bảng tầng k nằm ở
-    tầng k+1. Bảng cùng tầng độc lập nhau -> kiểm tra song song được. Giữ thứ tự `order`."""
+    tầng k+1, nên bảng tham chiếu luôn được kiểm tra trước bảng con. Giữ thứ tự `order`."""
     level: dict[str, int] = {}
     for name in order:
         fk = tables[name].fk
@@ -343,25 +338,16 @@ def check_tables(
 ) -> None:
     """Kiểm tra mọi bảng có dữ liệu trong ngày, theo tầng khoá ngoại. Kết quả điền vào
     `checked` (cả khi 1 bảng lỗi giữa chừng, các bảng đã xong vẫn có mặt)."""
-
-    def task(name: str):
-        def go() -> None:
+    for level in dependency_levels(ORDER, TABLES):
+        for name in level:
+            if counts[name] == 0:
+                log("table_not_sent", table=name, as_of_date=rec.as_of_date, run_id=rec.run_id)
+                continue
             with rec.step(f"silver:{name}") as s:
                 s.rows_in = counts[name]
                 tc = check_table(spark, cfg, name, bronze[name], counts[name], checked)
                 s.rows_out = tc.n_valid
             checked[name] = tc
-
-        return go
-
-    for level in dependency_levels(ORDER, TABLES):
-        for name in level:
-            if counts[name] == 0:
-                log("table_not_sent", table=name, as_of_date=rec.as_of_date, run_id=rec.run_id)
-        sent = [n for n in level if counts[n] > 0]
-        # lần đầu (bảng stage chưa có) chạy tuần tự: tạo bảng đồng thời dễ đụng nhau
-        stages_exist = all(spark.catalog.tableExists(cfg.t("silver_stage", n)) for n in sent)
-        run_branches({n: task(n) for n in sent}, parallel=cfg.parallel and stages_exist)
 
 
 # ---------------------------------------------------------------- 3) ghi kết quả DQ

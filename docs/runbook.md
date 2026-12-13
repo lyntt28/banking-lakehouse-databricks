@@ -151,7 +151,6 @@ databricks bundle run banking_lakehouse_daily -t dev
 | `timezone` | `${var.timezone}` | Múi giờ nghiệp vụ quyết định "hôm nay" cho ngày dự kiến + SLA (cũng dùng cho lịch job và job giám sát) |
 | `daily_from` | `""` | Ngày bắt đầu lịch hằng ngày; trước đó chỉ đòi snapshot cuối tháng. Trống = tự suy ra |
 | `require_progress` | `false` | `true` = không xử lý ngày nào thì FAIL (CD smoke test) |
-| `parallel` | `false` | `true` = bảng Silver cùng tầng FK + 3 nhánh Gold chạy song song (−12% thời gian, xem benchmark) |
 | `force` | `false` | `true` = bỏ qua `skip_gate`, chạy đủ job kể cả khi ngày dự kiến đã publish |
 
 ---

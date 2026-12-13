@@ -27,7 +27,6 @@ from lakehouse.common.dates import check_date
 from lakehouse.common.money import as_money
 from lakehouse.common.names import fq
 from lakehouse.common.ops_log import StepRecorder, log
-from lakehouse.common.parallel import run_branches
 from lakehouse.control import serving
 from lakehouse.control.gold_tables import PUBLISHED_TABLES
 from lakehouse.control.lock import ensure_held, writer_lock
@@ -60,10 +59,6 @@ __all__ = [
 class GoldConfig:
     catalog: str
     as_of_date: str = ""
-    # publish 3 nhánh loan / card / deposit song song. MẶC ĐỊNH TẮT: trên Spark local (metastore
-    # nhúng) ghi Delta đồng thời đọc ra bảng schema rỗng (integration test); bật sau khi đã
-    # kiểm chứng trên Databricks / Unity Catalog.
-    parallel: bool = False
 
     def t(self, schema: str, table: str) -> str:
         return fq(self.catalog, schema, table)
@@ -169,13 +164,8 @@ def build_and_publish(
             [cfg.t("gold", t) for t in PUBLISHED_TABLES],
         )
         steps.publish_dims(ctx, st)
-        # 3 nhánh ghi bảng khác nhau -> chạy song song được. Lần đầu (bảng Gold chưa có) chạy
-        # tuần tự: tạo bảng đồng thời trên metastore dễ đụng nhau (bảng mới schema rỗng).
-        all_exist = all(ctx.gold_exists(t) for t in PUBLISHED_TABLES)
-        run_branches(
-            {name: (lambda fn=fn: fn(ctx, st)) for name, fn in steps.BRANCHES.items()},
-            parallel=cfg.parallel and all_exist,
-        )
+        for publish_branch in steps.BRANCHES.values():  # loan, card, deposit
+            publish_branch(ctx, st)
         if mismatch := publish_mismatch(ctx.written):
             raise PublishMismatch(f"Publish lệch danh mục control/gold_tables.py: {mismatch}")
         s.rows_out = st.n_fact_loan

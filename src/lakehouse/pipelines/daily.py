@@ -175,9 +175,7 @@ def run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:
 
 
 def _gold(spark: SparkSession, cfg: silver.SilverConfig, day: str) -> list[str]:
-    return gold.run(
-        spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=day, parallel=cfg.parallel)
-    )
+    return gold.run(spark, gold.GoldConfig(catalog=cfg.catalog, as_of_date=day))
 
 
 def _run(spark: SparkSession, cfg: silver.SilverConfig) -> list[str]:

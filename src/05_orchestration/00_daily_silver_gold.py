@@ -18,9 +18,6 @@ dbutils.widgets.text("daily_from", "")  # "" = tự suy ra
 dbutils.widgets.text("timezone", "Asia/Ho_Chi_Minh")
 # smoke test CD: true = không xử lý ngày nào thì FAIL (job xanh phải chứng minh có xử lý)
 dbutils.widgets.text("require_progress", "false")
-# true = kiểm tra các bảng Silver cùng tầng + 3 nhánh Gold song song (mặc định tắt, xem
-# SilverConfig.parallel)
-dbutils.widgets.text("parallel", "false")
 
 # COMMAND ----------
 

@@ -18,7 +18,7 @@ from typing import Literal
 from lakehouse.transforms.gold import GOLD_KEYS
 
 Kind = Literal["snapshot", "daily", "append"]
-# dims ghi trước (tuần tự); 3 nhánh nghiệp vụ ghi bảng khác nhau nên chạy song song được
+# dims ghi trước, rồi lần lượt 3 nhánh nghiệp vụ (mỗi nhánh ghi bảng riêng)
 Branch = Literal["dims", "loan", "card", "deposit"]
 
 
