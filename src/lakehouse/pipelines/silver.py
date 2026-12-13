@@ -73,9 +73,6 @@ class SilverConfig:
     # múi giờ nghiệp vụ: quyết định "hôm nay" cho ngày dự kiến + hạn SLA. Đến từ tham số job
     # `timezone` (biến bundle `timezone`), không hardcode trong logic.
     tz: str = DEFAULT_TZ
-    # cửa sổ soi file sửa: số ngày lùi từ watermark Silver (xem calendar.correction_window_start
-    # và ADR-023). 0 = chỉ soi đúng ngày watermark.
-    correction_window_days: int = 35
     # kiểm tra các bảng cùng tầng khoá ngoại song song (và 3 nhánh Gold, xem daily.py).
     # MẶC ĐỊNH TẮT như GoldConfig.parallel: bật sau khi đo trên Databricks.
     parallel: bool = False
@@ -84,7 +81,7 @@ class SilverConfig:
     def from_widgets(cls, get: Callable[[str], str], as_of_date: str | None = None) -> SilverConfig:
         """Dựng cấu hình từ widget notebook (`dbutils.widgets.get`), test được không cần
         Databricks. Widget trống -> giá trị mặc định của dataclass này, nên mặc định (sla_hour,
-        correction_window_days, ...) chỉ khai báo một chỗ. `as_of_date`: truyền khi notebook đã
+        tz, ...) chỉ khai báo một chỗ. `as_of_date`: truyền khi notebook đã
         tự xử lý widget đó (vd giá trị "latest" của smoke test)."""
 
         def text(name: str) -> str:
@@ -98,7 +95,6 @@ class SilverConfig:
         optional = {
             "max_fail_pct": number("max_fail_pct", float),
             "sla_hour": number("sla_hour", int),
-            "correction_window_days": number("correction_window_days", int),
             "tz": text("timezone") or None,
         }
         return cls(

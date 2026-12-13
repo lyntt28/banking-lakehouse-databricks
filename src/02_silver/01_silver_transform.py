@@ -15,8 +15,7 @@ dbutils.widgets.text("expected_lag_days", "")  # "" = tắt ngày dự kiến / 
 dbutils.widgets.text("sla_hour", "9")
 dbutils.widgets.text("daily_from", "")  # "" = tự suy ra
 dbutils.widgets.text("timezone", "Asia/Ho_Chi_Minh")  # múi giờ nghiệp vụ ("hôm nay")
-# trống = mặc định SilverConfig (35 ngày, tuần tự)
-dbutils.widgets.text("correction_window_days", "")
+# trống = mặc định SilverConfig (tuần tự)
 dbutils.widgets.text("parallel", "false")
 
 # COMMAND ----------

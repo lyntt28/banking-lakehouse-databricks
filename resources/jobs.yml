@@ -25,10 +25,6 @@ resources:
         # "" = derive it from the dates already received.
         - name: daily_from
           default: ""
-        # How far back (days from the Silver watermark) the job looks for corrected files.
-        # Anything older is fixed by an operator-driven replay instead (ADR-023).
-        - name: correction_window_days
-          default: "35"
         # Smoke test (CD): true = fail the job if it processed no date. Use with as_of_date=latest.
         - name: require_progress
           default: "false"

@@ -8,8 +8,7 @@ from lakehouse.pipelines.silver import SilverConfig
 def widgets(**values):
     """Getter giả của dbutils.widgets.get: widget không truyền = trống."""
     names = (
-        "catalog as_of_date max_fail_pct expected_lag_days sla_hour daily_from timezone "
-        "correction_window_days parallel"
+        "catalog as_of_date max_fail_pct expected_lag_days sla_hour daily_from timezone parallel"
     ).split()
     args = {name: "" for name in names} | values
     return args.__getitem__
@@ -29,7 +28,6 @@ def test_widget_values_are_parsed():
             sla_hour="10",
             daily_from="2026-01-01",
             timezone="UTC",
-            correction_window_days="7",
             parallel="true",
         )
     )
@@ -41,7 +39,6 @@ def test_widget_values_are_parsed():
         sla_hour=10,
         daily_from="2026-01-01",
         tz="UTC",
-        correction_window_days=7,
         parallel=True,
     )
 

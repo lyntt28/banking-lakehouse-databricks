@@ -253,9 +253,9 @@ the first date whose files are missing rather than skipping it — so the waterm
 a gap. SCD2 and the snapshot MERGEs require that order (ADR-023).
 
 **A corrected file for a date already published.** The next run that has work handles corrections
-first: it re-runs Silver for that date and then rebuilds Gold as a new batch. Within
-`correction_window_days` of the Silver watermark this is automatic; older than that it is an
-operator-driven replay, because the snapshot tables no longer hold that date's state.
+first: it re-runs Silver for that date and then rebuilds Gold as a new batch. For the date at the
+Silver watermark this is automatic; for an older date the job stops with `CorrectionNeedsReplay`
+and an operator replays from Bronze, because the snapshot tables no longer hold that date's state.
 
 **The publish fails halfway.** Before activation: the tables written so far are restored to the
 version captured in `ops.publish_versions`, so the failed batch leaves nothing behind. After
