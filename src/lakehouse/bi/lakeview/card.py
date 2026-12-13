@@ -56,7 +56,7 @@ def card_sql(catalog: str) -> dict[str, str]:
     So sánh: vs Last Month = tháng trước (cuối tháng); vs Last Year-end = tháng 12 năm trước
     (như API gốc, KHÔNG phải YoY cùng kỳ). Tỷ lệ rủi ro so sánh bằng điểm % (pp).
     Chỉ tiêu: cùng loại KH với số thực hiện (mã CARD_<KPI>_CN / _TC)."""
-    gold_serving, silver = _q(catalog, "gold_serving"), _q(catalog, "silver")
+    gold_serving = _q(catalog, "gold_serving")
     calendar, monthly, daily = (
         f"{gold_serving}.card_report_calendar",
         f"{gold_serving}.card_mart_kpi_monthly",
@@ -70,7 +70,7 @@ WITH cur AS (
          date_format(c.report_date, 'yyyy-MM') AS cm,
          date_format(add_months(c.report_date, -1), 'yyyy-MM') AS lm,
          concat(CAST(year(c.report_date) - 1 AS STRING), '-12') AS ye,
-         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM {silver}.ref_fx_rates x
+         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM {gold_serving}.ref_fx_rates x
           WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd
   FROM {calendar} c
   WHERE c.report_date = (SELECT max(report_date) FROM {calendar} WHERE report_date <= :report_date))"""  # noqa: E501
@@ -145,7 +145,7 @@ LEFT JOIN (
         + f"""
 , t AS (SELECT substr(f.metric_code, 1, length(f.metric_code) - 3) AS code, f.period_type,
                f.target_value
-        FROM {silver}.ref_targets f CROSS JOIN cur
+        FROM {gold_serving}.ref_targets f CROSS JOIN cur
         WHERE left(f.metric_code, 5) = 'CARD_'
           AND (:customer_type = 'all' OR right(f.metric_code, 2) = {ct})
           AND ((f.period_type = 'MONTH' AND f.period = cur.cm)

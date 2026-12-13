@@ -95,7 +95,7 @@ def views(spark):
     spark.createDataFrame(
         [(date(2025, 1, 1), "USD", float(FX))],
         "rate_date date, currencycd string, rate_to_vnd double",
-    ).createOrReplaceTempView("silver_ref_fx_rates")
+    ).createOrReplaceTempView("gold_ref_fx_rates")
     published = ", ".join(f"(DATE'{d}')" for d in DATES)
     spark.sql(
         sv.report_calendar_body(f"SELECT * FROM VALUES {published} AS t(as_of_date)")

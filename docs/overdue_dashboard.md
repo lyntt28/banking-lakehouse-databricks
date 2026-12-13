@@ -44,7 +44,7 @@ comparison tables (3 rows) stay separate.
   No ratio is stored.
 - Overdue ratio = `SUM(ovd_bal) / NULLIF(SUM(port_bal), 0) * 100`, computed after filtering /
   grouping. Zero denominator → NULL.
-- USD = VND / latest USD rate `<= :report_date` (`silver.ref_fx_rates`); the same rate is used for
+- USD = VND / latest USD rate `<= :report_date` (`gold_serving.ref_fx_rates`); the same rate is used for
   every period in one view (as the original). K USD = USD / 1000.
 - Branch filter = management branch (`mng_br`).
 - Debt groups follow the source file. `181-360` and `361+` may be merged into `181+` if the

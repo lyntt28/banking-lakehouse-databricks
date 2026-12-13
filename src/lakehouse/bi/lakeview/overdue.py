@@ -52,7 +52,7 @@ def overdue_sql(catalog: str) -> dict[str, str]:
     gold_serving = _q(catalog, "gold_serving")  # view batch đang dùng (lakehouse.control.serving)
     overdue_daily = f"{gold_serving}.card_mart_overdue_daily"
     calendar = f"{gold_serving}.overdue_report_calendar"
-    usd = USD_RATE.format(silver=_q(catalog, "silver"))
+    usd = USD_RATE.format(gold_serving=_q(catalog, "gold_serving"))
     # lịch: dòng của ngày báo cáo hiện tại (1 dòng) + tỷ giá
     cal = f"""
 WITH cal AS (SELECT report_date, previous_date, previous_month_date, previous_year_date

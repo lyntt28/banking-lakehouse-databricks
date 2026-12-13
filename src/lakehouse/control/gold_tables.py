@@ -39,6 +39,9 @@ GOLD_TABLES: tuple[GoldTable, ...] = (
     GoldTable("dim_branch", "snapshot", "dims"),
     GoldTable("dim_product", "snapshot", "dims"),
     GoldTable("dim_customer", "snapshot", "dims"),
+    # tham chiếu cho dashboard: người đọc chỉ đọc gold_serving, không đọc thẳng Silver
+    GoldTable("ref_fx_rates", "snapshot", "dims"),
+    GoldTable("ref_targets", "snapshot", "dims"),
     # loan
     GoldTable("loan_fact_daily", "daily", "loan"),
     GoldTable("core_fact_transaction", "append", "loan"),

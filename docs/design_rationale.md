@@ -33,7 +33,7 @@ fixed grain; ML needs one row per customer per `as_of_date` with no label leakag
 two different denormalisations. ADR-016, ADR-011.
 
 **Why not Lakeflow Declarative Pipelines (DLT)?** Four requirements it cannot express: an atomic
-publish across 23 tables behind one activation pointer; a gate that decides whether Gold is
+publish across 25 tables behind one activation pointer; a gate that decides whether Gold is
 written *at all* by reconciling against the source's own summary files; a writer lease shared with
 jobs outside the pipeline (maintenance, backfill, manual runs); and planning driven by a business
 calendar with an SLA rather than by arriving data. Plus everything here runs on local Spark in CI.
