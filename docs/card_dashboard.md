@@ -65,5 +65,4 @@ for those months (`--days` covering them, small `--scale`).
 ## 6. Tests
 `tests/test_card_logic.py` (distinct MTD, stock vs flow, mid-month, incremental = rebuild,
 KPI / compare / targets by customer type / year-end, spend per member, pp risk change,
-grouped balance chart), `tests/test_gold_cards.py`, `tests/test_lakeview.py`,
-`tests/test_dashboard_views.py`.
+grouped balance chart), `tests/test_gold_cards.py`, `tests/test_lakeview.py`.

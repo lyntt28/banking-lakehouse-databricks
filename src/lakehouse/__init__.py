@@ -7,7 +7,7 @@ Các tầng (tầng trên được import tầng dưới, KHÔNG ngược lại)
     control/     điều khiển batch: lịch ngày, trạng thái chạy, khoá ghi, rollback, publish Gold
     transforms/  logic nghiệp vụ thuần Spark: DataFrame vào -> DataFrame ra, không ghi bảng
     contract.py  data contract với hệ thống nguồn (thuần Python)
-    common/      hạ tầng không có nghiệp vụ: tên bảng, ngày, ghi Delta, log, SCD2, song song
+    common/      hạ tầng không có nghiệp vụ: tên bảng, ngày, ghi Delta, log, SCD2
 
 Notebook trong src/0*_*/ chỉ đọc widget rồi gọi `lakehouse.pipelines.*.run()`.
 """

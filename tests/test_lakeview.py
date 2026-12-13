@@ -63,8 +63,8 @@ def tables(spark, results):
         "gold_dep_mart_new_accounts": gd.build_mart_deposit_new_accounts(
             r["core_accounts"], AS_OF, r["ref_branches"]
         ).withColumn("as_of_date", F.lit(AS_OF).cast("date")),
-        "silver_ref_targets": r["ref_targets"],
-        "silver_ref_fx_rates": r["ref_fx_rates"],
+        "gold_ref_targets": r["ref_targets"],
+        "gold_ref_fx_rates": r["ref_fx_rates"],
     }
     ops = {
         "pipeline_runs": (

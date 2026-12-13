@@ -137,15 +137,6 @@ def test_snapshot_table_switches_whole_table(spark, clean):
     assert {r.br_name for r in spark.table(f"gold_serving.{t}").collect()} == {"A2", "B"}
 
 
-def test_upgrade_adds_batch_id_to_existing_table(spark, clean):
-    t = "loan_mart_overdue_daily"
-    _mart(spark, D1, 5.0).write.format("delta").saveAsTable(f"gold.{t}")  # bảng cũ
-    _activate(spark, D1, "run-old", "2026-11-01 07:00:00")
-    sv.ensure_batch_column(spark, "", t)
-    sv.create_serving_views(spark, "")
-    assert _serving(spark, t) == {(D1, 5.0)}
-
-
 def test_concurrent_reader_sees_old_or_new_batch_never_mixed_or_empty(spark, clean):
     """Người đọc truy vấn liên tục trong lúc batch mới được ghi, kích hoạt rồi dọn batch cũ:
     mỗi lần đọc phải thấy TRỌN batch cũ hoặc TRỌN batch mới (không lẫn, không rỗng)."""

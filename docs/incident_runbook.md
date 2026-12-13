@@ -62,7 +62,7 @@ dở dang luôn vô hình. Xem `pipeline_runs.message` để biết lỗi xảy 
   rồi chạy lại job để ghi SUCCESS (tạo batch mới cùng nội dung).
 - **View gold_serving lỗi** (`ServingViewsInvalid`, message có "view gold_serving cần sửa"): batch
   đã kích hoạt nhưng view thiếu / không truy vấn được (vd: bảng mới, cột đổi kiểu). Sửa nguyên nhân
-  rồi chạy `03_gold/02_dashboard_views` hoặc chạy lại job.
+  rồi chạy lại job (ngày đó ghi FAILED nên được dựng và publish lại, view được tạo lại).
 - `message` có "ROLLBACK FAILED": rollback tự động cũng lỗi -> làm tay theo Cách 2.
 - Cách 1 (thường dùng): chạy lại job. Publish idempotent (batch mới thay batch cũ, dòng batch cũ
   được dọn sau kích hoạt) nên kết quả hội tụ.

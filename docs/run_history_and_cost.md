@@ -56,13 +56,11 @@ Cost guardrails in the code:
 - **Only prod is scheduled**; test runs only for the CD smoke test (ADR-009).
 - **Storage**: weekly OPTIMIZE + VACUUM (7-day retention); Gold keeps at most two batches per
   re-published day (ADR-012).
-- `parallel=false` by default: parallel mode saves ~12% wall time but runs several Spark jobs
-  at once; on serverless that is not free.
-- **Bounded correction detection**: `daily.find_corrections` used to aggregate `_load_ts` over
-  *every* Bronze date on each run with work, so it grew with history. It now only looks back
-  `correction_window_days` (default 35, a job parameter) from the Silver watermark — a correction
-  older than that was never auto-repairable anyway and needs an operator-driven replay (ADR-023).
-  Not yet re-measured on Databricks.
+- Steps run one at a time. A `parallel` mode saved ~12% wall time on dev but was removed (ADR-020):
+  it ran several Spark jobs at once, which on serverless is not free, and was never turned on.
+- **Correction detection scans every date**: a 35-day window (`correction_window_days`) was tried
+  in PR #52 and removed, because on dev it saved nothing measurable (~2.9 s median either way,
+  [evidence](verify_pr52.md)). Re-check if `find_corrections` grows with history (ADR-023).
 
 To get real numbers on a paid workspace, query the `system.billing.usage` system table filtered
 on the job IDs of this bundle (not available on Free Edition).

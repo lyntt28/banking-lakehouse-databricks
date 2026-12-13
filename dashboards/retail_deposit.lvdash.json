@@ -6,7 +6,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -74,7 +74,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -155,7 +155,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -168,7 +168,7 @@
         "         sum(CASE WHEN f.metric_code = 'DEPOSIT_GROWTH_CASA' THEN f.target_value END) AS casa_t,\n",
         "         sum(CASE WHEN f.metric_code = 'DEPOSIT_GROWTH_TD_ISA' THEN f.target_value END)\n",
         "             AS tda_t\n",
-        "  FROM (SELECT t.*, b.region FROM silver.ref_targets t\n",
+        "  FROM (SELECT t.*, b.region FROM gold_serving.ref_targets t\n",
         "        LEFT JOIN gold_serving.dim_branch b ON b.branchnbr = t.branchnbr) f CROSS JOIN cur\n",
         "  WHERE f.period_type = 'YEAR' AND f.period = CAST(year(cur.d) AS STRING) AND (:region = 'all' OR f.region = :region) AND (:branch = 'all' OR f.branchnbr = :branch))\n",
         "SELECT g.all_g / nullif(tg.all_t, 0) * 100 AS all_pct,\n",
@@ -230,7 +230,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -309,7 +309,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -375,7 +375,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -453,7 +453,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -519,7 +519,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -584,7 +584,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -653,7 +653,7 @@
       "queryLines": [
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -764,7 +764,7 @@
         ") AS (kpi, title, value, value_fmt, cmp1, cmp1_label, cmp2, cmp2_label, cmp3, cmp3_label, cmp_unit, cmp_fmt, note1, note2)\n",
         "FROM (WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",
@@ -779,7 +779,7 @@
         "FROM cur CROSS JOIN t CROSS JOIN c) k CROSS JOIN (SELECT max(CASE WHEN ord = 1 THEN ending_balance END) AS ending_balance_1, max(CASE WHEN ord = 2 THEN ending_balance END) AS ending_balance_2, max(CASE WHEN ord = 3 THEN ending_balance END) AS ending_balance_3, max(CASE WHEN ord = 1 THEN monthly_avg_balance END) AS monthly_avg_balance_1, max(CASE WHEN ord = 2 THEN monthly_avg_balance END) AS monthly_avg_balance_2, max(CASE WHEN ord = 3 THEN monthly_avg_balance END) AS monthly_avg_balance_3, max(CASE WHEN ord = 1 THEN retail_customers END) AS retail_customers_1, max(CASE WHEN ord = 2 THEN retail_customers END) AS retail_customers_2, max(CASE WHEN ord = 3 THEN retail_customers END) AS retail_customers_3 FROM (\n",
         "WITH cur AS (\n",
         "  SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,\n",
-        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM silver.ref_fx_rates x\n",
+        "         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM gold_serving.ref_fx_rates x\n",
         "          WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd\n",
         "  FROM gold_serving.deposit_report_calendar c\n",
         "  WHERE c.report_date = (SELECT max(report_date) FROM gold_serving.deposit_report_calendar WHERE report_date <= :report_date))\n",

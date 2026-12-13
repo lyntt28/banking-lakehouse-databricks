@@ -275,7 +275,7 @@ def views(spark, ref, trend):
     spark.createDataFrame(
         [(date(2020, 1, 1), "USD", float(FX))],
         "rate_date date, currencycd string, rate_to_vnd double",
-    ).createOrReplaceTempView("silver_ref_fx_rates")
+    ).createOrReplaceTempView("gold_ref_fx_rates")
     spark.createDataFrame(
         [
             ("DEPOSIT_GROWTH_ALL", "YEAR", "2026", "101", 500.0),
@@ -284,7 +284,7 @@ def views(spark, ref, trend):
         ],
         "metric_code string, period_type string, period string, branchnbr string, "
         "target_value double",
-    ).createOrReplaceTempView("silver_ref_targets")
+    ).createOrReplaceTempView("gold_ref_targets")
     ref["branches"].createOrReplaceTempView("gold_dim_branch")
     spark.createDataFrame(
         [

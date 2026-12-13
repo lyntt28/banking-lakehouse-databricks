@@ -18,7 +18,7 @@ from typing import Literal
 from lakehouse.transforms.gold import GOLD_KEYS
 
 Kind = Literal["snapshot", "daily", "append"]
-# dims ghi trước (tuần tự); 3 nhánh nghiệp vụ ghi bảng khác nhau nên chạy song song được
+# dims ghi trước, rồi lần lượt 3 nhánh nghiệp vụ (mỗi nhánh ghi bảng riêng)
 Branch = Literal["dims", "loan", "card", "deposit"]
 
 
@@ -39,6 +39,9 @@ GOLD_TABLES: tuple[GoldTable, ...] = (
     GoldTable("dim_branch", "snapshot", "dims"),
     GoldTable("dim_product", "snapshot", "dims"),
     GoldTable("dim_customer", "snapshot", "dims"),
+    # tham chiếu cho dashboard: người đọc chỉ đọc gold_serving, không đọc thẳng Silver
+    GoldTable("ref_fx_rates", "snapshot", "dims"),
+    GoldTable("ref_targets", "snapshot", "dims"),
     # loan
     GoldTable("loan_fact_daily", "daily", "loan"),
     GoldTable("core_fact_transaction", "append", "loan"),

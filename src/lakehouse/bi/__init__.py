@@ -1,1 +1,1 @@
-"""Tầng báo cáo: view cho dashboard (dashboard_views) và sinh file dashboard AI/BI (lakeview)."""
+"""Tầng báo cáo: sinh file dashboard AI/BI (lakeview). Dashboard chỉ đọc gold_serving."""

@@ -6,7 +6,7 @@ unit test kiểm tra nội dung câu lệnh và logic che/lọc (chạy biểu t
 Nhóm (tạo ở Account Console / SCIM, code chỉ GRANT):
     bank_admins       toàn quyền catalog
     data_engineers    đọc/ghi bronze, silver, gold, ops; thấy PII
-    risk_analysts     đọc silver, gold_serving + view dashboard gold.v_*; PII bị che; thấy mọi
+    risk_analysts     đọc silver, gold_serving; PII bị che; thấy mọi
                       chi nhánh; ở ops chỉ đọc bảng kết quả DQ / đối soát / batch (KHÔNG đọc
                       dq_quarantine - record_json chứa PII gốc chưa che)
     branch_users      chỉ đọc view gold_serving của bảng CÓ row filter chi nhánh + dim không
@@ -26,8 +26,6 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from lakehouse.bi.dashboard_views import VIEWS
-
 GROUPS = ["bank_admins", "data_engineers", "risk_analysts", "branch_users"]
 PII_READERS = ["bank_admins", "data_engineers"]  # thấy dữ liệu gốc
 ALL_BRANCHES = ["bank_admins", "data_engineers", "risk_analysts"]
@@ -40,11 +38,7 @@ SCHEMA_GRANTS: dict[str, dict[str, list[str]]] = {
         "data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
         "risk_analysts": ["USE SCHEMA", "SELECT"],
     },
-    # risk_analysts: chỉ USE SCHEMA để đọc view dashboard gold.v_* (cấp theo view bên dưới)
-    "gold": {
-        "data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
-        "risk_analysts": ["USE SCHEMA"],
-    },
+    "gold": {"data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"]},
     # view batch đang dùng (lakehouse.control.serving): dashboard / người đọc chỉ đọc ở đây
     "gold_serving": {
         "data_engineers": ["USE SCHEMA", "SELECT", "MODIFY", "CREATE TABLE"],
@@ -100,8 +94,6 @@ TABLE_GRANTS: dict[str, list[str]] = {
         for t in BRANCH_FILTERED + ["gold.dim_date", "gold.dim_branch", "gold.dim_product"]
     ],
 }
-# view dashboard (lakehouse.bi.dashboard_views) nằm ở schema gold nhưng đọc gold_serving
-TABLE_GRANTS["risk_analysts"] += [f"gold.{name}" for _, _, name, _, _ in VIEWS]
 
 # Quyền bản cũ từng cấp (đọc thẳng bảng gold): thu hồi để chạy lại governance là sạch.
 # REVOKE quyền chưa từng cấp là no-op.

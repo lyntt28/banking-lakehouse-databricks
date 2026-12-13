@@ -147,7 +147,7 @@ def views(spark, daily, txns):
     spark.createDataFrame(
         [(date(2020, 1, 1), "USD", float(FX))],
         "rate_date date, currencycd string, rate_to_vnd double",
-    ).createOrReplaceTempView("silver_ref_fx_rates")
+    ).createOrReplaceTempView("gold_ref_fx_rates")
     tg = [
         ("CARD_NEW_ACQ_CN", "MONTH", "2026-11", "101", 60.0),
         ("CARD_NEW_ACQ_TC", "MONTH", "2026-11", "101", 1000.0),
@@ -158,7 +158,7 @@ def views(spark, daily, txns):
         tg,
         "metric_code string, period_type string, period string, "
         "branchnbr string, target_value double",
-    ).createOrReplaceTempView("silver_ref_targets")
+    ).createOrReplaceTempView("gold_ref_targets")
 
 
 def run(spark, name, report_date, customer_type="consumer"):

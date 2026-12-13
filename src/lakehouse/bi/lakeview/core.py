@@ -488,7 +488,7 @@ def _report_day(table: str, col: str = "as_of_date") -> str:
 
 
 USD_RATE = (
-    "(SELECT max_by(rate_to_vnd, rate_date) FROM {silver}.ref_fx_rates "
+    "(SELECT max_by(rate_to_vnd, rate_date) FROM {gold_serving}.ref_fx_rates "
     "WHERE currencycd = 'USD' AND rate_date <= :report_date)"
 )
 

@@ -63,12 +63,12 @@ def deposit_sql(catalog: str) -> dict[str, str]:
     Tiền tệ: số dư lưu VND; hiển thị nghìn USD theo tỷ giá USD gần nhất <= ngày báo cáo ĐÃ
     CHỌN (resolved), cùng 1 tỷ giá cho mọi kỳ so sánh. Thiếu dữ liệu -> NULL (không hiện 0).
     Tỷ lệ / tỷ trọng tính lại từ tử số / mẫu số đã cộng."""
-    gold_serving, silver = _q(catalog, "gold_serving"), _q(catalog, "silver")
+    gold_serving = _q(catalog, "gold_serving")
     calendar = f"{gold_serving}.deposit_report_calendar"
     cur = f"""
 WITH cur AS (
   SELECT c.report_date AS d, c.previous_date, c.previous_month_date, c.previous_year_date,
-         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM {silver}.ref_fx_rates x
+         (SELECT max_by(x.rate_to_vnd, x.rate_date) FROM {gold_serving}.ref_fx_rates x
           WHERE x.currencycd = 'USD' AND x.rate_date <= c.report_date) AS usd
   FROM {calendar} c
   WHERE c.report_date = (SELECT max(report_date) FROM {calendar} WHERE report_date <= :report_date))"""  # noqa: E501
@@ -137,7 +137,7 @@ tg AS (
          sum(CASE WHEN f.metric_code = 'DEPOSIT_GROWTH_CASA' THEN f.target_value END) AS casa_t,
          sum(CASE WHEN f.metric_code = 'DEPOSIT_GROWTH_TD_ISA' THEN f.target_value END)
              AS tda_t
-  FROM (SELECT t.*, b.region FROM {silver}.ref_targets t
+  FROM (SELECT t.*, b.region FROM {gold_serving}.ref_targets t
         LEFT JOIN {gold_serving}.dim_branch b ON b.branchnbr = t.branchnbr) f CROSS JOIN cur
   WHERE f.period_type = 'YEAR' AND f.period = CAST(year(cur.d) AS STRING) AND {loc()})
 SELECT g.all_g / nullif(tg.all_t, 0) * 100 AS all_pct,
