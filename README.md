@@ -54,11 +54,11 @@ Runs as one Databricks job (setup → bronze → silver_gold → governance → 
 
 | What | Result |
 |---|---|
-| Daily pipeline on Databricks Free Edition (dev) | 42 business dates loaded by 2026-11-30; every date passed the DQ gate, reconciliation and publish |
-| Time per business date (silver_gold) | ~4.4–5.6 min; −27% after refactoring ([details](docs/benchmark_etl.md)) |
-| Dashboard queries (SQL warehouse, warm) | ~250–300 ms per dataset ([benchmark](docs/benchmark.md)) |
+| Daily pipeline on Databricks Free Edition (dev) | 53 business dates (2025-01-31 → 2026-12-01) after a rebuild on 2026-12-05 at generator `scale=0.3`; every date passed the DQ gate, reconciliation and publish |
+| Daily job, one new business date | 15.4 min end to end, all 8 tasks green (2026-12-05); silver_gold ~5.9 min per date across the 53-date backfill ([details](docs/run_history_and_cost.md)) |
+| Dashboard queries (SQL warehouse, warm) | ~250–300 ms per dataset, measured 2026-11-28 on the previous build, not re-measured ([benchmark](docs/benchmark.md)) |
 | Missing-file test on dev | A date without the loans file failed as intended; the watermark did not move ([evidence](docs/verify_pr52.md)) |
-| Insurance cross-sell model (MLflow) | ROC AUC 0.76, lift 3.7× in the top 10% |
+| Insurance cross-sell model (MLflow) | ROC AUC 0.76, lift 3.7× in the top 10%, on the 2026-11-30 build (not re-run since) |
 
 Run history, task timings and operating cost: [docs/run_history_and_cost.md](docs/run_history_and_cost.md).
 
