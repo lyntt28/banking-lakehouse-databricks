@@ -94,39 +94,54 @@ def reconcile_card_kpi(
 def deposit_reconciliation(
     mart_deposit: DataFrame, deposit_summary: DataFrame, fx: DataFrame, group_of: dict[str, str]
 ) -> DataFrame:
-    """Số dư tiền gửi Gold (quy đổi triệu VND) vs file deposit_summary, theo ngày x nhóm TK x
-    tiền tệ x chi nhánh. group_of: product_type -> ACCOUNT_GROUP."""
-    gmap = F.create_map(*[x for kv in group_of.items() for x in (F.lit(kv[0]), F.lit(kv[1]))])
-    rate = fx.select(F.col("rate_date").alias("as_of_date"), "currencycd", "rate_to_vnd")
-    gold = (
-        mart_deposit.join(rate, ["as_of_date", "currencycd"], "left")
-        .withColumn("account_group", gmap[F.col("product_type")])
-        .groupBy("as_of_date", "account_group", "currencycd", "branchnbr")
-        # Decimal: balance (decimal) x tỷ giá (decimal) / 10^6 (số nguyên) -> không qua double
-        .agg(
-            F.sum(
-                (F.col("balance") * F.col("rate_to_vnd") / F.lit(VND_PER_MILLION)).cast(
-                    "decimal(38,6)"
-                )
-            ).alias("gold_mil_vnd")
-        )
+    """Số dư tiền gửi Gold vs file deposit_summary của nguồn, đơn vị triệu VND.
+
+    Input : mart_deposit = gold dep_mart_daily (số dư nguyên tệ theo branchnbr x product_type x
+            currencycd), deposit_summary = silver.dep_summary_source, fx = tỷ giá,
+            group_of = product_type -> ACCOUNT_GROUP (vd {"TD": "Term Deposit"}).
+    Output: 1 dòng / (as_of_date, account_group, currencycd, branchnbr): gold_mil_vnd,
+            source_mil_vnd, diff, status = MATCH / MISMATCH / MISSING_IN_GOLD /
+            MISSING_IN_SOURCE. Gate Gold dừng ngày nếu có dòng khác MATCH.
+    """
+    # Bước 1: product_type -> account_group. create_map cần list phẳng [k1, v1, k2, v2, ...]
+    map_entries = []
+    for product_type, account_group in group_of.items():
+        map_entries.append(F.lit(product_type))
+        map_entries.append(F.lit(account_group))
+    product_to_group = F.create_map(*map_entries)
+
+    # Bước 2: Gold -> triệu VND, gộp về grain của file nguồn
+    fx_rate = fx.select(F.col("rate_date").alias("as_of_date"), "currencycd", "rate_to_vnd")
+    gold = mart_deposit.join(fx_rate, ["as_of_date", "currencycd"], "left")
+    gold = gold.withColumn("account_group", product_to_group[F.col("product_type")])
+    # Decimal: balance (decimal) x tỷ giá (decimal) / 10^6 (số nguyên) -> không qua double
+    balance_mil_vnd = (F.col("balance") * F.col("rate_to_vnd") / F.lit(VND_PER_MILLION)).cast(
+        "decimal(38,6)"
     )
-    src = deposit_summary.select(
+    gold = gold.groupBy("as_of_date", "account_group", "currencycd", "branchnbr").agg(
+        F.sum(balance_mil_vnd).alias("gold_mil_vnd")
+    )
+
+    # Bước 3: nguồn, đổi tên cột cho cùng grain
+    source = deposit_summary.select(
         F.col("stnd_dt").alias("as_of_date"),
         "account_group",
         "currencycd",
         "branchnbr",
         F.col("balance_mil_vnd").alias("source_mil_vnd"),
     )
-    j = gold.join(src, ["as_of_date", "account_group", "currencycd", "branchnbr"], "full")
+
+    # Bước 4: FULL JOIN -> thấy cả dòng chỉ có ở 1 bên
+    grain = ["as_of_date", "account_group", "currencycd", "branchnbr"]
+    joined = gold.join(source, grain, "full")
     diff = F.col("gold_mil_vnd") - F.col("source_mil_vnd")
-    return j.withColumn("diff", diff).withColumn(
-        "status",
+    status = (
         F.when(F.col("gold_mil_vnd").isNull(), "MISSING_IN_GOLD")
         .when(F.col("source_mil_vnd").isNull(), "MISSING_IN_SOURCE")
         .when(F.abs(diff) <= DEPOSIT_TOLERANCE_MIL_VND, "MATCH")
-        .otherwise("MISMATCH"),
+        .otherwise("MISMATCH")
     )
+    return joined.withColumn("diff", diff).withColumn("status", status)
 
 
 OVD_MEASURES = ("port_acc", "ovd_acc", "port_bal", "ovd_bal")

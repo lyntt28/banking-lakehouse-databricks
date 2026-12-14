@@ -142,7 +142,8 @@ def build_stage(ctx: DayContext) -> Staged:
         gold.build_mart_loan_overdue_daily(fact_loan, dim_product), "loan_mart_overdue_daily"
     )
 
-    # deposit: snapshot TK đúng ngày (TK bị cách ly hôm nay vẫn còn dòng cũ trong silver)
+    # deposit: snapshot TK đúng ngày (TK bị cách ly hôm nay vẫn còn dòng cũ trong silver,
+    # với `_as_of_date` cũ -> lọc theo `_as_of_date` thì không lấy nhầm số dư hôm trước)
     accounts_day = ctx.silver_day("core_accounts", "_as_of_date")
     fx_day = ctx.silver_day("ref_fx_rates", "rate_date")
     fact_deposit = ctx.stage(
@@ -280,20 +281,22 @@ def _card_kpi_bad(ctx: DayContext, st: Staged) -> int:
 
 
 def _deposit_bad(ctx: DayContext, st: Staged) -> int:
-    """Tiền gửi Gold vs báo cáo deposit_summary nguồn; chi tiết ghi ops.recon_deposit."""
-    groups = {
-        r.prodcode: r.product_name
-        for r in st.dim_product.filter("product_family = 'DEPOSIT'").collect()
-    }
-    recon = reconcile.deposit_reconciliation(
-        st.deposit_daily, ctx.silver_day("dep_summary_source", "stnd_dt"), st.fx_day, groups
-    )
+    """Tiền gửi Gold vs báo cáo deposit_summary nguồn. Trả về số dòng lệch (0 = khớp);
+    chi tiết từng dòng ghi ops.recon_deposit để tra lại."""
+    # product_type -> tên nhóm TK như cột ACCOUNT_GROUP của file nguồn (vd TD -> Term Deposit).
+    # dim_product nhỏ (vài dòng) -> collect về driver an toàn
+    deposit_products = st.dim_product.filter("product_family = 'DEPOSIT'").collect()
+    group_of = {row.prodcode: row.product_name for row in deposit_products}
+
+    source_day = ctx.silver_day("dep_summary_source", "stnd_dt")
+    recon = reconcile.deposit_reconciliation(st.deposit_daily, source_day, st.fx_day, group_of)
     overwrite_date(recon, ctx.ops_name("recon_deposit"), "as_of_date", ctx.day_s)
-    return (
-        ctx.spark.table(ctx.ops_name("recon_deposit"))
-        .filter((F.col("as_of_date") == ctx.day_col) & (F.col("status") != "MATCH"))
-        .count()
+
+    # đếm từ bảng vừa ghi, không chạy lại phép đối soát lần nữa
+    recon_today = ctx.spark.table(ctx.ops_name("recon_deposit")).filter(
+        F.col("as_of_date") == ctx.day_col
     )
+    return recon_today.filter(F.col("status") != "MATCH").count()
 
 
 def run_gate(ctx: DayContext, st: Staged) -> GateChecks:
@@ -404,56 +407,62 @@ def publish_card(ctx: DayContext, st: Staged) -> None:
 
 
 def publish_deposit(ctx: DayContext, st: Staged) -> None:
+    """Ghi 7 bảng Gold tiền gửi của ngày (danh sách ở control/gold_tables.py, nhánh "deposit").
+
+    fact_deposit_daily và dep_mart_daily đã dựng + qua gate ở build_stage / run_gate. Các mart
+    dashboard (transforms/gold_deposit.py) dựng từ fact_deposit_daily ở đây.
+    """
+    # 1. fact + mart đã qua đối soát
     ctx.put(st.fact_deposit, "fact_deposit_daily")
     ctx.put(st.deposit_daily, "dep_mart_daily")
+
     branches = ctx.silver("ref_branches")
-    customers = gold_deposit.customers_as_of(
-        st.dim_customer, ctx.day_s
-    )  # KH hiệu lực tại ngày báo cáo
+    customers = gold_deposit.customers_as_of(st.dim_customer, ctx.day_s)  # KH hiệu lực tại ngày
+
+    # 2. trend: cần lịch sử của chính nó (D-1 / M-1 / Y-1). Lần đầu chưa có bảng -> None
     trend_hist = ctx.candidate("dep_mart_trend") if ctx.gold_exists("dep_mart_trend") else None
-    trend = ctx.stage(
-        gold_deposit.build_mart_deposit_trend(
-            st.fact_deposit,
-            st.dim_product,
-            st.fx_day,
-            branches,
-            ctx.day_s,
-            history=trend_hist,
-            customers=customers,
-        ),
-        "dep_mart_trend",
+    trend = gold_deposit.build_mart_deposit_trend(
+        st.fact_deposit,
+        st.dim_product,
+        st.fx_day,
+        branches,
+        ctx.day_s,
+        history=trend_hist,
+        customers=customers,
     )
+    # stage = đóng băng kết quả: mart tháng ở bước 3 đọc lại trend, không tính lại cả plan
+    trend = ctx.stage(trend, "dep_mart_trend")
     ctx.put(trend, "dep_mart_trend")
-    # tháng: incremental từ mart tháng của ngày publish trước (chỉ tính lại tháng hiện tại);
+
+    # 3. tháng: incremental từ mart tháng của ngày publish trước (chỉ tính lại tháng hiện tại);
     # lần đầu / sau nâng cấp: dựng từ lịch sử dep_mart_trend
     previous = ctx.previous_snapshot("dep_mart_monthly")
-    ctx.put(
-        gold_deposit.build_mart_deposit_monthly(
-            trend,
-            ctx.day_s,
-            previous=previous,
-            trend_history=trend_hist if previous is None else None,
-        ),
-        "dep_mart_monthly",
+    monthly = gold_deposit.build_mart_deposit_monthly(
+        trend,
+        ctx.day_s,
+        previous=previous,
+        trend_history=trend_hist if previous is None else None,
     )
-    ctx.put(
-        gold_deposit.build_mart_deposit_by_tenor(
-            st.fact_deposit, st.dim_product, st.fx_day, ctx.day_s, branches
-        ),
-        "dep_mart_by_tenor",
+    ctx.put(monthly, "dep_mart_monthly")
+
+    # 4. kỳ hạn (TD / ISA)
+    by_tenor = gold_deposit.build_mart_deposit_by_tenor(
+        st.fact_deposit, st.dim_product, st.fx_day, ctx.day_s, branches
     )
-    ctx.put(
-        gold_deposit.build_mart_casa_customer(
-            st.fact_deposit, st.dim_product, customers, ctx.day_s, branches
-        ),
-        "dep_mart_casa_customer",
+    ctx.put(by_tenor, "dep_mart_by_tenor")
+
+    # 5. khách hàng CASA
+    casa_customer = gold_deposit.build_mart_casa_customer(
+        st.fact_deposit, st.dim_product, customers, ctx.day_s, branches
     )
-    ctx.put(
-        gold_deposit.build_mart_deposit_new_accounts(
-            ctx.silver("core_accounts"), ctx.day_s, branches
-        ).withColumn("as_of_date", ctx.day_col),
-        "dep_mart_new_accounts",
+    ctx.put(casa_customer, "dep_mart_casa_customer")
+
+    # 6. TK mở mới: đọc cả silver.core_accounts (mọi TK, không chỉ snapshot hôm nay) vì đếm
+    # theo tháng mở từ 1/1 năm trước
+    new_accounts = gold_deposit.build_mart_deposit_new_accounts(
+        ctx.silver("core_accounts"), ctx.day_s, branches
     )
+    ctx.put(new_accounts.withColumn("as_of_date", ctx.day_col), "dep_mart_new_accounts")
 
 
 BRANCHES = {"loan": publish_loan, "card": publish_card, "deposit": publish_deposit}

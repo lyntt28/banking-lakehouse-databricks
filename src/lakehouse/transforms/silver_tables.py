@@ -217,6 +217,12 @@ CUSTOMER_TRACKED = [
     "monthly_income",
 ]
 
+# Tài khoản (tiền gửi + vay), 1 dòng / account_id. Nguồn của mọi bảng Gold tiền gửi.
+# Ghi Silver bằng MERGE theo account_id (cập nhật số dư / trạng thái mỗi ngày). Gold đọc snapshot
+# đúng ngày bằng `_as_of_date` (pipelines/gold_steps.py: build_stage).
+#   critical (0%, dừng ngày): account_id NULL / trùng khóa
+#   FAIL (ngưỡng mặc định)  : khách hàng không tồn tại (khóa ngoại core_customers)
+#   WARN (vẫn vào Silver)    : trạng thái lạ, số dư âm
 ACCOUNTS = SilverTable(
     name="core_accounts",
     source="accounts",
@@ -492,6 +498,10 @@ CARD_KPI = SilverTable(
     ],
 )
 
+# File tổng hợp tiền gửi do hệ thống nguồn tự tính (deposit_summary_YYYYMMDD.txt, tab). KHÔNG
+# dùng để dựng Gold: chỉ để đối soát số dư Gold tính từ core_accounts
+# (transforms/reconcile.py: deposit_reconciliation). Đơn vị: triệu VND.
+# Grain: ngày x nhóm TK x tiền tệ x chi nhánh quản lý.
 DEPOSIT_SUMMARY = SilverTable(
     name="dep_summary_source",
     source="deposit_summary",
