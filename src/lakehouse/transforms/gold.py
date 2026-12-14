@@ -54,6 +54,16 @@ def build_dim_branch(branches: DataFrame) -> DataFrame:
     return branches.select("branchnbr", "br_name", "br_area", "region", "province", "open_date")
 
 
+def build_ref_fx_rates(fx: DataFrame) -> DataFrame:
+    """Tỷ giá cho dashboard (bản sao Silver, publish theo batch như mọi bảng Gold)."""
+    return fx.select("rate_date", "currencycd", "rate_to_vnd")
+
+
+def build_ref_targets(targets: DataFrame) -> DataFrame:
+    """Chỉ tiêu kế hoạch cho dashboard (bản sao Silver, publish theo batch)."""
+    return targets.select("metric_code", "period_type", "period", "branchnbr", "target_value")
+
+
 def build_dim_product(products: DataFrame) -> DataFrame:
     return products.select(
         "prodcode",
@@ -416,6 +426,8 @@ GOLD_KEYS = {
     "dim_date": ["date_key"],
     "dim_branch": ["branchnbr"],
     "dim_product": ["prodcode"],
+    "ref_fx_rates": ["rate_date", "currencycd"],
+    "ref_targets": ["metric_code", "period_type", "period", "branchnbr"],
     "loan_fact_daily": ["as_of_date", "acctnbr"],
     "core_fact_transaction": ["txn_id"],
     "dim_card": ["card_no"],

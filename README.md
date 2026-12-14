@@ -23,7 +23,7 @@ flowchart LR
     BRZ --> SLV["Silver<br/>typing, dedup, DQ rules,<br/>SCD2 customers"]
     SLV --> DQ{"DQ gate"}
     DQ -- fail --> STOP(["Job fails,<br/>nothing published"])
-    DQ -- pass --> GLD["Gold<br/>star schema + marts<br/>(23 tables)"]
+    DQ -- pass --> GLD["Gold<br/>star schema + marts<br/>(25 tables)"]
     GLD --> REC{"Reconciliation gate<br/>vs source summary files"}
     REC -- mismatch --> STOP
     REC -- pass --> PUB["Atomic publish<br/>(one batch pointer)"]
@@ -31,8 +31,7 @@ flowchart LR
     PUB --> ML["ML feature table<br/>+ MLflow model"]
 ```
 
-Runs as one Databricks job (setup → bronze → silver_gold → dashboard_views → governance →
-table_docs), deployed with Declarative Automation Bundles to `bank_dev` / `bank_test` /
+Runs as one Databricks job (setup → bronze → silver_gold → governance → table_docs), deployed with Declarative Automation Bundles to `bank_dev` / `bank_test` /
 `bank_prod`. Full diagrams and the control plane: [docs/architecture.md](docs/architecture.md).
 
 ## Highlights

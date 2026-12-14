@@ -17,7 +17,7 @@ landing (CSV/JSON, Volume)
   -> silver.<table>                  lakehouse/pipelines/silver.py: cast, dedup, DQ, quarantine, MERGE/SCD2
   -> gold_stage.<mart>               lakehouse/pipelines/gold.py: bản ứng viên để đối soát
   -> gold.<table>                    publish sau gate
-  -> gold views (02_dashboard_views) -> 4 dashboard AI/BI; ML feature table
+  -> gold_serving.<table> (view batch đã kích hoạt) -> 4 dashboard AI/BI; ML feature table
 ```
 
 ## Gold
@@ -26,6 +26,8 @@ landing (CSV/JSON, Volume)
 | `dim_date` | date_key | full | – | Từ ngày Silver sớm nhất / năm trước đến hết năm sau |
 | `dim_branch` | branchnbr | full | ref_branches | |
 | `dim_product` | prodcode | full | ref_products | |
+| `ref_fx_rates` | rate_date × currencycd | full | ref_fx_rates | Tỷ giá cho dashboard (đọc qua gold_serving như mọi bảng Gold, không đọc thẳng Silver) |
+| `ref_targets` | metric_code × period_type × period × branchnbr | full | ref_targets | Chỉ tiêu kế hoạch cho dashboard (Card % chỉ tiêu, Deposit tăng trưởng) |
 | `dim_customer` | customer_sk (= hash customer_id, valid_from) | full | core_customers (SCD2) | Tối đa 1 phiên bản / KH / ngày; khoảng hiệu lực không chồng lấn |
 | `dim_card` | card_no | full | card_master | SCD1: trạng thái theo ngày nằm ở fact_card_daily |
 | `fact_deposit_daily` | as_of_date × account_id | snapshot/day | core_accounts (snapshot ngày), ref_fx_rates, dim_customer (as of) | balance_vnd theo tỷ giá cùng ngày; int_rate, tenor_months |
@@ -54,7 +56,7 @@ landing (CSV/JSON, Volume)
 
 ## Cột dùng chung
 Mô tả 1 lần cho mọi bảng Silver / Gold có cột đó. Task `table_docs` của job daily ghi mô tả bảng
-(mục Gold / Ops ở trên; Silver sinh từ spec trong `lakehouse/transforms/silver.py`) và mô tả cột
+(mục Gold / Ops ở trên; Silver sinh từ spec trong `lakehouse/transforms/silver_tables.py`) và mô tả cột
 (bảng dưới) vào Unity Catalog (`COMMENT`), chỉ khi khác bản đang có. Cột PII được ghi thêm
 "(PII, có column mask)" theo `PII_COLUMNS` trong `lakehouse/admin/governance.py`.
 

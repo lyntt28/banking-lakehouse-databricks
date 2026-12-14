@@ -16,13 +16,8 @@ dbutils.widgets.text("sla_hour", "9")
 dbutils.widgets.text("daily_from", "")  # "" = tự suy ra
 # múi giờ nghiệp vụ: quyết định "hôm nay" cho ngày dự kiến + hạn SLA
 dbutils.widgets.text("timezone", "Asia/Ho_Chi_Minh")
-# cửa sổ soi file sửa (ngày lùi từ watermark Silver); cũ hơn -> replay tay, xem ADR-023
-dbutils.widgets.text("correction_window_days", "35")
 # smoke test CD: true = không xử lý ngày nào thì FAIL (job xanh phải chứng minh có xử lý)
 dbutils.widgets.text("require_progress", "false")
-# true = kiểm tra các bảng Silver cùng tầng + 3 nhánh Gold song song (mặc định tắt, xem
-# SilverConfig.parallel)
-dbutils.widgets.text("parallel", "false")
 
 # COMMAND ----------
 

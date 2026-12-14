@@ -2,6 +2,9 @@
 
 Dashboard query benchmark: [benchmark.md](benchmark.md).
 
+> The `parallel=true` column is history: parallel mode was removed later (ADR-020). Steps now run
+> as in the `parallel=false` column.
+
 Source: `ops.pipeline_runs` (wall time per date and layer) and `ops.task_runs` (time per step),
 2026-11-30. Each column is a full rebuild of Silver + Gold from Bronze, one date at a time.
 

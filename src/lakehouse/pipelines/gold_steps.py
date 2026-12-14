@@ -323,6 +323,8 @@ def publish_dims(ctx: DayContext, st: Staged) -> None:
     ctx.put(st.dim_branch, "dim_branch")
     ctx.put(st.dim_product, "dim_product")
     ctx.put(st.dim_customer, "dim_customer")
+    ctx.put(gold.build_ref_fx_rates(ctx.silver("ref_fx_rates")), "ref_fx_rates")
+    ctx.put(gold.build_ref_targets(ctx.silver("ref_targets")), "ref_targets")
 
 
 def publish_loan(ctx: DayContext, st: Staged) -> None:

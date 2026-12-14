@@ -25,17 +25,8 @@ resources:
         # "" = derive it from the dates already received.
         - name: daily_from
           default: ""
-        # How far back (days from the Silver watermark) the job looks for corrected files.
-        # Anything older is fixed by an operator-driven replay instead (ADR-023).
-        - name: correction_window_days
-          default: "35"
         # Smoke test (CD): true = fail the job if it processed no date. Use with as_of_date=latest.
         - name: require_progress
-          default: "false"
-        # true = Silver tables on the same foreign-key level, and the 3 Gold branches, run in
-        # parallel. Off by default until measured on Databricks (try: --params parallel=true,
-        # then compare ops.task_runs).
-        - name: parallel
           default: "false"
         # true = ignore the skip gate and run the whole job even when Gold for the expected date
         # is already published (e.g. a corrected file arrived after the publish, see docs/runbook.md).
@@ -90,20 +81,11 @@ resources:
             notebook_path: ../src/05_orchestration/00_daily_silver_gold.py
           max_retries: 0
 
-        # Dashboard views (one view per visual)
-        - task_key: dashboard_views
-          depends_on:
-            - task_key: silver_gold
-          notebook_task:
-            notebook_path: ../src/03_gold/02_dashboard_views.py
-          max_retries: 1
-          min_retry_interval_millis: 60000
-
         # Governance: GRANTs + PII column masks + branch row filter. Runs AFTER gold because gold
         # replaces some tables; the statements are idempotent.
         - task_key: governance
           depends_on:
-            - task_key: dashboard_views
+            - task_key: silver_gold
           notebook_task:
             notebook_path: ../src/00_setup/03_governance.py
             base_parameters:

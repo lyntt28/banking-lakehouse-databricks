@@ -81,8 +81,7 @@ flowchart LR
 flowchart LR
     S[setup<br/>catalog, schemas,<br/>volume, ops tables] --> B[bronze<br/>Auto Loader, 15 sources]
     B --> SG[silver_gold<br/>per date: Silver, DQ gate,<br/>Gold staging, recon gate, publish]
-    SG --> V[dashboard_views]
-    V --> G[governance]
+    SG --> G[governance]
     G --> TD[table_docs<br/>UC table / column comments]
     W1([weekly: OPTIMIZE / VACUUM]) -.-> SG
     W2([weekly: ML cross-sell]) -.-> SG
@@ -98,7 +97,7 @@ The medallion layers are the easy part. Most of the engineering here is in the r
 | Mechanism | Problem it solves | Where |
 |---|---|---|
 | **Two gates before any publish** | The DQ gate stops the date before `silver` is touched; the reconciliation gate recomputes each KPI and compares it with the source system's own summary file, per metric **and per branch** (a total can match while two branches are wrong by opposite amounts). A mismatch means the Gold tables a dashboard reads are never written. | `pipelines/silver.py` `gate`, `pipelines/gold_steps.py` `run_gate` (ADR-002, ADR-007) |
-| **Atomic publish by batch** | Overwriting 23 Gold tables one by one lets a dashboard see a half-built day. Instead every row carries a `batch_id`, publish only *appends*, and activation is one Delta commit into `ops.published_batches`. Readers query `gold_serving` views that pick the activated batch **present in the table snapshot being read**, because Delta does not snapshot two tables at the same instant. | `control/serving.py` (ADR-012) |
+| **Atomic publish by batch** | Overwriting 25 Gold tables one by one lets a dashboard see a half-built day. Instead every row carries a `batch_id`, publish only *appends*, and activation is one Delta commit into `ops.published_batches`. Readers query `gold_serving` views that pick the activated batch **present in the table snapshot being read**, because Delta does not snapshot two tables at the same instant. | `control/serving.py` (ADR-012) |
 | **One writer at a time** | `max_concurrent_runs: 1` only covers one job. The daily job, backfill, weekly maintenance and manual notebook runs all take the same lease in `ops.writer_lock`, with a TTL so a crashed job releases it, and a fencing check (`ensure_held`) immediately before the commits that change what readers see. | `control/lock.py` (ADR-012) |
 | **Rollback that knows when not to** | A publish that fails *before* activation is undone with `RESTORE` to the version captured in `ops.publish_versions`. After activation it is **not** undone — the pointer already targets the new batch. It also refuses to restore if the writer lease was lost, because another job may have written since. | `control/rollback.py` |
 | **Replay semantics, written down** | Retry, re-run, late file, corrected file and backfill each have defined behaviour and a named exception when the job must stop (`OutOfOrder`, `GoldGap`, `CorrectionNeedsReplay`, `NotReproducible`) rather than silently diverging. They all exist to protect one storage decision — ADR-023 says which. | `pipelines/daily.py`, `docs/runbook.md` |
@@ -168,7 +167,7 @@ src/lakehouse/          Python package, layered (lower layers never import upper
   pipelines/              orchestration: daily, silver (one function per step), gold + gold_steps
   bi/  admin/             dashboard views + Lakeview generator; governance, Delta maintenance
   control/                batch control: calendar, runs (ops.*), lock, rollback, serving, gold_tables
-  transforms/             pure Spark business logic: bronze, silver, dq, banking, gold*, ml_features
+  transforms/             pure Spark business logic: bronze, silver, silver_tables, dq, banking, gold*, ml_features
   contract.py             data contract with the source system
   common/                 infra without business logic: names, dates, delta_io, ops_log, scd2
 tests/                  pytest unit tests (local Spark), tests/integration (end-to-end + failures)
