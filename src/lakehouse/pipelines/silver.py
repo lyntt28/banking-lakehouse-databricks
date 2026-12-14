@@ -5,11 +5,12 @@ import và test được trên Spark + Delta local (tests/integration).
 
 Mỗi ngày dữ liệu (`process_day`):
     1. check_manifest - bảng bắt buộc thiếu / chưa đủ file -> SourceFilesMissing (ops.file_manifest)
-    2. check_tables   - từng bảng: ép kiểu, DQ, ghi bản ứng viên vào silver_stage. Bảng cùng tầng
-                        khoá ngoại (`dependency_levels`) chạy song song khi cfg.parallel
+    2. check_tables   - từng bảng theo tầng khoá ngoại (`dependency_levels`): ép kiểu, DQ, ghi
+                        bản ứng viên vào silver_stage
     3. record_dq      - ghi ops.dq_results + ops.dq_quarantine của CẢ ngày (2 commit, không phải
                         2 commit / bảng)
-    4. gate           - ngưỡng DQ từng rule + đối soát số dòng; lệch -> dừng, bảng silver chưa
+    4. gate           - ngưỡng DQ từng rule + tổng kiểm soát (dư nợ vay bị cách ly) + đối soát
+                        số dòng; lệch -> dừng, bảng silver chưa
                         bị đụng (bảng thứ 5 lỗi thì 4 bảng trước vẫn nguyên bản cũ)
     5. publish        - silver_stage -> silver (lưu version trước khi ghi; lỗi giữa chừng ->
                         RESTORE mọi bảng đã ghi, như Gold)
@@ -19,6 +20,7 @@ Trạng thái: ops.pipeline_runs (RUNNING/SUCCESS/FAILED/WAITING) + ops.task_run
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -26,12 +28,11 @@ from zoneinfo import ZoneInfo
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from lakehouse.common.dates import DEFAULT_TZ
+from lakehouse.common.dates import DEFAULT_TZ, check_date
 from lakehouse.common.delta_io import merge_upsert, overwrite, overwrite_date, scd2_upsert
 from lakehouse.common.frames import union_all
 from lakehouse.common.names import fq
 from lakehouse.common.ops_log import StepRecorder, log
-from lakehouse.common.parallel import run_branches
 from lakehouse.contract import (
     incomplete_tables,
     manifest_status,
@@ -44,15 +45,8 @@ from lakehouse.control.lock import ensure_held, writer_lock
 from lakehouse.control.rollback import rollback_after_failure
 from lakehouse.control.runs import ensure_ops_tables, record_run, record_versions, watermark
 from lakehouse.transforms.dq import breached_rules, dq_summary
-from lakehouse.transforms.silver import (
-    CUSTOMER_TRACKED,
-    ORDER,
-    TABLES,
-    SilverResult,
-    SilverTable,
-    prepare_silver,
-    quarantine_records,
-)
+from lakehouse.transforms.silver import SilverResult, prepare_silver, quarantine_records
+from lakehouse.transforms.silver_tables import CUSTOMER_TRACKED, ORDER, TABLES, SilverTable
 
 
 @dataclass(frozen=True)
@@ -71,12 +65,34 @@ class SilverConfig:
     # múi giờ nghiệp vụ: quyết định "hôm nay" cho ngày dự kiến + hạn SLA. Đến từ tham số job
     # `timezone` (biến bundle `timezone`), không hardcode trong logic.
     tz: str = DEFAULT_TZ
-    # cửa sổ soi file sửa: số ngày lùi từ watermark Silver (xem calendar.correction_window_start
-    # và ADR-023). 0 = chỉ soi đúng ngày watermark.
-    correction_window_days: int = 35
-    # kiểm tra các bảng cùng tầng khoá ngoại song song (và 3 nhánh Gold, xem daily.py).
-    # MẶC ĐỊNH TẮT như GoldConfig.parallel: bật sau khi đo trên Databricks.
-    parallel: bool = False
+
+    @classmethod
+    def from_widgets(cls, get: Callable[[str], str], as_of_date: str | None = None) -> SilverConfig:
+        """Dựng cấu hình từ widget notebook (`dbutils.widgets.get`), test được không cần
+        Databricks. Widget trống -> giá trị mặc định của dataclass này, nên mặc định (sla_hour,
+        tz, ...) chỉ khai báo một chỗ. `as_of_date`: truyền khi notebook đã
+        tự xử lý widget đó (vd giá trị "latest" của smoke test)."""
+
+        def text(name: str) -> str:
+            return get(name).strip()
+
+        def number(name: str, cast: Callable[[str], float | int]) -> float | int | None:
+            value = text(name)
+            return cast(value) if value else None
+
+        as_of = text("as_of_date") if as_of_date is None else as_of_date
+        optional = {
+            "max_fail_pct": number("max_fail_pct", float),
+            "sla_hour": number("sla_hour", int),
+            "tz": text("timezone") or None,
+        }
+        return cls(
+            catalog=text("catalog"),
+            as_of_date=check_date(as_of) if as_of else "",
+            expected_lag_days=number("expected_lag_days", int),
+            daily_from=text("daily_from"),
+            **{k: v for k, v in optional.items() if v is not None},
+        )
 
     def now_local(self) -> datetime:
         if self.now:
@@ -97,15 +113,36 @@ class OutOfOrder(RuntimeError):
 
 
 class SourceFilesMissing(RuntimeError):
-    pass
+    """Ngày chưa đủ file nguồn bắt buộc (thiếu bảng hoặc thiếu nhóm file): dừng, chờ file về
+    rồi chạy lại. Watermark không tiến."""
 
 
 class DQGateFailed(RuntimeError):
-    pass
+    """Một rule DQ vượt ngưỡng (`max_fail_pct` hoặc rule critical): không ghi Silver ngày này.
+    Xem ops.dq_quarantine / ops.dq_results, sửa nguồn rồi chạy lại."""
+
+
+class ControlTotalFailed(DQGateFailed):
+    """Phần tổng kiểm soát (vd dư nợ vay) bị cách ly vượt `max_fail_pct` % tổng của file nguồn:
+    không ghi Silver ngày này, dù số DÒNG lỗi còn dưới ngưỡng. Xử lý như DQGateFailed."""
+
+
+def control_total_breach(
+    name: str, source: float, quarantined: float, max_fail_pct: float
+) -> str | None:
+    """Mô tả vi phạm nếu phần bị cách ly vượt ngưỡng, None nếu đạt. Nguồn tổng 0 -> đạt."""
+    pct = quarantined / source * 100 if source else 0.0
+    if pct <= max_fail_pct:
+        return None
+    return (
+        f"{name}: tổng kiểm soát bị cách ly {quarantined:,.2f} / {source:,.2f} "
+        f"= {pct:.2f}% > {max_fail_pct}%"
+    )
 
 
 class ReconciliationFailed(RuntimeError):
-    pass
+    """Số dòng không khớp: bronze != valid + quarantine + trùng / bản cũ đã bỏ. Lỗi logic, không
+    phải lỗi dữ liệu nguồn: dừng và điều tra trước khi chạy lại."""
 
 
 DQ_RESULTS_DDL = """CREATE TABLE IF NOT EXISTS {table} (
@@ -160,7 +197,7 @@ def bronze_dates(spark: SparkSession, cfg: SilverConfig) -> list[str]:
 # ---------------------------------------------------------------- quy tắc (thuần Python)
 def dependency_levels(order: list[str], tables: dict[str, SilverTable]) -> list[list[str]]:
     """Nhóm bảng theo tầng khoá ngoại: tầng 0 không có FK, bảng có FK tới bảng tầng k nằm ở
-    tầng k+1. Bảng cùng tầng độc lập nhau -> kiểm tra song song được. Giữ thứ tự `order`."""
+    tầng k+1, nên bảng tham chiếu luôn được kiểm tra trước bảng con. Giữ thứ tự `order`."""
     level: dict[str, int] = {}
     for name in order:
         fk = tables[name].fk
@@ -294,25 +331,16 @@ def check_tables(
 ) -> None:
     """Kiểm tra mọi bảng có dữ liệu trong ngày, theo tầng khoá ngoại. Kết quả điền vào
     `checked` (cả khi 1 bảng lỗi giữa chừng, các bảng đã xong vẫn có mặt)."""
-
-    def task(name: str):
-        def go() -> None:
+    for level in dependency_levels(ORDER, TABLES):
+        for name in level:
+            if counts[name] == 0:
+                log("table_not_sent", table=name, as_of_date=rec.as_of_date, run_id=rec.run_id)
+                continue
             with rec.step(f"silver:{name}") as s:
                 s.rows_in = counts[name]
                 tc = check_table(spark, cfg, name, bronze[name], counts[name], checked)
                 s.rows_out = tc.n_valid
             checked[name] = tc
-
-        return go
-
-    for level in dependency_levels(ORDER, TABLES):
-        for name in level:
-            if counts[name] == 0:
-                log("table_not_sent", table=name, as_of_date=rec.as_of_date, run_id=rec.run_id)
-        sent = [n for n in level if counts[n] > 0]
-        # lần đầu (bảng stage chưa có) chạy tuần tự: tạo bảng đồng thời dễ đụng nhau
-        stages_exist = all(spark.catalog.tableExists(cfg.t("silver_stage", n)) for n in sent)
-        run_branches({n: task(n) for n in sent}, parallel=cfg.parallel and stages_exist)
 
 
 # ---------------------------------------------------------------- 3) ghi kết quả DQ
@@ -351,6 +379,28 @@ def record_dq(
 
 
 # ---------------------------------------------------------------- 4) gate
+def check_control_total(
+    cfg: SilverConfig, day: str, run_id: str, name: str, res: SilverResult
+) -> None:
+    """Bảng có `control_total` (dư nợ vay): log phần tiền bị cách ly, dừng nếu vượt ngưỡng."""
+    expr = TABLES[name].control_total
+    if not expr:
+        return
+    source, quarantined = res.control_totals(expr)
+    if quarantined:
+        log(
+            "control_total_quarantined",
+            table=name,
+            as_of_date=day,
+            run_id=run_id,
+            source=source,
+            quarantined=quarantined,
+        )
+    breach = control_total_breach(name, source, quarantined, cfg.max_fail_pct)
+    if breach:
+        raise ControlTotalFailed(f"DQ gate: {breach} (run_id={run_id}, xem ops.dq_quarantine)")
+
+
 def gate(
     cfg: SilverConfig,
     day: str,
@@ -358,7 +408,8 @@ def gate(
     checked: dict[str, TableCheck],
     n_quarantine: dict[str, int],
 ) -> list[tuple]:
-    """Ngưỡng DQ từng rule rồi đối soát số dòng, theo thứ tự ORDER (lỗi đầu tiên dừng ngày).
+    """Ngưỡng DQ từng rule, tổng kiểm soát rồi đối soát số dòng, theo thứ tự ORDER (lỗi đầu
+    tiên dừng ngày).
     Trả về báo cáo (bảng, bronze, silver, quarantine, trùng, khớp)."""
     report = []
     for name in (n for n in ORDER if n in checked):
@@ -370,6 +421,7 @@ def gate(
                 f"DQ gate: {name} vượt ngưỡng: {'; '.join(breached)} "
                 f"(run_id={run_id}, xem ops.dq_results)"
             )
+        check_control_total(cfg, day, run_id, name, res)
         n_quar = n_quarantine[name]
         ok = reconciliation_ok(tc.n_bronze, tc.n_valid, n_quar, res)
         report.append((name, tc.n_bronze, tc.n_valid, n_quar, res.exact_dupes, ok))
@@ -385,7 +437,7 @@ def gate(
 
 # ---------------------------------------------------------------- 5) publish
 def write_silver(valid: DataFrame, spec: SilverTable, target: str, day: str) -> None:
-    """Ghi 1 bảng Silver theo `write_mode` của bảng (xem transforms/silver.py)."""
+    """Ghi 1 bảng Silver theo `write_mode` của bảng (xem transforms/silver_tables.py)."""
     if spec.write_mode == "scd2":
         scd2_upsert(valid, target, spec.key[0], CUSTOMER_TRACKED, day)
     elif spec.write_mode == "replace_day":

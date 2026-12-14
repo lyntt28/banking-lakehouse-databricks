@@ -27,18 +27,18 @@ from lakehouse.common.dates import check_date
 from lakehouse.common.money import as_money
 from lakehouse.common.names import fq
 from lakehouse.common.ops_log import StepRecorder, log
-from lakehouse.common.parallel import run_branches
 from lakehouse.control import serving
 from lakehouse.control.gold_tables import PUBLISHED_TABLES
 from lakehouse.control.lock import ensure_held, writer_lock
 from lakehouse.control.rollback import rollback_after_failure
 from lakehouse.control.runs import ensure_ops_tables, record_run, record_versions, watermark
 from lakehouse.pipelines import gold_steps as steps
-from lakehouse.pipelines.gold_steps import GateFailed, gate_errors
+from lakehouse.pipelines.gold_steps import GateChecks, GateFailed, gate_errors
 
-# GateFailed / gate_errors (gold_steps) và as_money (common.money) xuất lại ở đây cho người gọi.
+# Xuất lại cho người gọi: GateChecks / GateFailed / gate_errors (gold_steps), as_money (money).
 __all__ = [
     "PUBLISHED_TABLES",
+    "GateChecks",
     "GateFailed",
     "GoldConfig",
     "NotReproducible",
@@ -59,10 +59,6 @@ __all__ = [
 class GoldConfig:
     catalog: str
     as_of_date: str = ""
-    # publish 3 nhánh loan / card / deposit song song. MẶC ĐỊNH TẮT: trên Spark local (metastore
-    # nhúng) ghi Delta đồng thời đọc ra bảng schema rỗng (integration test); bật sau khi đã
-    # kiểm chứng trên Databricks / Unity Catalog.
-    parallel: bool = False
 
     def t(self, schema: str, table: str) -> str:
         return fq(self.catalog, schema, table)
@@ -155,7 +151,7 @@ def build_and_publish(
 
     with rec.step("gold:gate"):
         checks = steps.run_gate(ctx, st)
-        log("gold_gate", as_of_date=day_s, run_id=rec.run_id, **checks)
+        log("gold_gate", as_of_date=day_s, run_id=rec.run_id, **checks.as_dict())
 
     with rec.step("gold:publish") as s:
         ensure_held(spark, cfg.catalog)  # mất khoá ghi -> dừng trước khi ghi Gold
@@ -168,13 +164,8 @@ def build_and_publish(
             [cfg.t("gold", t) for t in PUBLISHED_TABLES],
         )
         steps.publish_dims(ctx, st)
-        # 3 nhánh ghi bảng khác nhau -> chạy song song được. Lần đầu (bảng Gold chưa có) chạy
-        # tuần tự: tạo bảng đồng thời trên metastore dễ đụng nhau (bảng mới schema rỗng).
-        all_exist = all(ctx.gold_exists(t) for t in PUBLISHED_TABLES)
-        run_branches(
-            {name: (lambda fn=fn: fn(ctx, st)) for name, fn in steps.BRANCHES.items()},
-            parallel=cfg.parallel and all_exist,
-        )
+        for publish_branch in steps.BRANCHES.values():  # loan, card, deposit
+            publish_branch(ctx, st)
         if mismatch := publish_mismatch(ctx.written):
             raise PublishMismatch(f"Publish lệch danh mục control/gold_tables.py: {mismatch}")
         s.rows_out = st.n_fact_loan
@@ -251,7 +242,7 @@ def run_day(spark: SparkSession, cfg: GoldConfig, day: str) -> None:
     except Exception as e:
         msg = (
             f"{type(e).__name__}: {e} | batch ĐÃ kích hoạt, view gold_serving cần sửa "
-            "rồi chạy 03_gold/02_dashboard_views"
+            "rồi chạy lại job"
         )
         _record_failure(spark, cfg, day, rec, msg, "gold_serving_views_failed", error=str(e))
         raise

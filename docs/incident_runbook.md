@@ -26,6 +26,10 @@ Gold chỉ ghi sau gate. Nếu lỗi ở `gold:publish` (hạ tầng giữa ch�
 - `SELECT * FROM <c>.ops.dq_results WHERE run_id = '<run_id>' AND status <> 'PASS'`
 - Mẫu lỗi: `ops.dq_quarantine` (chỉ data_engineers – có PII).
 - Lỗi nguồn → yêu cầu gửi lại file (tên khác) → chạy lại. Rule quá chặt → sửa rule qua PR.
+- `ControlTotalFailed` (cùng nhóm lỗi): số dòng lỗi dưới ngưỡng nhưng **số tiền** bị cách ly
+  (dư nợ vay, `SilverTable.control_total`) vượt `max_fail_pct` % tổng của file. Log
+  `control_total_quarantined` có tổng nguồn và phần bị cách ly; tìm dòng trong
+  `ops.dq_quarantine` (`table_name = 'loan_snapshots'`), thường là dư nợ âm / thiếu. Xử lý như trên.
 
 ## 3. `GateFailed` (bước `gold:gate`)
 - `ops.recon_card_kpi` / `ops.recon_deposit` ngày đó, status ≠ MATCH; số liệu gate ở cột
@@ -58,7 +62,7 @@ dở dang luôn vô hình. Xem `pipeline_runs.message` để biết lỗi xảy 
   rồi chạy lại job để ghi SUCCESS (tạo batch mới cùng nội dung).
 - **View gold_serving lỗi** (`ServingViewsInvalid`, message có "view gold_serving cần sửa"): batch
   đã kích hoạt nhưng view thiếu / không truy vấn được (vd: bảng mới, cột đổi kiểu). Sửa nguyên nhân
-  rồi chạy `03_gold/02_dashboard_views` hoặc chạy lại job.
+  rồi chạy lại job (ngày đó ghi FAILED nên được dựng và publish lại, view được tạo lại).
 - `message` có "ROLLBACK FAILED": rollback tự động cũng lỗi -> làm tay theo Cách 2.
 - Cách 1 (thường dùng): chạy lại job. Publish idempotent (batch mới thay batch cũ, dòng batch cũ
   được dọn sau kích hoạt) nên kết quả hội tụ.
@@ -104,7 +108,7 @@ Job daily tự nhận diện file sửa: Bronze có file nạp SAU lần Silver 
 
 ## 7. Task cha chỉ báo `WorkflowException` / "see run output for details"
 
-Task gọi notebook khác (`05_backfill` -> `dbutils.notebook.run("../02_silver/00_daily_silver_gold")`)
+Task gọi notebook khác (`05_backfill` -> `dbutils.notebook.run("../05_orchestration/00_daily_silver_gold")`)
 thì lỗi trên task cha CHỈ là lớp bọc, không có nguyên nhân:
 ```
 Py4JJavaError ... com.databricks.WorkflowException:

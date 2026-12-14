@@ -64,15 +64,26 @@ def _violation_flags(df: DataFrame, rules: list[Rule]) -> DataFrame:
     )
 
 
-def apply_dq(df: DataFrame, rules: list[Rule]) -> tuple[DataFrame, DataFrame]:
+WARNINGS_COL = "dq_warnings"
+
+
+def apply_dq(
+    df: DataFrame, rules: list[Rule], keep_warnings: bool = False
+) -> tuple[DataFrame, DataFrame]:
     """Tách df thành (valid_df, quarantine_df).
 
-    valid_df: giữ nguyên các cột gốc (bản ghi WARN vẫn nằm ở đây).
+    valid_df: giữ nguyên các cột gốc (bản ghi WARN vẫn nằm ở đây). `keep_warnings=True` -> thêm
+    cột `dq_warnings` (mảng rule WARN bị vi phạm, rỗng = sạch) để dòng giữ lại vẫn có cờ.
     quarantine_df: cột gốc + _failed_rules.
     """
     flagged = _violation_flags(df, rules)
     is_bad = F.size("_failed_rules") > 0
-    valid = flagged.filter(~is_bad).drop("_failed_rules", "_warned_rules")
+    valid = flagged.filter(~is_bad).drop("_failed_rules")
+    valid = (
+        valid.withColumnRenamed("_warned_rules", WARNINGS_COL)
+        if keep_warnings
+        else valid.drop("_warned_rules")
+    )
     quarantine = flagged.filter(is_bad).drop("_warned_rules")
     return valid, quarantine
 

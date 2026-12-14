@@ -2,6 +2,10 @@
 
 Dashboard query benchmark: [benchmark.md](benchmark.md).
 
+> Since these runs, parallel mode (ADR-020) and the bounded correction window (ADR-023) were
+> removed: the daily job runs its steps one at a time, as in every `parallel=false` run below, and
+> scans every processed date for corrections.
+
 All numbers below were measured on 2026-12-05 against `bank_dev`, from
 `ops.pipeline_runs` (wall time per date and layer), `ops.task_runs` (time per step) and the
 Databricks job run history.
@@ -143,7 +147,8 @@ the change. Per-date transaction volumes were unaffected (28.7k core, 14.4k card
 ## Not measured
 
 - **`parallel=true`.** Every run on the current build used `parallel=false`. The ~12 % gain was
-  measured on the 2026-11-30 build and is not reproduced here.
+  measured on the 2026-11-30 build and is not reproduced here; the mode was removed later
+  (ADR-020).
 - **The ADR-021 skip path**, as above.
 - **How any of this scales with volume.** The time per date is dominated by fixed cost per Spark
   job / Delta commit, not by data volume (ADR-020) — which is why cutting the generator from
@@ -154,7 +159,7 @@ the change. Per-date transaction volumes were unaffected (28.7k core, 14.4k card
 ## Superseded numbers
 
 Measured on earlier builds whose data no longer exists. Kept as a record, not comparable to the
-tables above:
+tables above. The `parallel=true` column is history: that mode no longer exists.
 
 | | Before refactor | After, `parallel=false` | After, `parallel=true` |
 |---|---:|---:|---:|

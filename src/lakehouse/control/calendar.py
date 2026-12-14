@@ -120,19 +120,6 @@ def corrected_days(last_loaded: dict[str, object], silver_done_at: dict[str, obj
     )
 
 
-def correction_window_start(watermark: str, window_days: int) -> str:
-    """Ngày sớm nhất còn soi file sửa: `watermark` - `window_days`.
-
-    Vì sao có cửa sổ: so `_load_ts` của MỌI ngày Bronze trong mỗi lần chạy làm chi phí tăng theo
-    số ngày đã nạp. Mà file sửa cho ngày cũ hơn watermark Silver không tự xử lý được (job dừng
-    với `CorrectionNeedsReplay`), nên phát hiện sớm hay muộn thì cách xử lý vẫn là replay do
-    người vận hành khởi động (ADR-023).
-    """
-    if window_days < 0:
-        raise ValueError(f"correction_window_days phải >= 0, nhận {window_days}")
-    return (date.fromisoformat(check_date(watermark)) - timedelta(days=window_days)).isoformat()
-
-
 def skip_reason(
     latest_published: str | None,
     expected_date: str | None,

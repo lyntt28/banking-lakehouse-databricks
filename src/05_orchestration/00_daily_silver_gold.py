@@ -1,6 +1,6 @@
 # Databricks notebook source
 # MAGIC %md
-# MAGIC # 02.0 - Daily: Silver -> Gold xen kẽ từng ngày (task chính của job hằng ngày)
+# MAGIC # 05.0 - Daily: Silver -> Gold xen kẽ từng ngày (task chính của job hằng ngày)
 # MAGIC - `as_of_date` trống: mọi ngày bronze sau watermark; mỗi ngày chạy Silver rồi Gold (gate +
 # MAGIC   publish) trước khi sang ngày sau – bắt buộc vì Silver snapshot (TK, thẻ) là MERGE.
 # MAGIC - Gold lần trước fail gate -> dựng lại ngày đó trước.
@@ -16,13 +16,8 @@ dbutils.widgets.text("sla_hour", "9")
 dbutils.widgets.text("daily_from", "")  # "" = tự suy ra
 # múi giờ nghiệp vụ: quyết định "hôm nay" cho ngày dự kiến + hạn SLA
 dbutils.widgets.text("timezone", "Asia/Ho_Chi_Minh")
-# cửa sổ soi file sửa (ngày lùi từ watermark Silver); cũ hơn -> replay tay, xem ADR-023
-dbutils.widgets.text("correction_window_days", "35")
 # smoke test CD: true = không xử lý ngày nào thì FAIL (job xanh phải chứng minh có xử lý)
 dbutils.widgets.text("require_progress", "false")
-# true = kiểm tra các bảng Silver cùng tầng + 3 nhánh Gold song song (mặc định tắt, xem
-# SilverConfig.parallel)
-dbutils.widgets.text("parallel", "false")
 
 # COMMAND ----------
 
@@ -35,7 +30,6 @@ if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
 from lakehouse.admin.governance import assert_pipeline_identity
-from lakehouse.common.dates import DEFAULT_TZ, check_date
 from lakehouse.control.runs import watermark
 from lakehouse.pipelines import daily
 from lakehouse.pipelines.silver import SilverConfig
@@ -43,19 +37,7 @@ from lakehouse.pipelines.silver import SilverConfig
 as_of = dbutils.widgets.get("as_of_date").strip()
 if as_of == "latest":  # smoke test: chạy lại ngày Silver mới nhất
     as_of = daily.resolve_as_of(as_of, watermark(spark, dbutils.widgets.get("catalog"), "silver"))
-cfg = SilverConfig(
-    catalog=dbutils.widgets.get("catalog"),
-    as_of_date=check_date(as_of) if as_of else "",
-    max_fail_pct=float(dbutils.widgets.get("max_fail_pct")),
-    expected_lag_days=(
-        int(lag) if (lag := dbutils.widgets.get("expected_lag_days").strip()) else None
-    ),
-    sla_hour=int(dbutils.widgets.get("sla_hour") or 9),
-    daily_from=dbutils.widgets.get("daily_from").strip(),
-    tz=dbutils.widgets.get("timezone").strip() or DEFAULT_TZ,
-    correction_window_days=int(dbutils.widgets.get("correction_window_days") or 35),
-    parallel=dbutils.widgets.get("parallel").strip() == "true",
-)
+cfg = SilverConfig.from_widgets(dbutils.widgets.get, as_of_date=as_of)
 assert_pipeline_identity(spark, cfg.catalog)
 # lỗi hạ tầng (mạng, storage) -> tự thử lại 1 lần sau 2 phút; lỗi DQ / đối soát / thiếu file
 # -> dừng ngay (job không retry: chạy lại cũng ra lỗi đó)

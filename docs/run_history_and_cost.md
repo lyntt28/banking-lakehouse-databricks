@@ -63,9 +63,9 @@ Silver table check is 3.8–8.6 s. Step by step in [docs/benchmark_etl.md](bench
 > bundle from this repo would align the pipeline with `main` but would overwrite that uncommitted
 > generator work in the workspace.
 
-**Still not measured:** `parallel=true` (every run on this build used `parallel=false`) and the
-ADR-021 skip path. The `−27 % / −37 %` refactor comparison and the `~4.4 min / date` serving-view
-figure come from the 2026-11-30 build (42 dates, `scale=1.0`), whose data no longer exists; they
+**Still not measured:** the ADR-021 skip path (`parallel=true` was never run on this build, and the
+mode has since been removed, ADR-020). The `−27 % / −37 %` refactor comparison and the
+`~4.4 min / date` serving-view figure come from the 2026-11-30 build (42 dates, `scale=1.0`), whose data no longer exists; they
 are kept, labelled, in the benchmark doc and are not comparable to the numbers above.
 
 ## Operating cost
@@ -112,17 +112,11 @@ Cost guardrails in the code:
 - **Only prod is scheduled**; test runs only for the CD smoke test (ADR-009).
 - **Storage**: weekly OPTIMIZE + VACUUM (7-day retention); Gold keeps at most two batches per
   re-published day (ADR-012).
-- `parallel=false` by default. On the 2026-11-30 build parallel mode measured ~12% less wall time
-  per date; it has **not** been measured since, and every run on the current build used
-  `parallel=false`. It runs several Spark jobs at once, which on serverless is not free.
-- **Bounded correction detection**: `daily.find_corrections` used to aggregate `_load_ts` over
-  *every* Bronze date on each run with work, so it grew with history. It now only looks back
-  `correction_window_days` (default 35, a job parameter) from the Silver watermark — a correction
-  older than that was never auto-repairable anyway and needs an operator-driven replay (ADR-023).
-  The bundle deployed to dev predates this change, so the 15.4 min above includes an **unbounded**
-  correction scan over all 53 Bronze dates — but that is not a cost worth quoting: PR #74 measured
-  `find_corrections` at ~2.9 s median whether the window is 35 days, 0 days or the whole history,
-  i.e. no saving from bounding it was measurable at this size (`docs/verify_pr52.md`).
+- Steps run one at a time. A `parallel` mode saved ~12% wall time on dev but was removed (ADR-020):
+  it ran several Spark jobs at once, which on serverless is not free, and was never turned on.
+- **Correction detection scans every date**: a 35-day window (`correction_window_days`) was tried
+  in PR #52 and removed, because on dev it saved nothing measurable (~2.9 s median either way,
+  [evidence](verify_pr52.md)). Re-check if `find_corrections` grows with history (ADR-023).
 
 To get real numbers on a paid workspace, query the `system.billing.usage` system table filtered
 on the job IDs of this bundle (not available on Free Edition).

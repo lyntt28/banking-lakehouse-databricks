@@ -6,6 +6,7 @@ from pyspark.sql import functions as F
 
 from lakehouse.common.delta_io import list_tables
 from lakehouse.control import serving as sv
+from lakehouse.control.report_calendar import OVERDUE_CALENDAR
 
 D1, D2 = "2026-11-01", "2026-11-02"
 
@@ -137,15 +138,6 @@ def test_snapshot_table_switches_whole_table(spark, clean):
     assert {r.br_name for r in spark.table(f"gold_serving.{t}").collect()} == {"A2", "B"}
 
 
-def test_upgrade_adds_batch_id_to_existing_table(spark, clean):
-    t = "loan_mart_overdue_daily"
-    _mart(spark, D1, 5.0).write.format("delta").saveAsTable(f"gold.{t}")  # bảng cũ
-    _activate(spark, D1, "run-old", "2026-11-01 07:00:00")
-    sv.ensure_batch_column(spark, "", t)
-    sv.create_serving_views(spark, "")
-    assert _serving(spark, t) == {(D1, 5.0)}
-
-
 def test_concurrent_reader_sees_old_or_new_batch_never_mixed_or_empty(spark, clean):
     """Người đọc truy vấn liên tục trong lúc batch mới được ghi, kích hoạt rồi dọn batch cũ:
     mỗi lần đọc phải thấy TRỌN batch cũ hoặc TRỌN batch mới (không lẫn, không rỗng)."""
@@ -242,9 +234,7 @@ def test_overdue_calendar_only_published_dates(spark, clean):
         _activate(spark, d, f"b{i}", f"{d} 07:00:00")
     sv.write_batch(_mart(spark, "2026-11-03", 1.0), "", t, "failed", day_s="2026-11-03")
     sv.create_serving_views(spark, "")
-    cal = {
-        str(r.report_date): r for r in spark.table(f"gold_serving.{sv.OVERDUE_CALENDAR}").collect()
-    }
+    cal = {str(r.report_date): r for r in spark.table(f"gold_serving.{OVERDUE_CALENDAR}").collect()}
     assert sorted(cal) == days  # 2026-11-03 chưa kích hoạt -> không có
     r = cal["2026-11-02"]
     assert (str(r.previous_date), str(r.previous_month_date), str(r.previous_year_date)) == (

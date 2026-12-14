@@ -9,7 +9,7 @@ from dashboard_sql import localize
 from pyspark.sql import functions as F
 
 from lakehouse.bi.lakeview import CARD_COLORS, build_all
-from lakehouse.control import serving as sv
+from lakehouse.control.report_calendar import report_calendar_body
 from lakehouse.transforms import gold as g
 from lakehouse.transforms import gold_cards as gc
 from lakehouse.transforms import gold_deposit as gd
@@ -63,8 +63,8 @@ def tables(spark, results):
         "gold_dep_mart_new_accounts": gd.build_mart_deposit_new_accounts(
             r["core_accounts"], AS_OF, r["ref_branches"]
         ).withColumn("as_of_date", F.lit(AS_OF).cast("date")),
-        "silver_ref_targets": r["ref_targets"],
-        "silver_ref_fx_rates": r["ref_fx_rates"],
+        "gold_ref_targets": r["ref_targets"],
+        "gold_ref_fx_rates": r["ref_fx_rates"],
     }
     ops = {
         "pipeline_runs": (
@@ -114,13 +114,13 @@ def tables(spark, results):
         df.createOrReplaceTempView(name)
     # lịch báo cáo Overdue: test không có batch -> mọi ngày của mart là ngày đã publish
     spark.sql(
-        sv.report_calendar_body("SELECT DISTINCT as_of_date FROM gold_card_mart_overdue_daily")
+        report_calendar_body("SELECT DISTINCT as_of_date FROM gold_card_mart_overdue_daily")
     ).localCheckpoint().createOrReplaceTempView("gold_overdue_report_calendar")
     spark.sql(
-        sv.report_calendar_body("SELECT DISTINCT as_of_date FROM gold_dep_mart_trend")
+        report_calendar_body("SELECT DISTINCT as_of_date FROM gold_dep_mart_trend")
     ).localCheckpoint().createOrReplaceTempView("gold_deposit_report_calendar")
     spark.sql(
-        sv.report_calendar_body("SELECT DISTINCT as_of_date FROM gold_card_mart_kpi_daily")
+        report_calendar_body("SELECT DISTINCT as_of_date FROM gold_card_mart_kpi_daily")
     ).localCheckpoint().createOrReplaceTempView("gold_card_report_calendar")
     return m
 

@@ -6,17 +6,14 @@ Mọi hàm đều idempotent: chạy lại cùng ngày không nhân đôi dữ l
 from __future__ import annotations
 
 from pyspark.sql import DataFrame
+from pyspark.sql import functions as F
 
 from lakehouse.common.dates import check_date
-from lakehouse.common.scd2 import apply_scd2, build_scd2_staging
+from lakehouse.common.scd2 import add_row_hash, apply_scd2, build_scd2_staging
 
 
 def merge_condition(key: list[str]) -> str:
     return " AND ".join(f"t.`{k}` = s.`{k}`" for k in key)
-
-
-def table_exists(spark, name: str) -> bool:
-    return spark.catalog.tableExists(name)
 
 
 def list_tables(spark, schema: str) -> list[str]:
@@ -33,10 +30,10 @@ def list_tables(spark, schema: str) -> list[str]:
 
 def merge_upsert(df: DataFrame, target: str, key: list[str], insert_only: bool = False) -> None:
     """MERGE theo khóa: khớp -> cập nhật (trừ khi insert_only), chưa có -> thêm mới."""
-    from delta.tables import DeltaTable
+    from delta.tables import DeltaTable  # delta-spark chỉ cần khi thật sự MERGE
 
     spark = df.sparkSession
-    if not table_exists(spark, target):
+    if not spark.catalog.tableExists(target):
         df.write.format("delta").saveAsTable(target)
         return
     m = DeltaTable.forName(spark, target).alias("t").merge(df.alias("s"), merge_condition(key))
@@ -49,7 +46,7 @@ def overwrite_date(df: DataFrame, target: str, date_col: str, as_of_date: str) -
     """Ghi đè đúng 1 ngày (replaceWhere) - dùng cho mart tính lại toàn bộ ngày đó."""
     as_of_date = check_date(as_of_date)
     spark = df.sparkSession
-    if not table_exists(spark, target):
+    if not spark.catalog.tableExists(target):
         df.write.format("delta").saveAsTable(target)
         return
     (
@@ -69,12 +66,8 @@ def scd2_upsert(
     df: DataFrame, target: str, key: str, tracked: list[str], effective_date: str
 ) -> None:
     """SCD2 vào target; lần đầu tạo bảng rỗng có cột kỹ thuật rồi MERGE như mọi lần."""
-    from pyspark.sql import functions as F
-
     spark = df.sparkSession
-    if not table_exists(spark, target):
-        from lakehouse.common.scd2 import add_row_hash
-
+    if not spark.catalog.tableExists(target):
         empty = (
             add_row_hash(df, tracked)
             .limit(0)

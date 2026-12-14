@@ -16,7 +16,7 @@ from pyspark.sql import functions as F
 
 from lakehouse.bi.lakeview import build_all
 from lakehouse.bi.lakeview.card import card_sql
-from lakehouse.control import serving as sv
+from lakehouse.control.report_calendar import report_calendar_body
 from lakehouse.transforms import gold_cards as gc
 
 FX = 25_000
@@ -142,12 +142,12 @@ def views(spark, daily, txns):
     monthly(daily, txns, "2026-11-15").createOrReplaceTempView("gold_card_mart_kpi_monthly")
     published = ", ".join(f"(DATE'{d}')" for d in HIST + NOV[:15])
     spark.sql(
-        sv.report_calendar_body(f"SELECT * FROM VALUES {published} AS t(as_of_date)")
+        report_calendar_body(f"SELECT * FROM VALUES {published} AS t(as_of_date)")
     ).createOrReplaceTempView("gold_card_report_calendar")
     spark.createDataFrame(
         [(date(2020, 1, 1), "USD", float(FX))],
         "rate_date date, currencycd string, rate_to_vnd double",
-    ).createOrReplaceTempView("silver_ref_fx_rates")
+    ).createOrReplaceTempView("gold_ref_fx_rates")
     tg = [
         ("CARD_NEW_ACQ_CN", "MONTH", "2026-11", "101", 60.0),
         ("CARD_NEW_ACQ_TC", "MONTH", "2026-11", "101", 1000.0),
@@ -158,7 +158,7 @@ def views(spark, daily, txns):
         tg,
         "metric_code string, period_type string, period string, "
         "branchnbr string, target_value double",
-    ).createOrReplaceTempView("silver_ref_targets")
+    ).createOrReplaceTempView("gold_ref_targets")
 
 
 def run(spark, name, report_date, customer_type="consumer"):

@@ -123,11 +123,7 @@ def record_run(
     )
 
 
-# Bảng dùng để suy ra watermark lần đầu nâng cấp (đã có dữ liệu nhưng chưa có pipeline_runs)
-BOOTSTRAP = {
-    "silver": ("silver.loan_snapshots", "as_of_date"),
-    "gold": ("gold.loan_mart_overdue_daily", "as_of_date"),
-}
+LAYERS = ("silver", "gold")
 
 
 def gold_missing_days(spark, catalog: str) -> list[str]:
@@ -150,21 +146,16 @@ def gold_missing_days(spark, catalog: str) -> list[str]:
 
 
 def watermark(spark, catalog: str, layer: str) -> str | None:
-    if layer not in BOOTSTRAP:
+    """Ngày SUCCESS mới nhất của tầng (ops.pipeline_runs); None = chưa chạy thành công lần nào."""
+    if layer not in LAYERS:
         raise ValueError(f"layer không hợp lệ: {layer}")
     t = fq(catalog, "ops", "pipeline_runs")
-    if spark.catalog.tableExists(t):
-        v = spark.sql(
-            f"SELECT max(as_of_date) FROM {t} WHERE layer = '{layer}' AND status = 'SUCCESS'"
-        ).first()[0]
-        if v:
-            return str(v)
-    table, col = BOOTSTRAP[layer]
-    full = fq(catalog, *table.split("."))
-    if spark.catalog.tableExists(full):
-        v = spark.sql(f"SELECT max({col}) FROM {full}").first()[0]
-        return str(v) if v else None
-    return None
+    if not spark.catalog.tableExists(t):
+        return None
+    v = spark.sql(
+        f"SELECT max(as_of_date) FROM {t} WHERE layer = '{layer}' AND status = 'SUCCESS'"
+    ).first()[0]
+    return str(v) if v else None
 
 
 def assert_reset_allowed(catalog: str) -> None:

@@ -468,15 +468,15 @@ def snap_loans(rnd: random.Random, base: list[dict], as_of: date) -> list[list]:
         if hit(rnd):
             r[21] = f"{-abs(ducuoi):.2f}"  # dư nợ âm (FAIL)
         if hit(rnd):
-            r[14], r[15] = r[15], r[14]  # ngày giải ngân > ngày đáo hạn (FAIL)
+            r[14], r[15] = r[15], r[14]  # ngày giải ngân > ngày đáo hạn (WARN, giữ dòng)
         if hit(rnd, ERROR_RATE / 2):
-            r[24] = rnd.choice([0, 6, 9])  # nhóm nợ ngoài 1-5 (FAIL)
+            r[24] = rnd.choice([0, 6, 9])  # nhóm nợ ngoài 1-5 (WARN, giữ dòng)
         elif hit(rnd):
             r[24] = grp - 1 if grp > 1 else 2  # nhóm nợ lệch DPD (WARN)
         if hit(rnd, ERROR_RATE / 2):
             r[13] = f"{rnd.uniform(0.45, 1.2):.5f}"  # lãi suất > 40%/năm (WARN)
         if hit(rnd, ERROR_RATE / 4):
-            r[14] = ln["datestart"].strftime("%d-%b-%Y")  # ngày sai định dạng
+            r[14] = ln["datestart"].strftime("%d-%b-%Y")  # ngày sai định dạng (WARN, giữ dòng)
         if hit(rnd, ERROR_RATE / 4):
             r[21] = ""  # dư nợ NULL
         rows.append(r)
@@ -515,7 +515,7 @@ def gen_transactions(rnd: random.Random, n: int, acc_ids: list[str], as_of: date
         if hit(rnd, ERROR_RATE / 4):
             t["txn_ts"] = (ts + timedelta(days=rnd.randint(2, 30))).strftime("%Y-%m-%d %H:%M:%S")
         if hit(rnd, ERROR_RATE / 4):
-            t["txn_ts"] = ts.strftime("%d/%m/%Y %H:%M")  # ngày sai định dạng
+            t["txn_ts"] = ts.strftime("%d/%m/%Y %H:%M")  # ngày sai định dạng (WARN, giữ dòng)
         if i and hit(rnd, ERROR_RATE / 4):
             t["txn_id"] = f"TXN{as_of:%Y%m%d}{rnd.randint(0, i - 1):09d}"  # trùng txn_id (FAIL)
         out.append(t)
