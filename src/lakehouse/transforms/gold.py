@@ -204,32 +204,39 @@ def build_dim_card(cards: DataFrame) -> DataFrame:
 def build_fact_deposit_daily(
     accounts: DataFrame, fx: DataFrame, dim_customer: DataFrame, as_of_date: str
 ) -> DataFrame:
-    """Periodic snapshot tài khoản TIỀN GỬI (bỏ TK vay - đã có loan_fact_daily).
-    Giữ tên cột như silver.core_accounts để mart tiền gửi đọc thẳng từ fact;
-    balance_vnd = balance x tỷ giá cùng ngày; customer_sk = phiên bản KH hiệu lực tại ngày."""
-    rate = fx.select("currencycd", F.col("rate_to_vnd").alias("_rate"))
-    f = (
-        accounts.filter(F.col("product_type") != "LOAN")
-        .select(
-            "account_id",
-            "customer_id",
-            "branchnbr",
-            "product_type",
-            "currencycd",
-            "status",
-            "open_date",
-            "close_date",
-            "balance",
-            "int_rate",
-            "tenor_months",
-        )
-        .join(rate, "currencycd", "left")
-        .withColumn("balance_vnd", F.col("balance") * F.col("_rate"))
-        .drop("_rate")
-        .withColumn("as_of_date", F.lit(as_of_date).cast("date"))
+    """Periodic snapshot tài khoản TIỀN GỬI của 1 ngày (bỏ TK vay - đã có loan_fact_daily).
+
+    Input : accounts = silver.core_accounts của ngày (`_as_of_date` = ngày báo cáo),
+            fx = tỷ giá của ngày, dim_customer = lịch sử SCD2 khách hàng.
+    Output: grain / khóa (as_of_date, account_id). Giữ tên cột như silver.core_accounts để
+            mart tiền gửi đọc thẳng từ fact, thêm:
+                balance_vnd  = balance x tỷ giá cùng ngày (NULL nếu thiếu tỷ giá)
+                customer_sk  = phiên bản KH có hiệu lực tại ngày báo cáo
+                date_key     = yyyyMMdd (khóa nối dim_date)
+    """
+    fx_rate = fx.select("currencycd", F.col("rate_to_vnd").alias("_rate"))
+
+    deposits = accounts.filter(F.col("product_type") != "LOAN").select(
+        "account_id",
+        "customer_id",
+        "branchnbr",
+        "product_type",
+        "currencycd",
+        "status",
+        "open_date",
+        "close_date",
+        "balance",
+        "int_rate",
+        "tenor_months",
     )
-    f = _as_of_join(f, dim_customer, "as_of_date")
-    return f.withColumn("date_key", date_key("as_of_date"))
+    # LEFT JOIN: thiếu tỷ giá thì balance_vnd NULL, tài khoản vẫn giữ
+    deposits = deposits.join(fx_rate, "currencycd", "left")
+    deposits = deposits.withColumn("balance_vnd", F.col("balance") * F.col("_rate"))
+    deposits = deposits.drop("_rate")
+    deposits = deposits.withColumn("as_of_date", F.lit(as_of_date).cast("date"))
+
+    deposits = _as_of_join(deposits, dim_customer, "as_of_date")
+    return deposits.withColumn("date_key", date_key("as_of_date"))
 
 
 def build_fact_card_daily(
@@ -338,19 +345,23 @@ def build_mart_npl_daily(mart_overdue: DataFrame) -> DataFrame:
 
 
 def build_mart_deposit_daily(accounts: DataFrame, as_of_date: str) -> DataFrame:
-    """Snapshot số dư tiền gửi (không tính TK vay) tại ngày chạy."""
-    return (
-        accounts.filter(F.col("product_type") != "LOAN")
-        .groupBy("branchnbr", "product_type", "currencycd")
-        .agg(
-            F.count("*").alias("account_count"),
-            F.sum(F.col("status").isin("ACTIVE").cast("int")).alias("active_count"),
-            F.sum(F.col("status").isin("DORMANT").cast("int")).alias("dormant_count"),
-            F.sum("balance").alias("balance"),
-            F.avg("int_rate").alias("avg_int_rate"),
-        )
-        .withColumn("as_of_date", F.lit(as_of_date).cast("date"))
+    """Snapshot số dư tiền gửi (không tính TK vay) tại ngày chạy.
+
+    Input : accounts = fact_deposit_daily của ngày.
+    Output: khóa (as_of_date, branchnbr, product_type, currencycd). `balance` để nguyên tệ (chưa
+            quy đổi VND): đối soát với deposit_summary quy đổi sau (reconcile.py).
+    """
+    deposits = accounts.filter(F.col("product_type") != "LOAN")
+    is_active = F.col("status").isin("ACTIVE").cast("int")
+    is_dormant = F.col("status").isin("DORMANT").cast("int")
+    daily = deposits.groupBy("branchnbr", "product_type", "currencycd").agg(
+        F.count("*").alias("account_count"),
+        F.sum(is_active).alias("active_count"),
+        F.sum(is_dormant).alias("dormant_count"),
+        F.sum("balance").alias("balance"),
+        F.avg("int_rate").alias("avg_int_rate"),
     )
+    return daily.withColumn("as_of_date", F.lit(as_of_date).cast("date"))
 
 
 def build_mart_customer_360(
