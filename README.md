@@ -23,7 +23,7 @@ flowchart LR
     BRZ --> SLV["Silver<br/>typing, dedup, DQ rules,<br/>SCD2 customers"]
     SLV --> DQ{"DQ gate"}
     DQ -- fail --> STOP(["Job fails,<br/>nothing published"])
-    DQ -- pass --> GLD["Gold<br/>star schema + marts<br/>(23 tables)"]
+    DQ -- pass --> GLD["Gold<br/>star schema + marts<br/>(25 tables)"]
     GLD --> REC{"Reconciliation gate<br/>vs source summary files"}
     REC -- mismatch --> STOP
     REC -- pass --> PUB["Atomic publish<br/>(one batch pointer)"]
@@ -31,8 +31,7 @@ flowchart LR
     PUB --> ML["ML feature table<br/>+ MLflow model"]
 ```
 
-Runs as one Databricks job (setup → bronze → silver_gold → dashboard_views → governance →
-table_docs), deployed with Declarative Automation Bundles to `bank_dev` / `bank_test` /
+Runs as one Databricks job (setup → bronze → silver_gold → governance → table_docs), deployed with Declarative Automation Bundles to `bank_dev` / `bank_test` /
 `bank_prod`. Full diagrams and the control plane: [docs/architecture.md](docs/architecture.md).
 
 ## Highlights
@@ -108,7 +107,7 @@ CI/CD setup, releases and rollback: [docs/cicd.md](docs/cicd.md). Step-by-step f
 | Topic | Document |
 |---|---|
 | Architecture, control plane, repository layout | [architecture.md](docs/architecture.md) |
-| Why it is built this way | [design_rationale.md](docs/design_rationale.md), [decisions.md](docs/decisions.md) (ADR-001..025) |
+| Why it is built this way | [design_rationale.md](docs/design_rationale.md), [decisions.md](docs/decisions.md) (ADR-001..026) |
 | Gold star schema, data dictionary | [star_schema.md](docs/star_schema.md), [data_dictionary.md](docs/data_dictionary.md) |
 | Dashboards | [gold_dashboards.md](docs/gold_dashboards.md) |
 | Operations and incidents | [runbook.md](docs/runbook.md), [incident_runbook.md](docs/incident_runbook.md) |

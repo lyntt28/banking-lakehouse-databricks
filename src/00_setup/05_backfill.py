@@ -1,7 +1,7 @@
 # Databricks notebook source
 # MAGIC %md
 # MAGIC # 00.5 - Backfill Silver + Gold
-# MAGIC Gọi `02_silver/00_daily_silver_gold` 1 lần: xử lý mọi ngày sau watermark
+# MAGIC Gọi `05_orchestration/00_daily_silver_gold` 1 lần: xử lý mọi ngày sau watermark
 # MAGIC (`ops.pipeline_runs`), mỗi ngày Silver rồi Gold.
 # MAGIC - `reset=true` (CHỈ dev/test): xoá bảng Silver + Gold + trạng thái batch rồi dựng lại từ đầu.
 # MAGIC   Bị chặn trên catalog prod: prod dùng quy trình staging -> gate -> publish (docs/runbook.md),
@@ -46,6 +46,6 @@ if reset:
 
 # Silver + Gold xen kẽ từng ngày (bắt buộc: Silver snapshot là MERGE, xem lakehouse/pipelines/daily.py)
 dbutils.notebook.run(
-    "../02_silver/00_daily_silver_gold", 14400, {"catalog": catalog, "as_of_date": ""}
+    "../05_orchestration/00_daily_silver_gold", 14400, {"catalog": catalog, "as_of_date": ""}
 )
 display(spark.table(f"{catalog}.ops.pipeline_runs").orderBy("as_of_date", "layer", "started_at"))

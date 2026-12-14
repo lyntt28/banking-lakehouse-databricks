@@ -28,6 +28,12 @@ def test_apply_dq_splits_valid_and_quarantine(spark):
     assert valid.columns == ["loan_id", "outstanding_balance", "interest_rate"]
 
 
+def test_keep_warnings_flags_rows_that_pass(spark):
+    valid, _ = apply_dq(_df(spark), RULES, keep_warnings=True)
+    flags = {r.loan_id: r.dq_warnings for r in valid.collect()}
+    assert flags == {"L1": [], "L4": ["rate_reasonable"]}
+
+
 def test_row_counts_reconcile(spark):
     df = _df(spark)
     valid, quarantine = apply_dq(df, RULES)

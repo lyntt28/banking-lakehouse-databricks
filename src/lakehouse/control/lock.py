@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import contextlib
 import uuid
+from dataclasses import dataclass
 
 from lakehouse.common.names import fq
 
@@ -40,8 +41,18 @@ CREATE TABLE IF NOT EXISTS {table} (
 ) USING DELTA
 """
 
-# (catalog, lock_name) -> [độ sâu re-entrant, owner, ttl_hours]
-_held: dict[tuple[str, str], list] = {}
+
+@dataclass
+class _HeldLock:
+    """Khoá process này đang giữ. `depth` đếm số `writer_lock` lồng nhau (re-entrant)."""
+
+    owner: str
+    ttl_hours: int
+    depth: int = 1
+
+
+# (catalog, lock_name) -> khoá đang giữ
+_held: dict[tuple[str, str], _HeldLock] = {}
 
 
 class WriterBusy(RuntimeError):
@@ -129,7 +140,7 @@ def ensure_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> None:
             f"Process không giữ khoá {lock_name}: mọi lệnh ghi Silver / Gold phải "
             "chạy trong `writer_lock` (pipelines.*.run làm việc này)"
         )
-    renew(spark, catalog, held[1], held[2], lock_name)
+    renew(spark, catalog, held.owner, held.ttl_hours, lock_name)
 
 
 def still_held(spark, catalog: str, lock_name: str = LOCK_NAME) -> bool:
@@ -147,15 +158,15 @@ def writer_lock(
     spark, catalog: str, job: str, ttl_hours: int = DEFAULT_TTL_HOURS, lock_name: str = LOCK_NAME
 ):
     key = (catalog, lock_name)
-    if _held.get(key):
-        _held[key][0] += 1
+    if held := _held.get(key):
+        held.depth += 1
         try:
             yield
         finally:
-            _held[key][0] -= 1
+            held.depth -= 1
         return
     owner = acquire(spark, catalog, job, ttl_hours, lock_name)
-    _held[key] = [1, owner, ttl_hours]
+    _held[key] = _HeldLock(owner, ttl_hours)
     try:
         yield
     finally:

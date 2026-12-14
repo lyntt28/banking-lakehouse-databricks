@@ -33,6 +33,7 @@ from lakehouse.common.dates import check_date
 from lakehouse.common.delta_io import list_tables, merge_upsert
 from lakehouse.common.names import fq
 from lakehouse.control.gold_tables import TABLE_KIND
+from lakehouse.control.report_calendar import CALENDARS, report_calendar_body
 
 BATCH_COL = "batch_id"
 # Dòng đánh dấu "batch này đã ghi vào bảng" (bảng daily / snapshot), ghi CÙNG commit với dữ liệu.
@@ -40,7 +41,6 @@ BATCH_COL = "batch_id"
 # view không lùi về batch cũ. View / candidate luôn loại dòng này ra.
 MARKER_COL = "_batch_marker"
 HIDDEN_COLS = {BATCH_COL, MARKER_COL}
-LEGACY_BATCH = "legacy"
 
 # Loại batch của từng bảng: control/gold_tables.py (snapshot | daily | append).
 
@@ -55,12 +55,6 @@ def active_by_date_sql(catalog: str) -> str:
         f"SELECT as_of_date, max_by(run_id, published_at) AS batch_id "
         f"FROM {_pointer(catalog)} GROUP BY as_of_date"
     )
-
-
-def latest_batch_sql(catalog: str) -> str:
-    """Batch kích hoạt gần nhất (mọi ngày). Câu SELECT trần, chưa bọc ngoặc: muốn dùng làm
-    subquery thì người gọi tự bọc."""
-    return f"SELECT max_by(run_id, published_at) FROM {_pointer(catalog)}"
 
 
 def serving_view_body(catalog: str, table: str, columns: list[str]) -> str:
@@ -168,29 +162,6 @@ def create_serving_views(spark, catalog: str) -> ViewRefresh:
     return ViewRefresh([t for t in TABLE_KIND if t in wanted], changed)
 
 
-def ensure_batch_column(spark, catalog: str, table: str) -> None:
-    """Bảng cũ (trước nâng cấp) chưa có batch_id: thêm cột và gán batch đang dùng hiện tại
-    (theo ngày với bảng daily, batch mới nhất với bảng còn lại) để view không mất dữ liệu."""
-    target = fq(catalog, "gold", table)
-    if not spark.catalog.tableExists(target) or BATCH_COL in spark.table(target).columns:
-        return
-    spark.sql(f"ALTER TABLE {target} ADD COLUMNS ({BATCH_COL} STRING)")
-    ptr = _pointer(catalog)
-    has_ptr = spark.catalog.tableExists(ptr) and spark.table(ptr).limit(1).count() > 0
-    if not has_ptr:  # chưa từng publish: tạo dòng kích hoạt 'legacy' cho dữ liệu sẵn có
-        spark.sql(f"UPDATE {target} SET {BATCH_COL} = '{LEGACY_BATCH}'")
-        return
-    if TABLE_KIND[table] == "daily":
-        spark.sql(
-            f"MERGE INTO {target} t USING ({active_by_date_sql(catalog)}) a "
-            f"ON t.as_of_date = a.as_of_date WHEN MATCHED THEN UPDATE SET "
-            f"t.{BATCH_COL} = a.batch_id"
-        )
-    else:
-        latest = spark.sql(latest_batch_sql(catalog)).first()[0]
-        spark.sql(f"UPDATE {target} SET {BATCH_COL} = '{latest}'")
-
-
 def with_marker(df: DataFrame, kind: str, day_s: str | None) -> DataFrame:
     """Dữ liệu của batch + 1 dòng đánh dấu (mọi cột NULL trừ as_of_date / marker)."""
     spark = df.sparkSession
@@ -223,7 +194,6 @@ def write_batch(
     ghi kèm dòng đánh dấu trong cùng commit (xem MARKER_COL)."""
     spark = df.sparkSession
     target = fq(catalog, "gold", table)
-    ensure_batch_column(spark, catalog, table)
     if TABLE_KIND[table] != "append":
         df = with_marker(df, TABLE_KIND[table], day_s)
     df = df.withColumn(BATCH_COL, F.lit(batch_id))
@@ -289,7 +259,7 @@ def kept_batches(spark, catalog: str, batch_id: str, day_s: str | None = None) -
 
 def stale_batches_of_day(spark, catalog: str, day_s: str, keep: set[str]) -> set[str]:
     """Batch của ngày `day_s` có thể còn dòng trong bảng daily mà không được giữ: mọi lần chạy
-    Gold của ngày đó (kể cả lỗi) + batch từng kích hoạt (kể cả 'legacy'), trừ `keep`.
+    Gold của ngày đó (kể cả lỗi) + batch từng kích hoạt, trừ `keep`.
     Rỗng (ngày publish lần đầu, không lỗi) -> bảng daily không có gì để dọn."""
     day = check_date(day_s)
     runs = fq(catalog, "ops", "pipeline_runs")
@@ -337,18 +307,7 @@ def cleanup_after_activation(spark, catalog: str, day_s: str, batch_id: str) -> 
     return cleaned
 
 
-# ---------------------------------------------------------------- reporting calendar (Overdue)
-OVERDUE_CALENDAR = "overdue_report_calendar"
-DEPOSIT_CALENDAR = "deposit_report_calendar"
-CARD_CALENDAR = "card_report_calendar"
-# view lịch báo cáo -> bảng Gold quyết định "ngày đã publish" của dashboard đó
-CALENDARS = {
-    OVERDUE_CALENDAR: "card_mart_overdue_daily",
-    DEPOSIT_CALENDAR: "dep_mart_trend",
-    CARD_CALENDAR: "card_mart_kpi_daily",
-}
-
-
+# ---------------------------------------------------------------- lịch báo cáo dashboard
 def published_dates_sql(catalog: str, table: str) -> str:
     """Ngày có batch ĐÃ KÍCH HOẠT và có mặt trong snapshot bảng Gold (cùng điều kiện với
     `serving_view_body` daily) -> chỉ ngày publish thành công, không phải mọi ngày ở landing /
@@ -359,33 +318,6 @@ def published_dates_sql(catalog: str, table: str) -> str:
         f"JOIN (SELECT DISTINCT as_of_date, {BATCH_COL} FROM {src}) b "
         f"ON p.as_of_date = b.as_of_date AND p.run_id = b.{BATCH_COL}"
     )
-
-
-def report_calendar_body(dates_sql: str) -> str:
-    """Lịch báo cáo từ danh sách ngày có dữ liệu (`dates_sql` trả cột as_of_date).
-
-    Mỗi report_date (ngày đã publish) kèm ngày so sánh THỰC TẾ (NULL = không có dữ liệu kỳ đó,
-    không giả định bằng 0):
-      previous_date       : ngày có dữ liệu liền trước (D-1; trên lịch sử chỉ có cuối tháng thì
-                            đây là snapshot trước đó, dashboard hiển thị ngày thật)
-      previous_month_date : ngày cuối có dữ liệu TRONG tháng trước (M-1)
-      previous_year_date  : ngày cuối có dữ liệu TRONG năm trước (Y-1)
-      is_month_last       : report_date là ngày cuối có dữ liệu của tháng đó
-    Không bao giờ chọn ngày > report_date. Lịch nhỏ (vài trăm dòng) -> self join rẻ."""
-    return f"""
-WITH d AS ({dates_sql})
-SELECT c.as_of_date AS report_date,
-       date_trunc('MONTH', c.as_of_date) AS month_start,
-       max(CASE WHEN p.as_of_date < c.as_of_date THEN p.as_of_date END) AS previous_date,
-       max(CASE WHEN p.as_of_date <= last_day(add_months(c.as_of_date, -1))
-                 AND p.as_of_date > last_day(add_months(c.as_of_date, -2))
-                THEN p.as_of_date END) AS previous_month_date,
-       max(CASE WHEN year(p.as_of_date) = year(c.as_of_date) - 1
-                THEN p.as_of_date END) AS previous_year_date,
-       c.as_of_date = max(c.as_of_date) OVER (PARTITION BY date_trunc('MONTH', c.as_of_date))
-           AS is_month_last
-FROM d c JOIN d p ON p.as_of_date <= c.as_of_date
-GROUP BY c.as_of_date""".strip()
 
 
 def calendar_view_body(catalog: str, name: str) -> str:

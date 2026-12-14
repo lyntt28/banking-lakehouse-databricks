@@ -27,21 +27,9 @@ if src_dir not in sys.path:
     sys.path.insert(0, src_dir)
 
 from lakehouse.admin.governance import assert_pipeline_identity
-from lakehouse.common.dates import DEFAULT_TZ, check_date
 from lakehouse.pipelines.silver import SilverConfig, run
 
-as_of = dbutils.widgets.get("as_of_date").strip()
-cfg = SilverConfig(
-    catalog=dbutils.widgets.get("catalog"),
-    as_of_date=check_date(as_of) if as_of else "",
-    max_fail_pct=float(dbutils.widgets.get("max_fail_pct")),
-    expected_lag_days=(
-        int(lag) if (lag := dbutils.widgets.get("expected_lag_days").strip()) else None
-    ),
-    sla_hour=int(dbutils.widgets.get("sla_hour") or 9),
-    daily_from=dbutils.widgets.get("daily_from").strip(),
-    tz=dbutils.widgets.get("timezone").strip() or DEFAULT_TZ,
-)
+cfg = SilverConfig.from_widgets(dbutils.widgets.get)
 assert_pipeline_identity(spark, cfg.catalog)  # governance bật -> phải thấy PII
 days = run(spark, cfg)
 print("processed:", days)
