@@ -177,7 +177,16 @@ HELPER_PREFIXES = ("_raw_", "_dup_key_count", "_fk_ok", "_rescued_data")
 
 
 def helper_cols(df: DataFrame) -> list[str]:
-    return [c for c in df.columns if c.startswith(HELPER_PREFIXES) or c == "debt_group_calc"]
+    """Cột phụ chỉ để chạy rule DQ, bỏ khỏi bản valid trước khi ghi Silver.
+
+    Ví dụ [account_id, balance, _raw_balance, _dup_key_count, _fk_ok]
+        -> [_raw_balance, _dup_key_count, _fk_ok]. debt_group_calc: nhóm nợ tính lại của loans.
+    """
+    helpers = []
+    for c in df.columns:
+        if c.startswith(HELPER_PREFIXES) or c == "debt_group_calc":
+            helpers.append(c)
+    return helpers
 
 
 @dataclass
@@ -252,15 +261,23 @@ def prepare_silver(
 
 
 def quarantine_records(quarantine: DataFrame, table: str, run_id: str) -> DataFrame:
-    """Định dạng bảng ops.dq_quarantine (record_json giữ nguyên bản ghi lỗi)."""
+    """Định dạng bảng ops.dq_quarantine. Mọi bảng chung 1 schema: bản ghi lỗi giữ nguyên dưới
+    dạng JSON (record_json) vì mỗi bảng có cột khác nhau.
+
+    Output: run_id, table_name, failed_rules, record_json, _source_file, quarantined_at.
+    Ví dụ dòng {"account_id": "A1", "balance": null} vi phạm balance_valid
+        -> failed_rules ["balance_valid"], record_json '{"account_id":"A1"}' (to_json bỏ NULL).
+    """
     data_cols = [c for c in quarantine.columns if c != "_failed_rules"]
+    if "_source_file" in data_cols:
+        source_file = F.col("_source_file")
+    else:  # test thuần không có cột lineage
+        source_file = F.lit(None).cast("string").alias("_source_file")
     return quarantine.select(
         F.lit(run_id).alias("run_id"),
         F.lit(table).alias("table_name"),
         F.col("_failed_rules").alias("failed_rules"),
         F.to_json(F.struct(*data_cols)).alias("record_json"),
-        F.col("_source_file")
-        if "_source_file" in data_cols
-        else F.lit(None).cast("string").alias("_source_file"),
+        source_file,
         F.current_timestamp().alias("quarantined_at"),
     )

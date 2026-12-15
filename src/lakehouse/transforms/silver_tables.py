@@ -646,6 +646,14 @@ CARD_OVERDUE = SilverTable(
     ],
 )
 
+# ---- bảo hiểm
+# Hợp đồng bảo hiểm bán qua ngân hàng (bancassurance), 1 dòng / policy_id. Dùng làm nhãn cho
+# model bán chéo (transforms/ml_features.py: build_labels), không vào Gold báo cáo.
+#   status          INFORCE (đang hiệu lực) / LAPSED (mất hiệu lực, ngừng đóng phí)
+#   annual_premium  phí bảo hiểm / năm
+#   sold_channel    kênh bán
+#   _fk_ok          customer_id có trong core_customers
+#   critical (0%, dừng ngày): policy_id NULL / trùng khóa
 INSURANCE_POLICIES = SilverTable(
     name="ins_policies",
     source="insurance_policies",
