@@ -126,6 +126,9 @@ def _num(c: str, dtype: str = "decimal(22,2)") -> Callable[[], Column]:
     return partial(to_num, c, dtype)
 
 
+# ---- tham chiếu: chi nhánh, sản phẩm
+# Chi nhánh, 1 dòng / branchnbr. MERGE theo khóa: file nào cũng là danh sách đầy đủ.
+#   critical (0%, dừng ngày): branchnbr NULL / trùng khóa
 BRANCHES = SilverTable(
     name="ref_branches",
     source="branches",
@@ -144,6 +147,8 @@ BRANCHES = SilverTable(
     ],
 )
 
+# Sản phẩm vay + tiền gửi, 1 dòng / prodcode. product_family (LOAN / DEPOSIT) chia luồng Gold.
+#   critical: prodcode NULL / trùng khóa ; WARN: product_family lạ
 PRODUCTS = SilverTable(
     name="ref_products",
     source="products",
@@ -165,6 +170,13 @@ PRODUCTS = SilverTable(
     ],
 )
 
+# ---- khách hàng
+# Khách hàng, ghi Silver bằng SCD2 (common/scd2.py): giữ MỌI phiên bản, mỗi phiên bản có
+# valid_from / valid_to / is_current. Chỉ cột trong CUSTOMER_TRACKED đổi mới sinh phiên bản mới
+# (open_date, updated_at, nationality đổi thì không).
+# Ví dụ: C1 đổi phone ngày 02/11 -> bản cũ valid_to = 01/11, bản mới valid_from = 02/11.
+#   critical: trùng khóa ; FAIL: customer_id NULL, dob sai format ; WARN: số CMND/CCCD sai độ
+#   dài, cá nhân (CN) dưới 18 tuổi
 CUSTOMERS = SilverTable(
     name="core_customers",
     source="customers",
@@ -202,6 +214,7 @@ CUSTOMERS = SilverTable(
     ],
     write_mode="scd2",
 )
+# Cột theo dõi lịch sử SCD2 (hash các cột này để phát hiện thay đổi)
 CUSTOMER_TRACKED = [
     "cust_type",
     "full_name",
@@ -264,6 +277,11 @@ def _with_debt_group(df: DataFrame) -> DataFrame:
     )
 
 
+# ---- vay
+# Snapshot dư nợ, 1 dòng / khoản vay / ngày, ghi Silver bằng replace_day (file sửa thay cả ngày).
+# Cột nguồn viết tắt tiếng Việt: ducuoi = dư cuối, ducuoiqd = dư cuối quy đổi VND, chovay = giải
+# ngân, thuno = thu nợ gốc, thulai = thu lãi, songay_nqh = số ngày nợ quá hạn (DPD), nhom_no =
+# nhóm nợ nguồn, datestart / datemat = ngày giải ngân / đáo hạn.
 LOANS = SilverTable(
     name="loan_snapshots",
     source="loans",
@@ -320,6 +338,11 @@ LOANS = SilverTable(
     control_total="coalesce(ducuoiqd, ducuoi)",  # = balance_vnd của loan_fact_daily
 )
 
+# ---- giao dịch tài khoản
+# 1 dòng / giao dịch. append = MERGE chỉ thêm mới: giao dịch đã ghi không bao giờ sửa, gửi lại
+# file cũng không nhân đôi (khớp txn_id thì bỏ qua). Khóa ngoại: account_id -> core_accounts.
+#   critical: txn_id NULL ; FAIL: trùng txn_id, số tiền <= 0, TK không tồn tại, txn_ts sai
+#   format ; WARN: txn_ts lệch value_date > 1 ngày, dr_cr khác D / C
 TRANSACTIONS = SilverTable(
     name="core_transactions",
     source="transactions",
@@ -355,6 +378,7 @@ TRANSACTIONS = SilverTable(
 )
 
 # ---- tham chiếu: tỷ giá, chỉ tiêu kế hoạch
+# Tỷ giá quy đổi VND, 1 dòng / ngày / tiền tệ. Gold nhân balance x rate_to_vnd cùng ngày.
 FX_RATES = SilverTable(
     name="ref_fx_rates",
     source="fx_rates",
@@ -371,6 +395,8 @@ FX_RATES = SilverTable(
     ],
 )
 
+# Chỉ tiêu kế hoạch, 1 dòng / chỉ tiêu / kỳ (MONTH / YEAR) / chi nhánh. Dashboard so thực tế
+# với chỉ tiêu.
 TARGETS = SilverTable(
     name="ref_targets",
     source="targets",

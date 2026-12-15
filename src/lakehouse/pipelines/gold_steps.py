@@ -249,18 +249,33 @@ def gate_errors(checks: GateChecks) -> list[str]:
 
 
 def _loan_balance_checks(st: Staged) -> dict:
-    """Dư nợ Silver = Gold: tổng toàn hàng và từng chi nhánh. Decimal (không float): tổng dư
-    nợ VND có thể > 2^53, float mất đơn vị lẻ và so sánh bằng nhau không còn chính xác."""
-    silver_bal = st.loans_day.withColumn("_bal", F.coalesce("ducuoiqd", "ducuoi"))
-    gold_bal = st.overdue.withColumnRenamed("portfolio_balance", "_bal")
+    """Dư nợ Silver = Gold: tổng toàn hàng và từng chi nhánh.
+
+    Silver: silver.loan_snapshots của ngày, dư nợ VND = coalesce(ducuoiqd, ducuoi) (cùng công
+    thức với balance_vnd của loan_fact_daily). Gold: SUM(portfolio_balance) của
+    loan_mart_overdue_daily. Đặt cùng tên cột `_bal` cho 2 bên để dùng chung 1 hàm cộng.
+
+    Decimal (không float): tổng dư nợ VND có thể > 2^53, float mất đơn vị lẻ và phép so bằng
+    nhau không còn chính xác.
+    Trả về dict đúng tên trường của GateChecks.
+    """
+    silver_balance = st.loans_day.withColumn("_bal", F.coalesce("ducuoiqd", "ducuoi"))
+    gold_balance = st.overdue.withColumnRenamed("portfolio_balance", "_bal")
+
+    # tổng toàn hàng
+    silver_total = as_money(silver_balance.agg(F.sum("_bal")).first()[0])
+    gold_total = as_money(gold_balance.agg(F.sum("_bal")).first()[0])
+
+    # từng chi nhánh: đúng tổng nhưng lệch giữa chi nhánh (A +50, B -50) vẫn bị bắt
+    silver_by_branch = reconcile.totals_by(silver_balance, "branchnbr", ("_bal",))
+    gold_by_branch = reconcile.totals_by(gold_balance, "branchnbr", ("_bal",))
+    bad_branches = reconcile.mismatched_keys(silver_by_branch, gold_by_branch)
+
     return {
-        "silver_balance": as_money(silver_bal.agg(F.sum("_bal")).first()[0]),
-        "gold_balance": as_money(gold_bal.agg(F.sum("_bal")).first()[0]),
+        "silver_balance": silver_total,
+        "gold_balance": gold_total,
         "silver_loan_rows": st.n_loans,
-        "balance_bad_branches": reconcile.mismatched_keys(
-            reconcile.totals_by(silver_bal, "branchnbr", ("_bal",)),
-            reconcile.totals_by(gold_bal, "branchnbr", ("_bal",)),
-        ),
+        "balance_bad_branches": bad_branches,
     }
 
 
@@ -322,6 +337,7 @@ def run_gate(ctx: DayContext, st: Staged) -> GateChecks:
 
 # ---------------------------------------------------------------- 3) publish
 def publish_dims(ctx: DayContext, st: Staged) -> None:
+    """Ghi dimension + bảng tham chiếu (dùng chung cho mọi nhánh vay / thẻ / tiền gửi)."""
     ctx.put(st.dim_date, "dim_date")
     ctx.put(st.dim_branch, "dim_branch")
     ctx.put(st.dim_product, "dim_product")
@@ -331,30 +347,40 @@ def publish_dims(ctx: DayContext, st: Staged) -> None:
 
 
 def publish_loan(ctx: DayContext, st: Staged) -> None:
-    # snapshot ngày: batch mới thay cả ngày -> khoản vay bị nguồn rút khỏi file sửa biến mất
+    """Ghi 5 bảng Gold nhánh vay của ngày (danh sách ở control/gold_tables.py, nhánh "loan").
+
+    loan_fact_daily và loan_mart_overdue_daily đã dựng + qua gate ở build_stage / run_gate.
+    """
+    # 1. fact dư nợ. Snapshot ngày: batch mới thay cả ngày -> khoản vay bị nguồn rút khỏi
+    # file sửa biến mất khỏi Gold
     ctx.put(st.fact_loan, "loan_fact_daily")
-    ctx.put(
-        gold.build_fact_transaction(
-            ctx.silver_day("core_transactions", "_as_of_date"),
-            ctx.silver("core_accounts"),
-            st.dim_customer,
-        ),
-        "core_fact_transaction",
+
+    # 2. fact giao dịch tài khoản của ngày. accounts đọc cả bảng (không lọc ngày) để giao dịch
+    # của TK không có trong snapshot hôm nay vẫn tìm được khách hàng
+    fact_txn = gold.build_fact_transaction(
+        ctx.silver_day("core_transactions", "_as_of_date"),
+        ctx.silver("core_accounts"),
+        st.dim_customer,
     )
+    ctx.put(fact_txn, "core_fact_transaction")
+
+    # 3. mart nợ quá hạn (đã qua gate)
     ctx.put(st.overdue, "loan_mart_overdue_daily")
-    ctx.put(
-        gold.build_mart_npl_daily(ctx.candidate("loan_mart_overdue_daily")), "loan_mart_npl_daily"
+
+    # 4. tỷ lệ nợ xấu + so sánh D-1 / M-1 / Y-1: cần lịch sử mart quá hạn, gồm cả ngày vừa ghi
+    # ở bước 3 -> đọc candidate (bảng như sau khi batch này kích hoạt)
+    npl_daily = gold.build_mart_npl_daily(ctx.candidate("loan_mart_overdue_daily"))
+    ctx.put(npl_daily, "loan_mart_npl_daily")
+
+    # 5. khách hàng 360: vay + tiền gửi của ngày + giao dịch 30 ngày (đọc candidate: có ngày nay)
+    customer_360 = gold.build_mart_customer_360(
+        st.dim_customer,
+        ctx.candidate("loan_fact_daily"),
+        st.accounts_day,
+        ctx.candidate("core_fact_transaction"),
+        ctx.day_s,
     )
-    ctx.put(
-        gold.build_mart_customer_360(
-            st.dim_customer,
-            ctx.candidate("loan_fact_daily"),
-            st.accounts_day,
-            ctx.candidate("core_fact_transaction"),
-            ctx.day_s,
-        ),
-        "cust_mart_360",
-    )
+    ctx.put(customer_360, "cust_mart_360")
 
 
 def _card_monthly(ctx: DayContext, st: Staged) -> DataFrame:

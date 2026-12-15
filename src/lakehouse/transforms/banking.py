@@ -13,7 +13,7 @@ Nợ xấu (NPL) = nhóm 3, 4, 5.
 from pyspark.sql import Column
 from pyspark.sql import functions as F
 
-DEBT_GROUP_BOUNDS = [(10, 1), (90, 2), (180, 3), (360, 4)]
+# Bản Python và bản Spark dưới đây phải cùng ngưỡng: tests/test_banking.py so 2 bản với nhau.
 
 
 def debt_group_from_dpd(dpd: int | None) -> int | None:
@@ -22,18 +22,32 @@ def debt_group_from_dpd(dpd: int | None) -> int | None:
         return None
     if dpd < 0:
         raise ValueError("DPD must be >= 0")
-    for upper, group in DEBT_GROUP_BOUNDS:
-        if dpd < upper:
-            return group
+    if dpd < 10:
+        return 1
+    if dpd < 90:
+        return 2
+    if dpd < 180:
+        return 3
+    if dpd < 360:
+        return 4
     return 5
 
 
 def debt_group_col(dpd: Column) -> Column:
-    """Bản Spark, dùng trong pipeline: df.withColumn('debt_group', debt_group_col(F.col('dpd')))."""
-    expr = F.when(dpd.isNull(), F.lit(None))
-    for upper, group in DEBT_GROUP_BOUNDS:
-        expr = expr.when(dpd < upper, F.lit(group))
-    return expr.otherwise(F.lit(5)).cast("int")
+    """Bản Spark, dùng trong pipeline: df.withColumn('debt_group', debt_group_col(F.col('dpd'))).
+
+    CASE WHEN dừng ở điều kiện ĐÚNG ĐẦU TIÊN, nên mỗi nhánh chỉ cần cận trên.
+    Ví dụ: DPD 0 -> 1, DPD 15 -> 2, DPD 90 -> 3, DPD 400 -> 5.
+    """
+    return (
+        F.when(dpd.isNull(), F.lit(None))
+        .when(dpd < 10, F.lit(1))
+        .when(dpd < 90, F.lit(2))
+        .when(dpd < 180, F.lit(3))
+        .when(dpd < 360, F.lit(4))
+        .otherwise(F.lit(5))
+        .cast("int")
+    )
 
 
 def is_npl_col(debt_group: Column) -> Column:
