@@ -254,10 +254,16 @@ DIM_CARD_COLS = [
 
 
 def build_dim_card(cards: DataFrame) -> DataFrame:
-    """silver.card_master (bản mới nhất mỗi thẻ) -> dim_card, SCD1 (thuộc tính thẻ gần như
-    không đổi; trạng thái theo ngày nằm ở fact_card_daily)."""
-    w = Window.partitionBy("card_no").orderBy(F.col("snapshot_date").desc_nulls_last())
-    return cards.withColumn("_rn", F.row_number().over(w)).filter("_rn = 1").select(*DIM_CARD_COLS)
+    """silver.card_master -> dim_card, SCD1: mỗi thẻ 1 dòng = bản snapshot MỚI NHẤT (thuộc
+    tính thẻ gần như không đổi; trạng thái theo ngày nằm ở fact_card_daily).
+
+    Ví dụ thẻ C1 có snapshot 01/11 (ACTIVE) và 02/11 (CLOSED) -> dim_card giữ dòng 02/11.
+    Snapshot_date NULL xếp cuối (chỉ lấy khi thẻ không có bản nào có ngày).
+    """
+    newest_first = Window.partitionBy("card_no").orderBy(F.col("snapshot_date").desc_nulls_last())
+    ranked = cards.withColumn("_rn", F.row_number().over(newest_first))
+    newest = ranked.filter("_rn = 1")
+    return newest.select(*DIM_CARD_COLS)
 
 
 def build_fact_deposit_daily(
@@ -301,27 +307,39 @@ def build_fact_deposit_daily(
 def build_fact_card_daily(
     cards: DataFrame, statements: DataFrame, dim_customer: DataFrame, as_of_date: str
 ) -> DataFrame:
-    """Periodic snapshot thẻ: trạng thái thẻ trong ngày + sao kê cuối ngày (thẻ ACTIVE có sao
-    kê; thẻ khác: số dư NULL). Giữ tên cột như silver để mart thẻ đọc thẳng từ fact."""
-    s = statements.select(
+    """Periodic snapshot thẻ của 1 ngày. Giữ tên cột như silver để mart thẻ đọc thẳng từ fact.
+
+    Input : cards = snapshot thẻ ngày as_of, statements = sao kê cuối ngày (chỉ thẻ ACTIVE
+            có sao kê), dim_customer = lịch sử SCD2 khách hàng.
+    Output: khóa (as_of_date, card_no). Cột = DIM_CARD_COLS + credit_limit + số dư từ sao kê
+            (outstanding_balance, revolving_balance, min_payment_due, dpd) + customer_sk
+            + date_key. Thẻ không có sao kê (vd thẻ CLOSED) -> các cột số dư NULL.
+    """
+    statement_cols = statements.select(
         "card_no", "outstanding_balance", "revolving_balance", "min_payment_due", "dpd"
     )
-    f = (
-        cards.select(*[c for c in DIM_CARD_COLS], "credit_limit")
-        .join(s, "card_no", "left")
-        .withColumn("as_of_date", F.lit(as_of_date).cast("date"))
-    )
-    f = _as_of_join(f, dim_customer, "as_of_date")
-    return f.withColumn("date_key", date_key("as_of_date"))
+    card_rows = cards.select(*DIM_CARD_COLS, "credit_limit")
+    # LEFT JOIN: thẻ không có sao kê vẫn giữ trong fact
+    card_rows = card_rows.join(statement_cols, "card_no", "left")
+    card_rows = card_rows.withColumn("as_of_date", F.lit(as_of_date).cast("date"))
+
+    card_rows = _as_of_join(card_rows, dim_customer, "as_of_date")
+    return card_rows.withColumn("date_key", date_key("as_of_date"))
 
 
 def build_fact_card_transaction(
     txns: DataFrame, cards: DataFrame, dim_customer: DataFrame
 ) -> DataFrame:
-    """Transaction fact giao dịch thẻ (grain txn_id). txn_date = ngày dữ liệu của giao dịch;
-    branchnbr / customer từ thẻ (để lọc chi nhánh và nối dim_customer)."""
-    c = cards.select("card_no", "customer_id", "branchnbr").dropDuplicates(["card_no"])
-    f = txns.join(c, "card_no", "left").select(
+    """Transaction fact giao dịch thẻ, grain / khóa txn_id.
+
+    txn_date = ngày dữ liệu của giao dịch (`_as_of_date` của file nguồn). branchnbr và
+    customer_id lấy từ thẻ (để lọc chi nhánh và nối dim_customer). Giao dịch của thẻ không có
+    trong `cards` vẫn giữ (LEFT JOIN), khi đó branchnbr / customer_id NULL.
+    """
+    # 1 thẻ chỉ 1 dòng để join không nhân bản giao dịch
+    card_owner = cards.select("card_no", "customer_id", "branchnbr").dropDuplicates(["card_no"])
+    with_owner = txns.join(card_owner, "card_no", "left")
+    fact = with_owner.select(
         "txn_id",
         "card_no",
         "customer_id",
@@ -336,8 +354,9 @@ def build_fact_card_transaction(
         "channel",
         "location",
     )
-    f = _as_of_join(f, dim_customer, "txn_date")
-    return f.withColumn("date_key", date_key("txn_date"))
+    # customer_sk = phiên bản KH có hiệu lực tại ngày giao dịch
+    fact = _as_of_join(fact, dim_customer, "txn_date")
+    return fact.withColumn("date_key", date_key("txn_date"))
 
 
 # ---------------------------------------------------------------- mart

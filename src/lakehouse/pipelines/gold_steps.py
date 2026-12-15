@@ -155,29 +155,34 @@ def build_stage(ctx: DayContext) -> Staged:
     )
 
     # card
+    # 1. Silver của ngày: snapshot thẻ + sao kê cuối ngày
     cards_day = ctx.silver_day("card_master", "_as_of_date")
     statements_day = ctx.silver_day("card_statements_hist", "stnd_dt")
+    # 2. fact: thẻ của ngày (kèm số dư sao kê) + giao dịch của ngày
     fact_card = ctx.stage(
         gold.build_fact_card_daily(cards_day, statements_day, dim_customer, ctx.day_s),
         "fact_card_daily",
     )
+    card_txns_day = ctx.silver_day("card_transactions_hist", "_as_of_date")
     fact_card_txn = ctx.stage(
-        gold.build_fact_card_transaction(
-            ctx.silver_day("card_transactions_hist", "_as_of_date"), cards_day, dim_customer
-        ),
+        gold.build_fact_card_transaction(card_txns_day, cards_day, dim_customer),
         "fact_card_transaction",
+    )
+    # 3. mart KPI ngày, đọc từ fact.
+    #    Giao dịch: bỏ cột của thẻ (mart tự gắn DIMS từ thẻ, tránh trùng tên cột khi join).
+    #    Sao kê: thẻ có số dư (= thẻ có sao kê), chỉ lấy cột mart cần.
+    txns_for_mart = fact_card_txn.drop("branchnbr", "customer_id", "customer_sk")
+    has_statement = F.col("outstanding_balance").isNotNull()
+    statements_for_mart = fact_card.filter(has_statement).select(
+        "card_no", "outstanding_balance", "revolving_balance", "dpd"
     )
     card_daily = ctx.stage(
         gold_cards.build_mart_card_kpi_daily(
-            fact_card,
-            fact_card_txn.drop("branchnbr", "customer_id", "customer_sk"),
-            fact_card.filter(F.col("outstanding_balance").isNotNull()).select(
-                "card_no", "outstanding_balance", "revolving_balance", "dpd"
-            ),
-            ctx.day_s,
+            fact_card, txns_for_mart, statements_for_mart, ctx.day_s
         ),
         "card_mart_kpi_daily",
     )
+    # 4. mart Overdue: gộp thẳng từ file overdue nguồn (đối soát lại với chính file này ở gate)
     card_overdue_src = ctx.silver_day("card_overdue_source", "report_dt")
     card_overdue = ctx.stage(
         gold_cards.build_mart_card_overdue_daily(card_overdue_src), "card_mart_overdue_daily"
@@ -280,19 +285,19 @@ def _loan_balance_checks(st: Staged) -> dict:
 
 
 def _card_kpi_bad(ctx: DayContext, st: Staged) -> int:
-    """KPI thẻ Gold vs file KPI nguồn; kết quả chi tiết ghi ops.recon_card_kpi."""
-    recon = reconcile.reconcile_card_kpi(
-        gold_cards.card_kpi_metrics(st.card_daily), ctx.silver_day("card_kpi_source", "trx_date")
-    )
+    """KPI thẻ Gold vs file KPI nguồn. Trả về số chỉ tiêu lệch (0 = khớp); chi tiết từng chỉ
+    tiêu ghi ops.recon_card_kpi để tra lại. MATCH và WITHIN_TOLERANCE đều tính là khớp."""
+    gold_metrics = gold_cards.card_kpi_metrics(st.card_daily)
+    source_day = ctx.silver_day("card_kpi_source", "trx_date")
+    recon = reconcile.reconcile_card_kpi(gold_metrics, source_day)
     overwrite_date(recon, ctx.ops_name("recon_card_kpi"), "as_of_date", ctx.day_s)
-    return (
-        ctx.spark.table(ctx.ops_name("recon_card_kpi"))
-        .filter(
-            (F.col("as_of_date") == ctx.day_col)
-            & ~F.col("status").isin("MATCH", "WITHIN_TOLERANCE")
-        )
-        .count()
+
+    # đếm từ bảng vừa ghi, không chạy lại phép đối soát lần nữa
+    recon_today = ctx.spark.table(ctx.ops_name("recon_card_kpi")).filter(
+        F.col("as_of_date") == ctx.day_col
     )
+    is_ok = F.col("status").isin("MATCH", "WITHIN_TOLERANCE")
+    return recon_today.filter(~is_ok).count()
 
 
 def _deposit_bad(ctx: DayContext, st: Staged) -> int:
@@ -315,19 +320,23 @@ def _deposit_bad(ctx: DayContext, st: Staged) -> int:
 
 
 def run_gate(ctx: DayContext, st: Staged) -> GateChecks:
-    """Đối soát bản stage; lệch -> GateFailed. Trả về GateChecks (lưu cùng dòng kích hoạt)."""
+    """Đối soát bản stage; lệch -> GateFailed. Trả về GateChecks (lưu cùng dòng kích hoạt).
+
+    4 phép đối soát: dư nợ vay (Silver vs Gold), KPI thẻ (Gold vs file KPI nguồn), tiền gửi
+    (Gold vs file deposit_summary), Overdue thẻ (Silver vs Gold, khớp tuyệt đối 4 chỉ tiêu
+    Decimal / BIGINT theo từng chi nhánh quản lý).
+    """
+    overdue = reconcile.overdue_reconciliation(st.card_overdue_src, st.card_overdue)
+    overdue_bad_measures = []  # vd ["ovd_bal"] nếu dư nợ quá hạn lệch ở ít nhất 1 chi nhánh
+    for measure, result in overdue.items():
+        if not result["match"]:
+            overdue_bad_measures.append(measure)
+
     checks = GateChecks(
         **_loan_balance_checks(st),
         recon_card_bad=_card_kpi_bad(ctx, st),
         recon_deposit_bad=_deposit_bad(ctx, st),
-        # Overdue: Silver vs Gold khớp tuyệt đối 4 chỉ tiêu (Decimal / BIGINT)
-        recon_overdue_bad=[
-            m
-            for m, r in reconcile.overdue_reconciliation(
-                st.card_overdue_src, st.card_overdue
-            ).items()
-            if not r["match"]
-        ],
+        recon_overdue_bad=overdue_bad_measures,
     )
     errors = gate_errors(checks)
     if errors:
@@ -386,17 +395,24 @@ def publish_loan(ctx: DayContext, st: Staged) -> None:
 def _card_monthly(ctx: DayContext, st: Staged) -> DataFrame:
     """Mart KPI thẻ tháng, chỉ tính lại tháng của ngày báo cáo: MTD từ mart ngày + giao dịch
     MTD (số thẻ dùng phải distinct); tháng trước chép từ mart tháng của ngày publish trước.
-    Lần đầu / sau nâng cấp schema: dựng lại từ lịch sử (từ tháng 1 năm trước)."""
-    month_start = F.trunc(ctx.day_col, "month")
+    Lần đầu / sau nâng cấp schema: dựng lại từ lịch sử (từ tháng 1 năm trước).
+
+    Ví dụ ngày 20/11/2026: tháng 11 tính từ mart ngày 01/11..20/11 và giao dịch 01/11..20/11;
+    tháng 01/2025..10/2026 chép từ mart tháng của lần publish trước.
+    """
+    month_start = F.trunc(ctx.day_col, "month")  # ngày 1 của tháng báo cáo
+    from_month_start = (F.col("as_of_date") >= month_start) & (F.col("as_of_date") <= ctx.day_col)
+
+    # 1. tháng hiện tại: mart ngày + số thẻ dùng distinct từ ngày 1 tới ngày báo cáo
+    #    (candidate = dữ liệu đã kích hoạt + batch đang publish)
     daily_hist = ctx.candidate("card_mart_kpi_daily")
-    month_daily = daily_hist.filter(
-        (F.col("as_of_date") >= month_start) & (F.col("as_of_date") <= ctx.day_col)
-    )
+    month_daily = daily_hist.filter(from_month_start)
     txns_mtd = ctx.candidate("fact_card_transaction").filter(
         (F.col("txn_date") >= month_start) & (F.col("txn_date") <= ctx.day_col)
     )
     using_mtd = gold_cards.using_members_by_month(txns_mtd, st.cards_day, date_col="txn_date")
 
+    # 2. các tháng trước: chép từ mart tháng của ngày publish trước (incremental)
     previous = ctx.previous_snapshot("card_mart_kpi_monthly")
     if previous is not None and "flow_complete" not in previous.columns:
         previous = None  # bảng cũ (trước nâng cấp) -> dựng lại từ lịch sử
@@ -404,30 +420,41 @@ def _card_monthly(ctx: DayContext, st: Staged) -> DataFrame:
         return gold_cards.build_mart_card_kpi_monthly(
             month_daily, ctx.day_s, using_mtd=using_mtd, previous=previous
         )
+
+    # 3. lần đầu: dựng các tháng trước từ lịch sử, từ ngày 1/1 năm trước tới hết tháng trước
     start = F.lit(f"{ctx.year - 1}-01-01").cast("date")
+    history_daily = daily_hist.filter(
+        (F.col("as_of_date") >= start) & (F.col("as_of_date") < month_start)
+    )
     history_txns = ctx.silver("card_transactions_hist").filter(
         (F.col("_as_of_date") >= start) & (F.col("_as_of_date") < month_start)
     )
+    history_using = gold_cards.using_members_by_month(history_txns, ctx.silver("card_master"))
     return gold_cards.build_mart_card_kpi_monthly(
         month_daily,
         ctx.day_s,
         using_mtd=using_mtd,
         previous=None,
-        history_daily=daily_hist.filter(
-            (F.col("as_of_date") >= start) & (F.col("as_of_date") < month_start)
-        ),
-        history_using=gold_cards.using_members_by_month(history_txns, ctx.silver("card_master")),
+        history_daily=history_daily,
+        history_using=history_using,
     )
 
 
 def publish_card(ctx: DayContext, st: Staged) -> None:
+    """Ghi 7 bảng Gold thẻ của ngày (danh sách ở control/gold_tables.py, nhánh "card").
+
+    Mart KPI ngày, 2 fact và mart Overdue đã dựng + qua gate ở build_stage / run_gate.
+    """
+    # 1. đã qua đối soát
     ctx.put(st.card_daily, "card_mart_kpi_daily")
+    # 2. dim_card: bản mới nhất mỗi thẻ trên toàn bộ lịch sử card_master (SCD1)
     ctx.put(gold.build_dim_card(ctx.silver("card_master")), "dim_card")
+    # 3. fact
     ctx.put(st.fact_card, "fact_card_daily")
     ctx.put(st.fact_card_txn, "fact_card_transaction")
-    ctx.put(
-        gold_cards.build_mart_card_spend_mix(st.fact_card_txn, ctx.day_s), "card_mart_spend_mix"
-    )
+    # 4. mart cho dashboard: cơ cấu chi tiêu + KPI tháng
+    spend_mix = gold_cards.build_mart_card_spend_mix(st.fact_card_txn, ctx.day_s)
+    ctx.put(spend_mix, "card_mart_spend_mix")
     ctx.put(_card_monthly(ctx, st), "card_mart_kpi_monthly")
     ctx.put(st.card_overdue, "card_mart_overdue_daily")
 
