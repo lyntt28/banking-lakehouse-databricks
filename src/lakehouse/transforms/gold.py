@@ -29,13 +29,18 @@ from pyspark.sql import functions as F
 
 
 def date_key(c) -> F.Column:
+    """Ngày -> số nguyên yyyyMMdd, khóa nối dim_date. Ví dụ: 2026-11-03 -> 20261103."""
     return F.date_format(c, "yyyyMMdd").cast("int")
 
 
 # ---------------------------------------------------------------- dimension
 def build_dim_date(spark: SparkSession, start: str, end: str) -> DataFrame:
-    d = spark.sql(f"SELECT explode(sequence(DATE'{start}', DATE'{end}')) AS date")
-    return d.select(
+    """Lịch: 1 dòng / ngày từ `start` tới `end` (cả 2 đầu). Khóa: date_key.
+
+    sequence(start, end) tạo 1 mảng mọi ngày, explode() trải mảng thành từng dòng.
+    """
+    days = spark.sql(f"SELECT explode(sequence(DATE'{start}', DATE'{end}')) AS date")
+    return days.select(
         date_key("date").alias("date_key"),
         "date",
         F.year("date").alias("year"),
@@ -51,6 +56,7 @@ def build_dim_date(spark: SparkSession, start: str, end: str) -> DataFrame:
 
 
 def build_dim_branch(branches: DataFrame) -> DataFrame:
+    """silver.ref_branches -> dim_branch, khóa branchnbr. Chỉ chọn cột (không biến đổi)."""
     return branches.select("branchnbr", "br_name", "br_area", "region", "province", "open_date")
 
 
@@ -65,6 +71,7 @@ def build_ref_targets(targets: DataFrame) -> DataFrame:
 
 
 def build_dim_product(products: DataFrame) -> DataFrame:
+    """silver.ref_products -> dim_product, khóa prodcode. product_family = LOAN / DEPOSIT."""
     return products.select(
         "prodcode",
         "product_name",
@@ -97,7 +104,13 @@ CUSTOMER_COLS = [
 
 
 def build_dim_customer(customers_scd2: DataFrame) -> DataFrame:
-    """silver.core_customers (SCD2) -> dim_customer có khóa thay thế ổn định giữa các lần chạy."""
+    """silver.core_customers (SCD2) -> dim_customer. 1 dòng / phiên bản khách hàng.
+
+    Khóa: customer_sk (khóa thay thế, surrogate key) = hash(customer_id, valid_from).
+    Vì sao hash, không đánh số 1, 2, 3...: cùng (customer_id, valid_from) luôn ra cùng
+    customer_sk ở mọi lần chạy lại, nên fact đã ghi từ hôm trước vẫn nối đúng phiên bản.
+    Ví dụ: (C001, 2026-10-01) -> luôn cùng 1 số, dù hôm nay chạy lại bao nhiêu lần.
+    """
     return customers_scd2.select(
         F.xxhash64("customer_id", "valid_from").alias("customer_sk"),
         *CUSTOMER_COLS,
@@ -108,22 +121,50 @@ def build_dim_customer(customers_scd2: DataFrame) -> DataFrame:
 
 
 def _as_of_join(fact: DataFrame, dim_customer: DataFrame, date_col: str) -> DataFrame:
-    """Gắn customer_sk của phiên bản khách hàng có hiệu lực tại ngày date_col."""
-    d = dim_customer.select(
-        F.col("customer_id").alias("_cid"), "customer_sk", "valid_from", "valid_to"
+    """Gắn customer_sk của phiên bản khách hàng CÓ HIỆU LỰC tại ngày `date_col` của dòng fact.
+
+    dim_customer có nhiều phiên bản / khách (SCD2). Phiên bản đúng thỏa:
+        valid_from <= ngày của dòng fact <= valid_to   (valid_to NULL = còn hiệu lực tới nay)
+
+    Ví dụ: KH C1 đổi địa chỉ ngày 2026-11-02
+        customer_sk=111  valid_from=2026-10-01  valid_to=2026-11-01
+        customer_sk=222  valid_from=2026-11-02  valid_to=NULL
+        -> dòng fact ngày 2026-11-01 nhận 111, dòng ngày 2026-11-03 nhận 222.
+
+    LEFT JOIN: không có phiên bản nào (vd KH bị cách ly ở Silver) thì customer_sk NULL, dòng
+    fact vẫn giữ (không làm mất số dư / giao dịch).
+    """
+    versions = dim_customer.select(
+        F.col("customer_id").alias("_version_customer_id"),
+        "customer_sk",
+        "valid_from",
+        "valid_to",
     )
-    cond = (
-        (fact["customer_id"] == d["_cid"])
-        & (d["valid_from"] <= fact[date_col])
-        & (d["valid_to"].isNull() | (d["valid_to"] >= fact[date_col]))
-    )
-    return fact.join(d, cond, "left").drop("_cid", "valid_from", "valid_to")
+    fact_date = fact[date_col]
+    same_customer = fact["customer_id"] == versions["_version_customer_id"]
+    version_started = versions["valid_from"] <= fact_date
+    version_not_ended = versions["valid_to"].isNull() | (versions["valid_to"] >= fact_date)
+
+    joined = fact.join(versions, same_customer & version_started & version_not_ended, "left")
+    return joined.drop("_version_customer_id", "valid_from", "valid_to")
 
 
 # ---------------------------------------------------------------- fact
 def build_fact_loan_daily(loans: DataFrame, dim_customer: DataFrame) -> DataFrame:
-    """Grain: as_of_date x acctnbr. balance_vnd = ducuoiqd (đã quy đổi VND)."""
-    f = loans.select(
+    """Periodic snapshot dư nợ: 1 dòng / khoản vay / ngày.
+
+    Input : loans = silver.loan_snapshots của ngày (đã có debt_group, is_npl tính lại từ DPD
+            ở Silver), dim_customer = lịch sử SCD2 khách hàng.
+    Output: grain / khóa (as_of_date, acctnbr). Đổi tên cột nguồn (tiếng Việt viết tắt) sang
+            tên dễ đọc:
+                ducuoi     (dư cuối, nguyên tệ)        -> balance
+                ducuoiqd   (dư cuối quy đổi VND)       -> balance_vnd (thiếu thì lấy ducuoi)
+                chovay     (giải ngân trong ngày)      -> disbursed
+                thuno      (thu nợ gốc trong ngày)     -> principal_repaid
+                songay_nqh (số ngày nợ quá hạn, DPD)   -> dpd
+            thêm is_overdue (DPD > 0), customer_sk, date_key.
+    """
+    loan_rows = loans.select(
         "as_of_date",
         "acctnbr",
         "customer_id",
@@ -136,29 +177,47 @@ def build_fact_loan_daily(loans: DataFrame, dim_customer: DataFrame) -> DataFram
         "datemat",
         "loan_dur",
         F.col("ducuoi").alias("balance"),
+        # Gate Gold so tổng này với Silver (cùng công thức coalesce) -> 2 bên phải khớp
         F.coalesce("ducuoiqd", "ducuoi").alias("balance_vnd"),
         F.col("chovay").alias("disbursed"),
         F.col("thuno").alias("principal_repaid"),
         F.col("songay_nqh").alias("dpd"),
         "debt_group",
         "is_npl",
+        # quá hạn = trễ ít nhất 1 ngày (khác nợ xấu: nhóm 3+, tức DPD >= 90)
         (F.col("songay_nqh") > 0).alias("is_overdue"),
     )
-    f = _as_of_join(f, dim_customer, "as_of_date")
-    return f.withColumn("date_key", date_key("as_of_date"))
+    loan_rows = _as_of_join(loan_rows, dim_customer, "as_of_date")
+    return loan_rows.withColumn("date_key", date_key("as_of_date"))
 
 
 def build_fact_transaction(
     txns: DataFrame, accounts: DataFrame, dim_customer: DataFrame
 ) -> DataFrame:
-    """Grain: txn_id. Số tiền có dấu: Có (C) dương, Nợ (D) âm."""
-    acc = accounts.select(
-        F.col("account_id").alias("_aid"),
+    """Transaction fact giao dịch tài khoản: 1 dòng / giao dịch.
+
+    Input : txns = silver.core_transactions của ngày, accounts = silver.core_accounts (để lấy
+            khách hàng + loại TK của giao dịch), dim_customer = lịch sử SCD2.
+    Output: grain / khóa txn_id. Thêm:
+                customer_id, account_product  từ tài khoản (LEFT JOIN: TK lạ -> NULL)
+                signed_amount  số tiền có dấu: Có (C) dương, Nợ (D) âm
+                               vd amount 500 dr_cr D -> -500 ; amount 500 dr_cr C -> 500
+                customer_sk    phiên bản KH tại ngày hiệu lực (value_date)
+                date_key       từ value_date
+    """
+    # Bước 1: thông tin tài khoản. Đổi tên account_id để không trùng cột khi join
+    account_info = accounts.select(
+        F.col("account_id").alias("_acc_account_id"),
         "customer_id",
         F.col("product_type").alias("account_product"),
     )
-    f = txns.join(acc, txns["account_id"] == acc["_aid"], "left").drop("_aid")
-    f = f.select(
+    with_account = txns.join(
+        account_info, txns["account_id"] == account_info["_acc_account_id"], "left"
+    ).drop("_acc_account_id")
+
+    # Bước 2: số tiền có dấu (Nợ = tiền ra khỏi TK -> âm)
+    signed_amount = F.when(F.col("dr_cr") == "D", -F.col("amount")).otherwise(F.col("amount"))
+    fact = with_account.select(
         "txn_id",
         "account_id",
         "customer_id",
@@ -166,9 +225,7 @@ def build_fact_transaction(
         "txn_ts",
         "value_date",
         "amount",
-        F.when(F.col("dr_cr") == "D", -F.col("amount"))
-        .otherwise(F.col("amount"))
-        .alias("signed_amount"),
+        signed_amount.alias("signed_amount"),
         "dr_cr",
         "currencycd",
         "channel",
@@ -176,8 +233,10 @@ def build_fact_transaction(
         "branchnbr",
         "teller_user",
     )
-    f = _as_of_join(f, dim_customer, "value_date")
-    return f.withColumn("date_key", date_key("value_date"))
+
+    # Bước 3: phiên bản khách hàng + khóa ngày
+    fact = _as_of_join(fact, dim_customer, "value_date")
+    return fact.withColumn("date_key", date_key("value_date"))
 
 
 DIM_CARD_COLS = [
@@ -283,65 +342,105 @@ def build_fact_card_transaction(
 
 # ---------------------------------------------------------------- mart
 def build_mart_loan_overdue_daily(fact_loan: DataFrame, dim_product: DataFrame) -> DataFrame:
-    p = dim_product.select("prodcode", "product_group")
-    return (
-        fact_loan.join(p, "prodcode", "left")
-        .groupBy("as_of_date", "branchnbr", "product_group", "scope", "debt_group")
-        .agg(
-            F.count("*").alias("loan_count"),
-            F.sum(F.col("is_overdue").cast("int")).alias("overdue_count"),
-            F.sum("balance_vnd").alias("portfolio_balance"),
-            F.sum(F.when(F.col("is_overdue"), F.col("balance_vnd")).otherwise(0)).alias(
-                "overdue_balance"
-            ),
-            F.sum(F.when(F.col("is_npl"), F.col("balance_vnd")).otherwise(0)).alias("npl_balance"),
-        )
+    """Dư nợ / nợ quá hạn / nợ xấu, gộp theo nhóm.
+
+    Input : fact_loan = loan_fact_daily, dim_product (lấy product_group).
+    Output: khóa (as_of_date, branchnbr, product_group, scope, debt_group). Cột:
+                loan_count        số khoản vay
+                overdue_count     số khoản vay quá hạn (DPD > 0)
+                portfolio_balance tổng dư nợ VND (toàn danh mục)
+                overdue_balance   dư nợ VND của khoản quá hạn
+                npl_balance       dư nợ VND của khoản nợ xấu (nhóm 3-5)
+    Ví dụ 3 khoản cùng nhóm: (100, DPD 0), (50, DPD 15, nhóm 2), (30, DPD 120, nhóm 3)
+        -> portfolio 180, overdue 50 + 30 = 80, npl 30.
+    Gate Gold so SUM(portfolio_balance) của mart này với dư nợ Silver.
+    """
+    product_group = dim_product.select("prodcode", "product_group")
+    loans = fact_loan.join(product_group, "prodcode", "left")
+
+    overdue_count = F.sum(F.col("is_overdue").cast("int"))
+    overdue_balance = F.sum(F.when(F.col("is_overdue"), F.col("balance_vnd")).otherwise(0))
+    npl_balance = F.sum(F.when(F.col("is_npl"), F.col("balance_vnd")).otherwise(0))
+
+    return loans.groupBy("as_of_date", "branchnbr", "product_group", "scope", "debt_group").agg(
+        F.count("*").alias("loan_count"),
+        overdue_count.alias("overdue_count"),
+        F.sum("balance_vnd").alias("portfolio_balance"),
+        overdue_balance.alias("overdue_balance"),
+        npl_balance.alias("npl_balance"),
     )
 
 
 def _ratio(num: str, den: str) -> F.Column:
+    """num / den; mẫu số 0 hoặc NULL -> NULL (không chia cho 0)."""
     return F.when(F.col(den) > 0, F.col(num) / F.col(den))
 
 
-def build_mart_npl_daily(mart_overdue: DataFrame) -> DataFrame:
-    """Toàn hàng theo ngày + so sánh với D-1, cuối tháng trước (M-1), cuối năm trước (Y-1).
+def _add_comparison(
+    days: DataFrame, history: DataFrame, compare_date_col: str, suffix: str
+) -> DataFrame:
+    """Thêm 3 cột `npl_ratio_<suffix>`, `overdue_ratio_<suffix>`, `portfolio_balance_<suffix>`
+    = số liệu của NGÀY CÓ DỮ LIỆU GẦN NHẤT <= `compare_date_col`.
 
-    Ngày so sánh lấy theo ngày có dữ liệu gần nhất <= mốc (bỏ qua ngày nghỉ không có file).
+    Vì sao "gần nhất <=" mà không lấy đúng ngày: ngày mốc có thể là ngày nghỉ không có file.
+    Ví dụ: mốc cuối tháng 10 = 31/10 (thứ Bảy, không có file), lịch sử có 30/10 -> lấy 30/10.
+
+    Cách làm: nối mỗi ngày với MỌI ngày lịch sử <= mốc, rồi giữ ngày lịch sử mới nhất.
     """
-    daily = (
-        mart_overdue.groupBy("as_of_date")
-        .agg(
-            F.sum("portfolio_balance").alias("portfolio_balance"),
-            F.sum("overdue_balance").alias("overdue_balance"),
-            F.sum("npl_balance").alias("npl_balance"),
-        )
-        .withColumn("overdue_ratio", _ratio("overdue_balance", "portfolio_balance"))
-        .withColumn("npl_ratio", _ratio("npl_balance", "portfolio_balance"))
+    # Bước 1: ghép mọi ngày lịch sử <= mốc (LEFT: không có ngày nào thì 3 cột NULL)
+    candidates = days.join(history, F.col("_hist_date") <= F.col(compare_date_col), "left")
+
+    # Bước 2: mỗi as_of_date giữ 1 dòng = ngày lịch sử mới nhất
+    newest_first = Window.partitionBy("as_of_date").orderBy(F.col("_hist_date").desc_nulls_last())
+    newest = candidates.withColumn("_rank", F.row_number().over(newest_first))
+    newest = newest.filter(F.col("_rank") == 1)
+
+    # Bước 3: đổi tên cột lịch sử thành cột so sánh, bỏ cột tạm
+    newest = newest.withColumn(f"npl_ratio_{suffix}", F.col("_hist_npl_ratio"))
+    newest = newest.withColumn(f"overdue_ratio_{suffix}", F.col("_hist_overdue_ratio"))
+    newest = newest.withColumn(f"portfolio_balance_{suffix}", F.col("_hist_portfolio_balance"))
+    return newest.drop(
+        "_rank", "_hist_date", "_hist_overdue_ratio", "_hist_npl_ratio", "_hist_portfolio_balance"
     )
-    hist = daily.select(
-        F.col("as_of_date").alias("_d"),
-        F.col("overdue_ratio").alias("_or"),
-        F.col("npl_ratio").alias("_nr"),
-        F.col("portfolio_balance").alias("_pb"),
+
+
+def build_mart_npl_daily(mart_overdue: DataFrame) -> DataFrame:
+    """Tỷ lệ nợ xấu / quá hạn toàn hàng theo ngày, kèm so sánh với 3 mốc:
+        d1 = ngày hôm trước (D-1), m1 = cuối tháng trước (M-1), y1 = cuối năm trước (Y-1).
+
+    Input : mart_overdue = loan_mart_overdue_daily (mọi ngày đã publish).
+    Output: khóa as_of_date. Ví dụ ngày 03/11/2026: npl 40 / dư nợ 1000 -> npl_ratio 0.04;
+            npl_ratio_d1 = tỷ lệ ngày 02/11, _m1 = ngày 31/10 (hoặc ngày gần nhất trước đó),
+            _y1 = ngày 31/12/2025.
+    """
+    # Bước 1: gộp toàn hàng theo ngày + tỷ lệ
+    days = mart_overdue.groupBy("as_of_date").agg(
+        F.sum("portfolio_balance").alias("portfolio_balance"),
+        F.sum("overdue_balance").alias("overdue_balance"),
+        F.sum("npl_balance").alias("npl_balance"),
     )
-    out = (
-        daily.withColumn("_d1", F.date_sub("as_of_date", 1))
-        .withColumn("_m1", F.last_day(F.add_months("as_of_date", -1)))
-        .withColumn("_y1", F.make_date(F.year("as_of_date") - 1, F.lit(12), F.lit(31)))
+    days = days.withColumn("overdue_ratio", _ratio("overdue_balance", "portfolio_balance"))
+    days = days.withColumn("npl_ratio", _ratio("npl_balance", "portfolio_balance"))
+
+    # Bước 2: cùng dữ liệu, đổi tên cột (tiền tố _hist_) để làm bảng lịch sử tra cứu
+    history = days.select(
+        F.col("as_of_date").alias("_hist_date"),
+        F.col("overdue_ratio").alias("_hist_overdue_ratio"),
+        F.col("npl_ratio").alias("_hist_npl_ratio"),
+        F.col("portfolio_balance").alias("_hist_portfolio_balance"),
     )
-    for tag in ["d1", "m1", "y1"]:
-        h = hist.alias(f"h_{tag}")
-        j = out.join(h, F.col(f"h_{tag}._d") <= F.col(f"_{tag}"), "left")
-        w = Window.partitionBy("as_of_date").orderBy(F.col(f"h_{tag}._d").desc_nulls_last())
-        out = (
-            j.withColumn("_rn", F.row_number().over(w))
-            .filter("_rn = 1")
-            .withColumn(f"npl_ratio_{tag}", F.col(f"h_{tag}._nr"))
-            .withColumn(f"overdue_ratio_{tag}", F.col(f"h_{tag}._or"))
-            .withColumn(f"portfolio_balance_{tag}", F.col(f"h_{tag}._pb"))
-            .drop("_rn", "_d", "_or", "_nr", "_pb")
-        )
-    return out.drop("_d1", "_m1", "_y1")
+
+    # Bước 3: ngày mốc của từng kỳ so sánh. Vd as_of_date 2026-11-03:
+    #   _d1 = 2026-11-02 ; _m1 = 2026-10-31 ; _y1 = 2025-12-31
+    days = days.withColumn("_d1", F.date_sub("as_of_date", 1))
+    days = days.withColumn("_m1", F.last_day(F.add_months("as_of_date", -1)))
+    days = days.withColumn("_y1", F.make_date(F.year("as_of_date") - 1, F.lit(12), F.lit(31)))
+
+    # Bước 4: tra số liệu tại từng mốc (thứ tự cột đầu ra: d1, rồi m1, rồi y1)
+    days = _add_comparison(days, history, "_d1", "d1")
+    days = _add_comparison(days, history, "_m1", "m1")
+    days = _add_comparison(days, history, "_y1", "y1")
+    return days.drop("_d1", "_m1", "_y1")
 
 
 def build_mart_deposit_daily(accounts: DataFrame, as_of_date: str) -> DataFrame:
@@ -371,38 +470,46 @@ def build_mart_customer_360(
     fact_txn: DataFrame,
     as_of_date: str,
 ) -> DataFrame:
-    cur = dim_customer.filter("is_current")
-    loans = (
-        fact_loan.filter(F.col("as_of_date") == F.lit(as_of_date).cast("date"))
-        .groupBy("customer_id")
-        .agg(
-            F.count("*").alias("loan_count"),
-            F.sum("balance_vnd").alias("loan_balance_vnd"),
-            F.max("dpd").alias("max_dpd"),
-            F.max("debt_group").alias("worst_debt_group"),
-        )
+    """Khách hàng 360: 1 dòng / khách hàng HIỆN HÀNH, gom vay + tiền gửi + giao dịch.
+
+    Input : dim_customer (lấy bản is_current), fact_loan + fact_txn (mọi ngày, lọc ở đây),
+            accounts = silver.core_accounts của ngày.
+    Output: khóa customer_id (+ as_of_date). Khách không có vay / TK / giao dịch vẫn có dòng,
+            các cột đếm / tổng = 0 (không để NULL cho dashboard).
+    """
+    day = F.lit(as_of_date).cast("date")
+
+    # Bước 1: vay của ngày báo cáo, gộp theo khách
+    loans_today = fact_loan.filter(F.col("as_of_date") == day)
+    loans = loans_today.groupBy("customer_id").agg(
+        F.count("*").alias("loan_count"),
+        F.sum("balance_vnd").alias("loan_balance_vnd"),
+        F.max("dpd").alias("max_dpd"),
+        F.max("debt_group").alias("worst_debt_group"),  # nhóm nợ xấu nhất của khách
     )
-    deps = (
-        accounts.filter((F.col("product_type") != "LOAN") & (F.col("status") != "CLOSED"))
-        .groupBy("customer_id")
-        .agg(
-            F.count("*").alias("deposit_account_count"),
-            F.sum(F.when(F.col("currencycd") == "VND", F.col("balance")).otherwise(0)).alias(
-                "deposit_balance_vnd"
-            ),
-        )
+
+    # Bước 2: tiền gửi còn mở (không tính TK vay, TK đã đóng). Số dư chỉ cộng TK VND
+    open_deposits = accounts.filter(
+        (F.col("product_type") != "LOAN") & (F.col("status") != "CLOSED")
     )
-    since = F.date_sub(F.lit(as_of_date).cast("date"), 29)
-    txns = (
-        fact_txn.filter(F.col("value_date").between(since, F.lit(as_of_date).cast("date")))
-        .groupBy("customer_id")
-        .agg(
-            F.count("*").alias("txn_count_30d"),
-            F.sum("amount").alias("txn_amount_30d"),
-            F.max("value_date").alias("last_txn_date"),
-        )
+    vnd_balance = F.when(F.col("currencycd") == "VND", F.col("balance")).otherwise(0)
+    deposits = open_deposits.groupBy("customer_id").agg(
+        F.count("*").alias("deposit_account_count"),
+        F.sum(vnd_balance).alias("deposit_balance_vnd"),
     )
-    out = cur.select(
+
+    # Bước 3: giao dịch 30 ngày gần nhất, tính cả ngày báo cáo.
+    # Vd as_of 2026-11-30 -> từ 2026-11-01 tới 2026-11-30 (30 ngày = hôm nay + 29 ngày trước)
+    window_start = F.date_sub(day, 29)
+    txns_30d = fact_txn.filter(F.col("value_date").between(window_start, day))
+    txns = txns_30d.groupBy("customer_id").agg(
+        F.count("*").alias("txn_count_30d"),
+        F.sum("amount").alias("txn_amount_30d"),
+        F.max("value_date").alias("last_txn_date"),
+    )
+
+    # Bước 4: khách hiện hành LEFT JOIN 3 phần trên (khách thiếu phần nào -> NULL ở phần đó)
+    current_customers = dim_customer.filter("is_current").select(
         "customer_id",
         "customer_sk",
         "full_name",
@@ -412,23 +519,22 @@ def build_mart_customer_360(
         "branchnbr",
         "monthly_income",
     )
-    for df in [loans, deps, txns]:
-        out = out.join(df, "customer_id", "left")
-    return (
-        out.fillna(
-            0,
-            subset=[
-                "loan_count",
-                "loan_balance_vnd",
-                "deposit_account_count",
-                "deposit_balance_vnd",
-                "txn_count_30d",
-                "txn_amount_30d",
-            ],
-        )
-        .withColumn("has_npl", F.coalesce(F.col("worst_debt_group") >= 3, F.lit(False)))
-        .withColumn("as_of_date", F.lit(as_of_date).cast("date"))
-    )
+    out = current_customers.join(loans, "customer_id", "left")
+    out = out.join(deposits, "customer_id", "left")
+    out = out.join(txns, "customer_id", "left")
+
+    # Bước 5: NULL -> 0 cho cột đếm / tổng; cờ nợ xấu (không có vay -> False)
+    count_and_sum_cols = [
+        "loan_count",
+        "loan_balance_vnd",
+        "deposit_account_count",
+        "deposit_balance_vnd",
+        "txn_count_30d",
+        "txn_amount_30d",
+    ]
+    out = out.fillna(0, subset=count_and_sum_cols)
+    out = out.withColumn("has_npl", F.coalesce(F.col("worst_debt_group") >= 3, F.lit(False)))
+    return out.withColumn("as_of_date", day)
 
 
 # Khóa MERGE của dim/fact (notebook dùng). Mart không MERGE mà ghi đè đúng ngày chạy

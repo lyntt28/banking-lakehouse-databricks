@@ -26,6 +26,12 @@ from lakehouse.common.dates import check_date
 
 
 def add_row_hash(df: DataFrame, tracked_cols: list[str]) -> DataFrame:
+    """Thêm cột row_hash = SHA-256 của các cột theo dõi, để so 1 cột thay vì từng cột.
+
+    NULL đổi thành chữ '<NULL>' trước khi nối: concat_ws bỏ qua NULL, nên không đổi thì
+    ('A', NULL) và (NULL, 'A') cùng ra chuỗi 'A' -> cùng hash dù dữ liệu khác nhau.
+    Ví dụ: phone='0901', email=NULL -> chuỗi '0901||<NULL>' -> hash.
+    """
     parts = [F.coalesce(F.col(c).cast("string"), F.lit("<NULL>")) for c in tracked_cols]
     return df.withColumn("row_hash", F.sha2(F.concat_ws("||", *parts), 256))
 
@@ -37,41 +43,67 @@ def build_scd2_staging(
     tracked_cols: list[str],
     effective_date: str | None = None,
 ) -> DataFrame:
-    """incoming: dữ liệu mới (mỗi key 1 dòng). current: bản ghi is_current = TRUE của bảng đích.
+    """Dựng bảng staging cho lệnh MERGE SCD2 (apply_scd2).
 
-    Cột _action: 'close' (đóng bản cũ), 'insert' (chèn bản mới), 'correct' (sửa tại chỗ bản
-    đã bắt đầu đúng effective_date)."""
-    inc = add_row_hash(incoming, tracked_cols)
-    vf = F.col("valid_from") if "valid_from" in current.columns else F.lit(None).cast("date")
-    cur = current.select(
-        F.col(key).alias("_cur_key"), F.col("row_hash").alias("_cur_hash"), vf.alias("_cur_from")
-    )
+    Input : incoming = dữ liệu mới, mỗi key 1 dòng; current = bản is_current = TRUE của bảng
+            đích; key = business key (vd customer_id); tracked_cols = cột theo dõi thay đổi.
+    Output: các cột của incoming + row_hash, thêm:
+                merge_key  giá trị khóa để MERGE khớp bản cũ; NULL = cố ý KHÔNG khớp
+                _action    'close' (đóng bản cũ) | 'insert' (chèn bản mới) |
+                           'correct' (sửa tại chỗ bản đã bắt đầu đúng effective_date)
 
-    joined = inc.join(cur, inc[key] == cur["_cur_key"], "left")
-    new_rows = joined.filter(F.col("_cur_key").isNull())
-    changed = joined.filter(
-        F.col("_cur_key").isNotNull() & (F.col("row_hash") != F.col("_cur_hash"))
-    )
-
-    if effective_date:
-        same_day = F.coalesce(
-            F.col("_cur_from") == F.lit(check_date(effective_date)).cast("date"), F.lit(False)
-        )
+    Ví dụ effective_date = 2026-11-02, bản hiện hành bắt đầu 2026-10-01:
+        C1 không đổi          -> không có dòng nào (không đụng bảng đích)
+        C2 đổi địa chỉ        -> 2 dòng: (merge_key=C2, close) + (merge_key=NULL, insert)
+        C3 khách mới          -> 1 dòng: (merge_key=NULL, insert)
+        C4 đổi, nhưng bản hiện hành đã bắt đầu 2026-11-02 (chạy lại cùng ngày)
+                              -> 1 dòng: (merge_key=C4, correct)
+    """
+    # Bước 1: hash dữ liệu mới, lấy hash + ngày bắt đầu của bản hiện hành
+    incoming_hashed = add_row_hash(incoming, tracked_cols)
+    if "valid_from" in current.columns:
+        current_from = F.col("valid_from")
     else:
-        same_day = F.lit(False)
-    correct = changed.filter(same_day)
-    changed = changed.filter(~same_day)
+        current_from = F.lit(None).cast("date")  # bảng đích chưa có cột (lần đầu)
+    current_version = current.select(
+        F.col(key).alias("_cur_key"),
+        F.col("row_hash").alias("_cur_hash"),
+        current_from.alias("_cur_from"),
+    )
 
-    cols = inc.columns
-    key_type = inc.schema[key].dataType
-    fix = correct.select(F.col(key).alias("merge_key"), F.lit("correct").alias("_action"), *cols)
-    close_old = changed.select(
-        F.col(key).alias("merge_key"), F.lit("close").alias("_action"), *cols
+    # Bước 2: so mới với hiện hành
+    joined = incoming_hashed.join(
+        current_version, incoming_hashed[key] == current_version["_cur_key"], "left"
     )
-    insert_new = changed.unionByName(new_rows).select(
-        F.lit(None).cast(key_type).alias("merge_key"), F.lit("insert").alias("_action"), *cols
+    is_new_key = F.col("_cur_key").isNull()
+    is_changed = F.col("_cur_key").isNotNull() & (F.col("row_hash") != F.col("_cur_hash"))
+    new_rows = joined.filter(is_new_key)
+    changed_rows = joined.filter(is_changed)
+
+    # Bước 3: trong số dòng đổi, tách dòng mà bản hiện hành bắt đầu đúng effective_date
+    # (chạy lại / file sửa cùng ngày) -> sửa tại chỗ, không sinh phiên bản thứ 2 cùng ngày
+    if effective_date:
+        effective = F.lit(check_date(effective_date)).cast("date")
+        started_same_day = F.coalesce(F.col("_cur_from") == effective, F.lit(False))
+    else:
+        started_same_day = F.lit(False)
+    correct_rows = changed_rows.filter(started_same_day)
+    changed_rows = changed_rows.filter(~started_same_day)
+
+    # Bước 4: gắn merge_key + _action
+    data_cols = incoming_hashed.columns
+    key_type = incoming_hashed.schema[key].dataType
+    correct = correct_rows.select(
+        F.col(key).alias("merge_key"), F.lit("correct").alias("_action"), *data_cols
     )
-    return fix.unionByName(close_old).unionByName(insert_new)
+    close_old = changed_rows.select(
+        F.col(key).alias("merge_key"), F.lit("close").alias("_action"), *data_cols
+    )
+    # merge_key NULL không bao giờ khớp -> MERGE đi vào nhánh INSERT
+    insert_new = changed_rows.unionByName(new_rows).select(
+        F.lit(None).cast(key_type).alias("merge_key"), F.lit("insert").alias("_action"), *data_cols
+    )
+    return correct.unionByName(close_old).unionByName(insert_new)
 
 
 def apply_scd2(staging: DataFrame, target_table: str, key: str, effective_date: str) -> None:

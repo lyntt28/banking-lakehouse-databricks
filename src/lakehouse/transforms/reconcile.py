@@ -148,19 +148,41 @@ OVD_MEASURES = ("port_acc", "ovd_acc", "port_bal", "ovd_bal")
 
 
 def totals_by(df: DataFrame, key: str, measures: tuple[str, ...]) -> dict[str, dict]:
-    """{giá trị key: {measure: Decimal}} trong MỘT lần agg. Dùng cho đối soát theo chi nhánh
-    (vài chục nhóm -> collect nhỏ). Tiền giữ Decimal, không qua float."""
-    rows = df.groupBy(key).agg(*[F.sum(m).alias(m) for m in measures]).collect()
-    return {r[key]: {m: as_money(r[m], m) for m in measures} for r in rows}
+    """Cộng nhiều chỉ tiêu theo 1 khóa, trả về dict Python để so 2 bên.
+
+    Output: {giá trị key: {measure: Decimal}}. Ví dụ key = "branchnbr", measures = ("_bal",):
+            {"001": {"_bal": Decimal("1500.00")}, "002": {"_bal": Decimal("700.00")}}
+    Một lần agg cho mọi chỉ tiêu. Số nhóm nhỏ (vài chục chi nhánh) nên collect về driver an
+    toàn. Tiền giữ Decimal (as_money), không qua float.
+    """
+    sums = [F.sum(m).alias(m) for m in measures]
+    rows = df.groupBy(key).agg(*sums).collect()
+
+    totals = {}
+    for row in rows:
+        totals[row[key]] = {m: as_money(row[m], m) for m in measures}
+    return totals
 
 
 def mismatched_keys(silver: dict[str, dict], gold: dict[str, dict]) -> list[str]:
-    """Nhóm (vd chi nhánh) lệch giữa 2 bên, kể cả nhóm chỉ có ở 1 bên. Đúng tổng nhưng sai
-    từng chi nhánh (A +50, B -50) vẫn bị bắt."""
-    zero = {m: Decimal(0) for v in (*silver.values(), *gold.values()) for m in v}
-    return sorted(
-        str(k) for k in set(silver) | set(gold) if silver.get(k, zero) != gold.get(k, zero)
-    )
+    """Các khóa (vd chi nhánh) có số liệu khác nhau giữa 2 bên, sắp xếp tăng dần.
+
+    Khóa chỉ có ở 1 bên coi như bên kia = 0 ở mọi chỉ tiêu. Ví dụ:
+        silver {"A": 100, "B": 50}   gold {"A": 150, "C": 0}
+        -> A lệch (100 vs 150), B lệch (50 vs 0), C khớp (0 vs 0) -> ["A", "B"]
+    Đúng tổng nhưng sai từng chi nhánh (A +50, B -50) vẫn bị bắt.
+    """
+    # Giá trị "không có" của 1 khóa: mọi chỉ tiêu xuất hiện ở 2 bên = 0
+    all_measures = set()
+    for values in (*silver.values(), *gold.values()):
+        all_measures.update(values)
+    zero = {m: Decimal(0) for m in all_measures}
+
+    bad = []
+    for k in set(silver) | set(gold):
+        if silver.get(k, zero) != gold.get(k, zero):
+            bad.append(str(k))
+    return sorted(bad)
 
 
 def overdue_reconciliation(silver: DataFrame, gold: DataFrame) -> dict[str, dict]:
