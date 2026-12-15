@@ -420,6 +420,13 @@ TARGETS = SilverTable(
 )
 
 # ---- thẻ tín dụng
+# ---- thẻ
+# Thẻ, 1 dòng / card_no / ngày (snapshot cuối ngày; Gold dim_card lấy bản mới nhất).
+#   cust_type           CN = cá nhân, TC = tổ chức
+#   card_product / card_grade  loại thẻ / hạng thẻ
+#   acquisition_channel kênh phát hành (file cũ không có -> optional, NULL)
+#   critical (0%, dừng ngày): card_no NULL / trùng khóa
+#   WARN (không chặn): trạng thái lạ (khác ACTIVE / CLOSED), hạn mức <= 0
 CARDS = SilverTable(
     name="card_master",
     source="cards",
@@ -447,6 +454,12 @@ CARDS = SilverTable(
     ],
 )
 
+# Giao dịch thẻ, 1 dòng / txn_id. append = MERGE insert-only theo txn_id: giao dịch đã có
+# không bị ghi đè khi file gửi lại.
+#   txn_type  PURCHASE (mua hàng) / CASH_ADVANCE (rút tiền mặt) / INSTALLMENT (trả góp) / FLEXI
+#   location  DOMESTIC / XBORDER (nước ngoài); channel POS (tại quầy) / ONLINE
+#   mcc       mã ngành hàng của đơn vị chấp nhận thẻ (vd 5411 = siêu thị)
+#   _fk_ok    card_no có trong card_master
 CARD_TRANSACTIONS = SilverTable(
     name="card_transactions_hist",
     source="card_transactions",
@@ -480,6 +493,11 @@ CARD_TRANSACTIONS = SilverTable(
     write_mode="append",
 )
 
+# Sao kê thẻ cuối ngày, 1 dòng / (stnd_dt, card_no), chỉ thẻ ACTIVE.
+#   outstanding_balance  dư nợ thẻ
+#   revolving_balance    dư nợ quay vòng (phần chưa trả hết kỳ trước, chịu lãi)
+#   min_payment_due      số tiền tối thiểu phải trả
+#   dpd                  số ngày quá hạn (days past due), 0 = đúng hạn
 CARD_STATEMENTS = SilverTable(
     name="card_statements_hist",
     source="card_statements",
@@ -503,7 +521,21 @@ CARD_STATEMENTS = SilverTable(
     ],
 )
 
+
 # ---- file tổng hợp của hệ thống nguồn (để đối soát với Gold)
+# File KPI thẻ do hệ thống nguồn tự tính, 1 dòng / (ngày, mã chỉ tiêu). KHÔNG dùng để dựng
+# Gold: chỉ để so với Gold (transforms/reconcile.py: reconcile_card_kpi).
+def _kpi_metric_value() -> Column:
+    """Metric_Value dạng chữ -> số: bỏ dấu phẩy nghìn và dấu %. Không đọc được -> NULL.
+    Ví dụ "219,627" -> 219627 ; "56.78%" -> 56.78 (đơn vị %)."""
+    return F.expr("try_cast(regexp_replace(trim(Metric_Value), '[,%]', '') AS decimal(24,4))")
+
+
+def _kpi_is_rate() -> Column:
+    """Chỉ tiêu dạng tỷ lệ % (giá trị kết thúc bằng %). Ví dụ "56.78%" -> true."""
+    return F.trim(F.col("Metric_Value")).endswith("%")
+
+
 CARD_KPI = SilverTable(
     name="card_kpi_source",
     source="card_kpi",
@@ -511,11 +543,8 @@ CARD_KPI = SilverTable(
     cast={
         "trx_date": _date("Trx_Date", "yyyy-MM-dd"),
         "metric_code": _str("Metric_Code"),
-        # "219,627" -> 219627 ; "56.78%" -> 56.78 (đơn vị %)
-        "metric_value": lambda: F.expr(
-            "try_cast(regexp_replace(trim(Metric_Value), '[,%]', '') AS decimal(24,4))"
-        ),
-        "is_rate": lambda: F.trim(F.col("Metric_Value")).endswith("%"),
+        "metric_value": _kpi_metric_value,
+        "is_rate": _kpi_is_rate,
     },
     rules=[
         critical("kpi_key_not_null", "trx_date IS NOT NULL AND metric_code IS NOT NULL"),
@@ -557,7 +586,33 @@ DEPOSIT_SUMMARY = SilverTable(
 # ghi Silver theo replace_day (file sau cùng của ngày thay cả ngày; MERGE theo khóa sẽ lỗi khi
 # 1 khóa có nhiều dòng). Gửi lại file / file sửa: latest_delivery; dòng trùng hoàn toàn: bỏ.
 # Khi contract xác nhận grain duy nhất: thêm lại critical("ovd_key_unique", "_dup_key_count = 1").
+# Cột của file:
+#   mng_br / sal_br    chi nhánh quản lý / chi nhánh bán
+#   del_grp            nhóm số ngày quá hạn (OVD_DEL_GROUPS)
+#   port_acc, port_bal số TK / dư nợ trong danh mục; ovd_acc, ovd_bal số TK / dư nợ quá hạn
 OVD_DEL_GROUPS = ("0", "1-10", "11-90", "91-180", "181-360", "361+")
+
+
+def _branch_code(c: str) -> Callable[[], Column]:
+    """Mã CN có thể xuất dạng số thực -> bỏ đuôi .0. Ví dụ "7911.0" -> "7911", "" -> NULL."""
+
+    def cast_branch() -> Column:
+        return F.regexp_replace(blank_to_null(c), r"\.0+$", "")
+
+    return cast_branch
+
+
+def _without_spaces(c: str) -> Callable[[], Column]:
+    """Bỏ mọi khoảng trắng. Ví dụ nhóm nợ "1 - 10" -> "1-10"."""
+
+    def cast_no_spaces() -> Column:
+        return F.regexp_replace(blank_to_null(c), r"\s+", "")
+
+    return cast_no_spaces
+
+
+_OVD_DEL_GROUPS_SQL = ", ".join(f"'{g}'" for g in OVD_DEL_GROUPS)  # "'0', '1-10', ..."
+
 CARD_OVERDUE = SilverTable(
     name="card_overdue_source",
     source="card_overdue",
@@ -569,10 +624,9 @@ CARD_OVERDUE = SilverTable(
         "product_type": _str("PRODUCT_TYPE"),
         "product_group": _str("PRODUCT_GROUP"),
         "product_name": _str("PRODUCT_NAME"),
-        # mã CN có thể xuất dạng số thực ("7911.0") -> bỏ đuôi .0
-        "mng_br": lambda: F.regexp_replace(blank_to_null("MNG_BR"), r"\.0+$", ""),
-        "sal_br": lambda: F.regexp_replace(blank_to_null("SAL_BR"), r"\.0+$", ""),
-        "del_grp": lambda: F.regexp_replace(blank_to_null("DEL_GRP"), r"\s+", ""),
+        "mng_br": _branch_code("MNG_BR"),
+        "sal_br": _branch_code("SAL_BR"),
+        "del_grp": _without_spaces("DEL_GRP"),
         "port_acc": _num("PORT_ACC", "bigint"),
         "ovd_acc": _num("OVD_ACC", "bigint"),
         "port_bal": _num("PORT_BAL", "decimal(22,2)"),
@@ -587,11 +641,8 @@ CARD_OVERDUE = SilverTable(
         Rule("ovd_acc_not_negative", "port_acc >= 0 AND ovd_acc >= 0"),
         Rule("ovd_not_above_portfolio", "ovd_bal <= port_bal", "WARN"),
         Rule("ovd_acc_not_above_portfolio", "ovd_acc <= port_acc", "WARN"),
-        Rule(
-            "ovd_del_grp_known",
-            "del_grp IN (" + ", ".join(f"'{g}'" for g in OVD_DEL_GROUPS) + ")",
-            "WARN",
-        ),
+        # del_grp IN ('0', '1-10', '11-90', '91-180', '181-360', '361+')
+        Rule("ovd_del_grp_known", f"del_grp IN ({_OVD_DEL_GROUPS_SQL})", "WARN"),
     ],
 )
 

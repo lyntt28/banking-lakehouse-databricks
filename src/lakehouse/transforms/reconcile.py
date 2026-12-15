@@ -55,38 +55,54 @@ def reconcile_card_kpi(
     abs_tol: float = STOCK_ABS_TOLERANCE,
     txn_rel_tol_pct: float = TXN_REL_TOLERANCE_PCT,
 ) -> DataFrame:
-    """gold: (as_of_date, metric_code, gold_value); source: silver.card_kpi_source.
-    Trả về từng metric: giá trị 2 bên, chênh lệch, MATCH / WITHIN_TOLERANCE / MISMATCH /
-    MISSING_IN_GOLD / MISSING_IN_SOURCE."""
+    """So từng chỉ tiêu thẻ Gold với file card_kpi của nguồn.
+
+    Input : gold = (as_of_date, metric_code, gold_value) từ gold_cards.card_kpi_metrics,
+            source = silver.card_kpi_source (trx_date, metric_code, metric_value, is_rate).
+    Output: 1 dòng / (as_of_date, metric_code): gold_value, source_value, diff = gold - nguồn,
+            diff_pct = |diff| / |nguồn| x 100 (NULL khi nguồn = 0), status theo thứ tự xét:
+              MISSING_IN_GOLD   Gold không có chỉ tiêu này
+              MISSING_IN_SOURCE nguồn không có
+              MATCH             |diff| <= dung sai (tỷ lệ %: RATE_TOLERANCE_PP, khác: abs_tol)
+              WITHIN_TOLERANCE  chỉ tiêu dựa trên giao dịch (TXN_BASED) và diff_pct <= 1%
+              MISMATCH          còn lại
+    Ví dụ: Total_Spending_Amt Gold 995, nguồn 1000 -> diff -5 > 1 nhưng 0.5% <= 1%
+        -> WITHIN_TOLERANCE. EOP_Total Gold 995, nguồn 1000 -> MISMATCH (không phải TXN_BASED).
+    """
     src = source.select(
         F.col("trx_date").alias("as_of_date"),
         "metric_code",
         F.col("metric_value").alias("source_value"),
         "is_rate",
     )
-    j = gold.join(src, ["as_of_date", "metric_code"], "full")
+    # FULL JOIN: chỉ tiêu chỉ có ở 1 bên vẫn ra dòng (để báo MISSING_IN_...)
+    both = gold.join(src, ["as_of_date", "metric_code"], "full")
+
+    # Chỉ tiêu dựa trên giao dịch: tên mã chứa 1 trong các cụm của TXN_BASED
     is_txn = F.lit(False)
-    for p in TXN_BASED:
-        is_txn = is_txn | F.col("metric_code").contains(p)
+    for code_part in TXN_BASED:
+        is_txn = is_txn | F.col("metric_code").contains(code_part)
+
     diff = F.col("gold_value") - F.col("source_value")
-    rel = F.when(F.col("source_value") != 0, F.abs(diff) / F.abs(F.col("source_value")) * 100)
-    tol = F.when(F.coalesce(F.col("is_rate"), F.lit(False)), F.lit(RATE_TOLERANCE_PP)).otherwise(
-        abs_tol
+    diff_pct = F.when(F.col("source_value") != 0, F.abs(diff) / F.abs(F.col("source_value")) * 100)
+    is_rate = F.coalesce(F.col("is_rate"), F.lit(False))  # chỉ có ở nguồn; thiếu -> không phải %
+    tolerance = F.when(is_rate, F.lit(RATE_TOLERANCE_PP)).otherwise(abs_tol)
+
+    status = F.when(F.col("gold_value").isNull(), "MISSING_IN_GOLD")
+    status = status.when(F.col("source_value").isNull(), "MISSING_IN_SOURCE")
+    status = status.when(F.abs(diff) <= tolerance, "MATCH")
+    status = status.when(
+        is_txn & (F.coalesce(diff_pct, F.lit(0)) <= txn_rel_tol_pct), "WITHIN_TOLERANCE"
     )
-    status = (
-        F.when(F.col("gold_value").isNull(), "MISSING_IN_GOLD")
-        .when(F.col("source_value").isNull(), "MISSING_IN_SOURCE")
-        .when(F.abs(diff) <= tol, "MATCH")
-        .when(is_txn & (F.coalesce(rel, F.lit(0)) <= txn_rel_tol_pct), "WITHIN_TOLERANCE")
-        .otherwise("MISMATCH")
-    )
-    return j.select(
+    status = status.otherwise("MISMATCH")
+
+    return both.select(
         "as_of_date",
         "metric_code",
         "gold_value",
         "source_value",
         diff.alias("diff"),
-        F.round(rel, 4).alias("diff_pct"),
+        F.round(diff_pct, 4).alias("diff_pct"),
         status.alias("status"),
     )
 
@@ -187,19 +203,42 @@ def mismatched_keys(silver: dict[str, dict], gold: dict[str, dict]) -> list[str]
 
 def overdue_reconciliation(silver: DataFrame, gold: DataFrame) -> dict[str, dict]:
     """Đối soát Silver (card_overdue_source, 1 ngày) vs Gold (card_mart_overdue_daily, cùng
-    ngày): 4 chỉ tiêu phải khớp TUYỆT ĐỐI cho TỪNG chi nhánh quản lý (mng_br), không chỉ tổng.
-    Trả về {measure: {silver, gold (tổng), bad_branches, match}}."""
+    ngày): 4 chỉ tiêu OVD_MEASURES phải khớp TUYỆT ĐỐI cho TỪNG chi nhánh quản lý (mng_br),
+    không chỉ tổng.
+
+    Output: {measure: {"silver": tổng Silver, "gold": tổng Gold,
+                       "bad_branches": [chi nhánh lệch], "match": True nếu không CN nào lệch}}
+    Ví dụ ovd_bal: Silver {"001": 50, "002": 30}, Gold {"001": 50, "002": 20}
+        -> {"silver": 80, "gold": 70, "bad_branches": ["002"], "match": False}.
+    """
+    # {chi nhánh: {measure: tổng}} cho cả 4 measure, mỗi bên 1 lần đọc
     silver_totals = totals_by(silver, "mng_br", OVD_MEASURES)
     gold_totals = totals_by(gold, "mng_br", OVD_MEASURES)
+
     out = {}
-    for m in OVD_MEASURES:
-        sm = {branch: {m: v[m]} for branch, v in silver_totals.items()}
-        gm = {branch: {m: v[m]} for branch, v in gold_totals.items()}
-        bad = mismatched_keys(sm, gm)
-        out[m] = {
-            "silver": sum((v[m] for v in sm.values()), Decimal(0)),
-            "gold": sum((v[m] for v in gm.values()), Decimal(0)),
-            "bad_branches": bad,
-            "match": not bad,
+    for measure in OVD_MEASURES:
+        # chỉ giữ measure đang xét: {chi nhánh: {measure: giá trị}}
+        silver_by_branch = {}
+        for branch, values in silver_totals.items():
+            silver_by_branch[branch] = {measure: values[measure]}
+        gold_by_branch = {}
+        for branch, values in gold_totals.items():
+            gold_by_branch[branch] = {measure: values[measure]}
+
+        bad_branches = mismatched_keys(silver_by_branch, gold_by_branch)
+
+        # tổng toàn hàng (Decimal, bắt đầu từ Decimal(0) để không lẫn int / float)
+        silver_total = Decimal(0)
+        for values in silver_by_branch.values():
+            silver_total += values[measure]
+        gold_total = Decimal(0)
+        for values in gold_by_branch.values():
+            gold_total += values[measure]
+
+        out[measure] = {
+            "silver": silver_total,
+            "gold": gold_total,
+            "bad_branches": bad_branches,
+            "match": not bad_branches,
         }
     return out
