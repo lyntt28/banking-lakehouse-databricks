@@ -197,42 +197,74 @@ def bronze_dates(spark: SparkSession, cfg: SilverConfig) -> list[str]:
 # ---------------------------------------------------------------- quy tắc (thuần Python)
 def dependency_levels(order: list[str], tables: dict[str, SilverTable]) -> list[list[str]]:
     """Nhóm bảng theo tầng khoá ngoại: tầng 0 không có FK, bảng có FK tới bảng tầng k nằm ở
-    tầng k+1, nên bảng tham chiếu luôn được kiểm tra trước bảng con. Giữ thứ tự `order`."""
+    tầng k+1, nên bảng tham chiếu luôn được kiểm tra trước bảng con. Giữ thứ tự `order`.
+
+    Ví dụ: core_customers (không FK) -> tầng 0; core_accounts (FK customer_id) -> tầng 1;
+    core_transactions (FK account_id) -> tầng 2. Kết quả [[core_customers, ...],
+    [core_accounts, ...], [core_transactions, ...]].
+    """
+    # Bước 1: tầng của từng bảng, đi theo thứ tự `order` (bảng cha phải đứng trước)
     level: dict[str, int] = {}
     for name in order:
-        fk = tables[name].fk
-        if fk and fk[1] not in level:
-            raise ValueError(f"{name}: bảng tham chiếu {fk[1]} phải đứng trước trong ORDER")
-        level[name] = level[fk[1]] + 1 if fk else 0
-    return [[n for n in order if level[n] == k] for k in range(max(level.values()) + 1)]
+        fk = tables[name].fk  # (cột FK, bảng cha) hoặc None
+        if not fk:
+            level[name] = 0
+            continue
+        parent = fk[1]
+        if parent not in level:
+            raise ValueError(f"{name}: bảng tham chiếu {parent} phải đứng trước trong ORDER")
+        level[name] = level[parent] + 1
+
+    # Bước 2: gom bảng theo tầng, trong mỗi tầng giữ thứ tự `order`
+    levels = []
+    for k in range(max(level.values()) + 1):
+        levels.append([name for name in order if level[name] == k])
+    return levels
 
 
 def reconciliation_ok(n_bronze: int, n_valid: int, n_quarantine: int, res: SilverResult) -> bool:
-    """bronze = silver + quarantine + trùng hoàn toàn + dòng của file bị thay thế."""
+    """bronze = silver + quarantine + trùng hoàn toàn + dòng của file bị thay thế.
+
+    Ví dụ bronze 1.000 = silver 980 + quarantine 12 + trùng 3 + file cũ 5 -> True.
+    Lệch nghĩa là có dòng "biến mất" không rõ lý do -> dừng ngày.
+    """
     return n_bronze == n_valid + n_quarantine + res.exact_dupes + res.superseded
 
 
 # ---------------------------------------------------------------- 1) manifest
 def bronze_for_day(spark: SparkSession, cfg: SilverConfig, day: str) -> dict[str, DataFrame]:
-    return {
-        name: spark.table(cfg.t("bronze", TABLES[name].bronze)).filter(
-            F.col("_as_of_date") == F.lit(day).cast("date")
-        )
-        for name in ORDER
-    }
+    """{bảng Silver: dòng Bronze của ngày `day`} cho mọi bảng trong ORDER (chưa đọc dữ liệu,
+    chỉ là kế hoạch đọc)."""
+    day_col = F.lit(day).cast("date")
+    bronze = {}
+    for name in ORDER:
+        bronze_table = spark.table(cfg.t("bronze", TABLES[name].bronze))
+        bronze[name] = bronze_table.filter(F.col("_as_of_date") == day_col)
+    return bronze
 
 
 def build_manifest(spark: SparkSession, bronze: dict[str, DataFrame], day: str) -> DataFrame:
+    """Danh sách file nguồn của ngày, 1 dòng / bảng (ghi ops.file_manifest).
+
+    Cột: as_of_date, table_name, required (bảng bắt buộc phải có file), status (theo data
+    contract, xem manifest_status), file_count, rows, source_files, first_loaded_at (file đầu
+    tiên nạp lúc nào), checked_at.
+    Ví dụ accounts có 2 file (06:00 400 dòng, 09:00 410 dòng) -> file_count 2, rows 810,
+    first_loaded_at 06:00.
+    """
     rows = []
     for name, df in bronze.items():
-        stats = (
-            df.groupBy("_source_file")
-            .agg(F.count("*").alias("n"), F.min("_load_ts").alias("ts"))
-            .collect()
+        # 1 dòng / file: số dòng + thời điểm nạp sớm nhất. Vài file / bảng -> collect nhỏ
+        per_file = df.groupBy("_source_file").agg(
+            F.count("*").alias("n"), F.min("_load_ts").alias("ts")
         )
+        stats = per_file.collect()
+
         files = sorted(r["_source_file"] for r in stats)
-        n = sum(r["n"] for r in stats)
-        first = min((r["ts"] for r in stats if r["ts"] is not None), default=None)
+        n_rows = sum(r["n"] for r in stats)
+        load_times = [r["ts"] for r in stats if r["ts"] is not None]
+        first_loaded_at = min(load_times) if load_times else None
+
         rows.append(
             (
                 day,
@@ -240,39 +272,41 @@ def build_manifest(spark: SparkSession, bronze: dict[str, DataFrame], day: str) 
                 name in required_tables(ORDER),
                 manifest_status(name, files, ORDER),
                 len(files),
-                n,
+                n_rows,
                 files,
-                first,
+                first_loaded_at,
             )
         )
-    return (
-        spark.createDataFrame(
-            rows,
-            "as_of_date string, table_name string, required boolean, status string, "
-            "file_count long, rows long, source_files array<string>, "
-            "first_loaded_at timestamp",
-        )
-        .withColumn("as_of_date", F.col("as_of_date").cast("date"))
-        .withColumn("checked_at", F.current_timestamp())
+    manifest = spark.createDataFrame(
+        rows,
+        "as_of_date string, table_name string, required boolean, status string, "
+        "file_count long, rows long, source_files array<string>, "
+        "first_loaded_at timestamp",
     )
+    manifest = manifest.withColumn("as_of_date", F.col("as_of_date").cast("date"))
+    return manifest.withColumn("checked_at", F.current_timestamp())
 
 
 def check_manifest(
     spark: SparkSession, cfg: SilverConfig, bronze: dict[str, DataFrame], day: str
 ) -> dict[str, int]:
     """Ghi ops.file_manifest; thiếu / chưa đủ file -> SourceFilesMissing. Trả về số dòng
-    bronze của từng bảng."""
+    bronze của từng bảng, vd {"core_accounts": 810, "card_kpi_source": 0, ...}."""
     manifest = build_manifest(spark, bronze, day)
     overwrite_date(manifest, cfg.t("ops", "file_manifest"), "as_of_date", day)
-    rows = manifest.collect()
+    rows = manifest.collect()  # 1 dòng / bảng
+
+    # 1. bảng bắt buộc không có dòng nào -> chờ file
     counts = {r.table_name: r.rows for r in rows}
     if missing := missing_tables(counts, ORDER):
         raise SourceFilesMissing(f"{day}: thiếu file nguồn {missing} (chờ file về)")
+
+    # 2. bảng nhiều file / ngày (vd 9 file KPI thẻ) mới có một phần -> chờ đủ
     files = {r.table_name: r.source_files for r in rows}
-    partial = {
-        t: missing_file_groups(t, files[t])
-        for t in incomplete_tables({r.table_name: r.status for r in rows})
-    }
+    statuses = {r.table_name: r.status for r in rows}
+    partial = {}
+    for table in incomplete_tables(statuses):
+        partial[table] = missing_file_groups(table, files[table])
     if partial:
         raise SourceFilesMissing(
             f"{day}: file nguồn chưa đủ theo data contract {partial} (chờ nguồn gửi đủ)"
@@ -293,13 +327,21 @@ class TableCheck:
 def _ref_keys(
     spark: SparkSession, cfg: SilverConfig, table: str, checked: dict[str, TableCheck]
 ) -> DataFrame:
-    """Khóa tham chiếu cho FK = khóa đã có ở silver + khóa xuất hiện trong lô hôm nay."""
-    col = TABLES[table].key[0]
+    """Khóa tham chiếu cho FK = khóa đã có ở silver + khóa xuất hiện trong lô hôm nay.
+
+    Ví dụ kiểm tra core_accounts: customer_id hợp lệ = KH đã có trong silver.core_customers
+    + KH mới trong file core_customers hôm nay (kể cả dòng bị quarantine vì lỗi khác, xem
+    SilverResult.known_keys).
+    """
+    key_col = TABLES[table].key[0]
     target = cfg.t("silver", table)
-    keys = checked[table].result.known_keys(col) if table in checked else None
+
+    keys = None
+    if table in checked:  # bảng cha đã kiểm tra trong lần chạy này
+        keys = checked[table].result.known_keys(key_col)
     if spark.catalog.tableExists(target):
-        old = spark.table(target).select(col)
-        keys = old if keys is None else keys.unionByName(old)
+        existing = spark.table(target).select(key_col)
+        keys = existing if keys is None else keys.unionByName(existing)
     return keys.distinct()
 
 
@@ -311,14 +353,22 @@ def check_table(
     n_bronze: int,
     checked: dict[str, TableCheck],
 ) -> TableCheck:
-    """Ép kiểu + DQ 1 bảng, ghi bản ứng viên vào silver_stage (đóng băng kết quả)."""
+    """Ép kiểu + DQ 1 bảng, ghi bản ứng viên vào silver_stage (đóng băng kết quả).
+
+    Silver thật chưa bị đụng: chỉ ghi ở bước publish, sau khi gate của cả ngày qua.
+    """
     spec = TABLES[name]
+    # 1. khóa của bảng cha nếu bảng có FK
     ref = _ref_keys(spark, cfg, spec.fk[1], checked) if spec.fk else None
+    # 2. toàn bộ logic Silver (transforms/silver.py: prepare_silver)
     res = prepare_silver(bronze, spec, ref, total=n_bronze)
+    # 3. đếm vi phạm từng rule (trên bản trước DQ)
     summary = dq_summary(res.checked, spec.dq_rules, name)
+    # 4. ghi bản valid vào silver_stage rồi đếm từ bảng đã ghi
     stage = cfg.t("silver_stage", name)
     overwrite(res.valid, stage)
-    return TableCheck(name, n_bronze, spark.table(stage).count(), res, summary)
+    n_valid = spark.table(stage).count()
+    return TableCheck(name, n_bronze, n_valid, res, summary)
 
 
 def check_tables(
@@ -348,33 +398,32 @@ def record_dq(
     spark: SparkSession, cfg: SilverConfig, day: str, run_id: str, checked: dict[str, TableCheck]
 ) -> dict[str, int]:
     """Ghi kết quả rule + bản ghi cách ly của cả ngày (thay bản của lần chạy trước cùng ngày).
-    Trả về số dòng cách ly từng bảng, đếm từ bảng đã ghi."""
+    Trả về số dòng cách ly từng bảng, đếm từ bảng đã ghi, vd {"core_accounts": 12}."""
     if not checked:
         return {}
     tables = [checked[n] for n in ORDER if n in checked]
-    summaries = union_all(tc.summary for tc in tables)
-    (
-        summaries.select(F.lit(run_id).alias("run_id"), F.current_timestamp().alias("run_ts"), "*")
-        .write.format("delta")
-        .mode("append")
-        .saveAsTable(cfg.t("ops", "dq_results"))
-    )
 
+    # 1. kết quả rule: append (giữ lịch sử mọi lần chạy, phân biệt bằng run_id)
+    summaries = union_all(tc.summary for tc in tables)
+    dq_results = summaries.select(
+        F.lit(run_id).alias("run_id"), F.current_timestamp().alias("run_ts"), "*"
+    )
+    dq_results.write.format("delta").mode("append").saveAsTable(cfg.t("ops", "dq_results"))
+
+    # 2. bản ghi cách ly: thay cả ngày (chạy lại ngày -> không nhân đôi)
     quarantine = union_all(
         quarantine_records(tc.result.quarantine, tc.name, run_id) for tc in tables
     )
+    quarantine = quarantine.withColumn("as_of_date", F.lit(day).cast("date"))
     target = cfg.t("ops", "dq_quarantine")
-    overwrite_date(
-        quarantine.withColumn("as_of_date", F.lit(day).cast("date")), target, "as_of_date", day
+    overwrite_date(quarantine, target, "as_of_date", day)
+
+    # 3. đếm từ bảng vừa ghi (của lần chạy này), bảng không có dòng cách ly -> 0
+    this_run = spark.table(target).filter(
+        (F.col("as_of_date") == F.lit(day).cast("date")) & (F.col("run_id") == run_id)
     )
-    n_quarantine = {
-        r.table_name: r.n
-        for r in spark.table(target)
-        .filter((F.col("as_of_date") == F.lit(day).cast("date")) & (F.col("run_id") == run_id))
-        .groupBy("table_name")
-        .agg(F.count("*").alias("n"))
-        .collect()
-    }
+    per_table = this_run.groupBy("table_name").agg(F.count("*").alias("n")).collect()
+    n_quarantine = {r.table_name: r.n for r in per_table}
     return {tc.name: n_quarantine.get(tc.name, 0) for tc in tables}
 
 
